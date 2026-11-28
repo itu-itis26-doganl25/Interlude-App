@@ -51,10 +51,26 @@ describe('RoomCard', () => {
     expect(screen.getByText('♪ Midnight Static — Nova Wave')).toBeOnTheScreen();
   });
 
-  it('hides the LIVE badge and now-playing line when not applicable', async () => {
-    await render(<RoomCard room={makeRoom({ isLive: false, currentSong: null })} />);
-    expect(screen.queryByText('● LIVE')).toBeNull();
+    it('hides the now-playing line when nothing is playing', async () => {
+    await render(<RoomCard room={makeRoom({ currentSong: null })} />);
+    expect(screen.getByText('● LIVE')).toBeOnTheScreen();
     expect(screen.queryByText(/♪/)).toBeNull();
+  });
+
+  it('is a labelled button that passes the room to onPress', async () => {
+    const onPress = jest.fn();
+    const room = makeRoom();
+    await render(<RoomCard room={room} onPress={onPress} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open room Late Night Lo-Fi' }));
+    expect(onPress).toHaveBeenCalledWith(room);
+  });
+
+  it('has a fixed width by default and can stretch to full width', async () => {
+    const { rerender } = await render(<RoomCard room={makeRoom()} />);
+    const button = () => screen.getByRole('button', { name: 'Open room Late Night Lo-Fi' });
+    expect(button()).toHaveStyle({ width: 250 });
+    await rerender(<RoomCard room={makeRoom()} fullWidth />);
+    expect(button()).toHaveStyle({ width: '100%' });
   });
 });
 

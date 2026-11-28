@@ -6,6 +6,7 @@ import { mockUseAuth } from '../helpers/auth';
 import { makeAlbum, makeRoom, makeSong, makeUser } from '../helpers/fixtures';
 import { mockRouter } from '../helpers/mockRouter';
 import { mockUsePlayer } from '../helpers/player';
+import { Alert } from 'react-native';
 
 jest.mock('@/providers/PlayerProvider');
 jest.mock('@/providers/AuthProvider');
@@ -33,14 +34,14 @@ describe('Home (Browse & Search)', () => {
   it('greets the user by name', async () => {
     await render(<BrowseScreen />);
     expect(screen.getByText('Hi, Taha!')).toBeOnTheScreen();
-    await screen.findByText('Trending');
+    await screen.findByText('Trending This Week');
   });
 
   it('shows live rooms, trending songs and new releases', async () => {
     await render(<BrowseScreen />);
     expect(await screen.findByText('Live rooms')).toBeOnTheScreen();
     expect(screen.getByText('Late Night Lo-Fi')).toBeOnTheScreen();
-    expect(screen.getByText('Trending')).toBeOnTheScreen();
+    expect(screen.getByText('Trending This Week')).toBeOnTheScreen();
     expect(screen.getByText('Midnight Static')).toBeOnTheScreen();
     expect(screen.getByText('New releases')).toBeOnTheScreen();
     expect(screen.getByText('Static Dreams')).toBeOnTheScreen();
@@ -59,7 +60,7 @@ describe('Home (Browse & Search)', () => {
     await render(<BrowseScreen />);
     await fireEvent.press(screen.getByLabelText('Open profile'));
     expect(mockRouter.navigate).toHaveBeenCalledWith('/profile');
-    await screen.findByText('Trending');
+    await screen.findByText('Trending This Week');
   });
 
   it('replaces the feed with search results while typing', async () => {
@@ -70,19 +71,19 @@ describe('Home (Browse & Search)', () => {
       rooms: [],
     });
     await render(<BrowseScreen />);
-    await screen.findByText('Trending');
+    await screen.findByText('Trending This Week');
     await fireEvent.changeText(searchBox(), 'nova');
     expect(await screen.findByText('Nova Song')).toBeOnTheScreen();
     expect(svc.search).toHaveBeenCalledWith('nova');
     expect(screen.getByText('Songs')).toBeOnTheScreen();
     expect(screen.getByText('Artists')).toBeOnTheScreen();
-    expect(screen.queryByText('Trending')).toBeNull();
+    expect(screen.queryByText('Trending This Week')).toBeNull();
   });
 
   it('shows an empty state when nothing matches', async () => {
     svc.search.mockResolvedValue({ songs: [], albums: [], artists: [], rooms: [] });
     await render(<BrowseScreen />);
-    await screen.findByText('Trending');
+    await screen.findByText('Trending This Week');
     await fireEvent.changeText(searchBox(), 'zzz');
     expect(await screen.findByText('No results found.')).toBeOnTheScreen();
   });
@@ -90,11 +91,11 @@ describe('Home (Browse & Search)', () => {
   it('returns to the feed when the search is cleared', async () => {
     svc.search.mockResolvedValue({ songs: [], albums: [], artists: [], rooms: [] });
     await render(<BrowseScreen />);
-    await screen.findByText('Trending');
+    await screen.findByText('Trending This Week');
     await fireEvent.changeText(searchBox(), 'zzz');
     await screen.findByText('No results found.');
     await fireEvent.press(screen.getByLabelText('Clear search'));
-    expect(await screen.findByText('Trending')).toBeOnTheScreen();
+    expect(await screen.findByText('Trending This Week')).toBeOnTheScreen();
   });
 
   it('plays a trending song with the trending list as the queue', async () => {
@@ -107,9 +108,37 @@ describe('Home (Browse & Search)', () => {
     const found = makeSong({ id: 's9', title: 'Nova Song' });
     svc.search.mockResolvedValue({ songs: [found], albums: [], artists: [], rooms: [] });
     await render(<BrowseScreen />);
-    await screen.findByText('Trending');
+    await screen.findByText('Trending This Week');
     await fireEvent.changeText(searchBox(), 'nova');
     await fireEvent.press(await screen.findByText('Nova Song'));
     expect(player.play).toHaveBeenCalledWith(found, [found]);
+  });
+
+  
+  // Temporary until the room screen arrives in R3.
+  it('explains that opening a live room is coming', async () => {
+    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<BrowseScreen />);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Open room Late Night Lo-Fi' }),
+    );
+    expect(spy).toHaveBeenCalledWith('Listening rooms', expect.any(String));
+    spy.mockRestore();
+  });
+
+  it('opens a room from the search results the same way', async () => {
+    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    svc.search.mockResolvedValue({
+      songs: [],
+      albums: [],
+      artists: [],
+      rooms: [makeRoom({ id: 'r2', name: 'Indie Friday' })],
+    });
+    await render(<BrowseScreen />);
+    await screen.findByText('Trending This Week');
+    await fireEvent.changeText(searchBox(), 'indie');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open room Indie Friday' }));
+    expect(spy).toHaveBeenCalledWith('Listening rooms', expect.any(String));
+    spy.mockRestore();
   });
 });

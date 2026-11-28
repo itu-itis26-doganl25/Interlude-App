@@ -1,5 +1,5 @@
-import type { LiveRoom, StudioAnalytics, UserProfile } from '@/services';
-import type { Album, Song, User } from '@/types/models';
+import type { StudioAnalytics, UserProfile } from '@/services';
+import type { Album, Room, Song, User } from '@/types/models';
 import type { Library } from '@/services';
 import type { QueueItem } from '@/providers/PlayerProvider';
 import type { Playlist } from '@/types/models';
@@ -40,14 +40,14 @@ export const makeAlbum = (o: Partial<Album> = {}): Album => ({
   ...o,
 });
 
-export const makeRoom = (o: Partial<LiveRoom> = {}): LiveRoom => ({
+export const makeRoom = (o: Partial<Room> = {}): Room => ({
   id: 'r1',
   name: 'Late Night Lo-Fi',
   hostId: 'a1',
   hostName: 'Nova Wave',
-  currentSongId: 's1',
+  visibility: 'public',
+  autoApprove: true,
   listenerCount: 128,
-  isLive: true,
   createdAt: iso,
   currentSong: makeSong(),
   ...o,
