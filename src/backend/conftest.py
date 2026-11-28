@@ -2,6 +2,9 @@ import pytest
 
 from apps.accounts.models import User
 
+
+# A fixture prepares something tests can ask for by name, like a global variable,
+# but created per test only when asked for, and cleaned up afterwards.
 @pytest.fixture(autouse=True)
 def no_https_redirect(settings):
     """CI runs with DEBUG off, which turns on the HTTPS redirect; the test client uses http."""

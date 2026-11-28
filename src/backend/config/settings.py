@@ -4,8 +4,8 @@ Django settings for the Interlude backend.
 All environment-specific values come from environment variables. 
 Nothing secret is committed to the repository.
 """
-from pathlib import Path
 from datetime import timedelta
+from pathlib import Path
 
 import environ
 
@@ -45,6 +45,7 @@ DJANGO_APPS = [
 THIRD_PARTY_APPS = [
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
+    "django_filters",
     "drf_spectacular",
     "storages",
 ]
