@@ -30,3 +30,11 @@ import { mockRoomService, type RoomService } from './roomService';
 export * from './roomService';
 
 export const roomService: RoomService = mockRoomService;
+
+import { createMockRoomConnection, type RoomConnection } from './roomConnection';
+
+export * from './roomConnection';
+
+/** A new connection for every opened room. */
+export const createRoomConnection = (): RoomConnection =>
+  createMockRoomConnection({ demoActivity: true }); // → createSocketRoomConnection
