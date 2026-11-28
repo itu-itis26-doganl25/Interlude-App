@@ -30,7 +30,9 @@ beforeEach(() => {
   mockUseAuth();
   mockUseRoom();
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+  shareSpy = jest
+    .spyOn(Share, 'share')
+    .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
 });
 
 afterEach(() => {
@@ -228,7 +230,7 @@ describe('Room screen: invite link', () => {
   });
 
   it('does not treat a dismissed share sheet as an error', async () => {
-    shareSpy.mockResolvedValue({ action: Share.dismissedAction });
+    shareSpy.mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
     asHost();
     await render(<RoomScreen />);
     await press('Share invite link');

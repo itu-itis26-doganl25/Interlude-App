@@ -12,12 +12,34 @@ interface Props {
   userId: string;
   onPressUser: (user: RoomUser) => void;
   onClose: () => void;
+  /** Only the host can invite. */
+  onInvite?: () => void;
+  inviteDisabled: boolean;
 }
 
-export function ListenersSheet({ members, hostId, userId, onPressUser, onClose }: Props) {
+export function ListenersSheet({
+  members,
+  hostId,
+  userId,
+  onPressUser,
+  onClose,
+  onInvite,
+  inviteDisabled,
+}: Props) {
   return (
     <BottomSheet title="Listeners" onClose={onClose}>
       <ScrollView>
+        {onInvite ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Invite people"
+            disabled={inviteDisabled}
+            onPress={onInvite}
+            style={[styles.row, inviteDisabled && styles.disabled]}
+          >
+            <Text style={styles.invite}>Invite people</Text>
+          </Pressable>
+        ) : null}
         {members.map(({ user }) => {
           const isSelf = user.id === userId;
           const content = (
@@ -66,4 +88,6 @@ const styles = StyleSheet.create({
   },
   name: { flex: 1, ...typography.body, color: colors.textPrimary },
   host: { ...typography.label, color: colors.accent },
+  invite: { ...typography.subtitle, color: colors.accent },
+  disabled: { opacity: 0.4 },
 });

@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/constants/theme';
 import { LibraryProvider } from '@/providers/LibraryProvider';
 import { PlayerProvider } from '@/providers/PlayerProvider';
+import { usePendingInviteRedirect } from '@/hooks/use-pending-invite-redirect';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -13,6 +14,7 @@ function RootNavigator() {
   const { status, user } = useAuth();
   const router = useRouter();
   const prevStatus = useRef(status);
+  usePendingInviteRedirect();
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();
@@ -42,7 +44,7 @@ function RootNavigator() {
     <>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Protected guard={isAuthed}>
+        <Stack.Protected guard={isAuthed} redirectTo="/login">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="user/[id]" options={headerOptions} />
           <Stack.Screen name="connections" options={headerOptions} />

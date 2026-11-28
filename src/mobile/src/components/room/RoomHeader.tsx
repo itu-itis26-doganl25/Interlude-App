@@ -7,9 +7,12 @@ interface Props {
   room: Room;
   onLeave: () => void;
   onShowListeners: () => void;
+  /** Only the host gets a share button. */
+  onShare?: () => void;
+  shareDisabled: boolean;
 }
 
-export function RoomHeader({ room, onLeave, onShowListeners }: Props) {
+export function RoomHeader({ room, onLeave, onShowListeners, onShare, shareDisabled }: Props) {
   return (
     <View style={styles.header}>
       <Pressable
@@ -28,6 +31,18 @@ export function RoomHeader({ room, onLeave, onShowListeners }: Props) {
           Hosted by {room.hostName}
         </Text>
       </View>
+      {onShare ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Share invite link"
+          hitSlop={8}
+          disabled={shareDisabled}
+          onPress={onShare}
+          style={shareDisabled && styles.disabled}
+        >
+          <Ionicons name="share-outline" size={24} color={colors.textPrimary} />
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Listeners, ${room.listenerCount}`}
@@ -63,4 +78,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   count: { ...typography.label, color: colors.textPrimary },
+  disabled: { opacity: 0.4 },
 });

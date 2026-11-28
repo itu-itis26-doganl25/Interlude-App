@@ -1,10 +1,13 @@
 import { useRef } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@/constants/theme';
-import type { RoomMessage, RoomUser } from '@/types/models';
+import type { JoinRequest, RoomMessage, RoomUser } from '@/types/models';
 
 interface Props {
   messages: RoomMessage[];
+  /** Pass only for the host; each one becomes a card in the chat. */
+  joinRequests: JoinRequest[];
+  onResolveJoin: (requestId: string, approve: boolean) => void;
   userId: string;
   /** People still in the room; only they get a menu. */
   memberIds: Set<string>;
@@ -14,7 +17,51 @@ interface Props {
   onResolveRequest: (messageId: string, approve: boolean) => void;
 }
 
-type RowProps = Omit<Props, 'messages'> & { message: RoomMessage };
+type RowProps = Omit<Props, 'messages' | 'joinRequests' | 'onResolveJoin'> & {
+  message: RoomMessage;
+};
+
+type ChatItem =
+  | { key: string; at: string; message: RoomMessage }
+  | { key: string; at: string; join: JoinRequest };
+
+function JoinRequestCard({
+  request,
+  disabled,
+  onResolve,
+}: {
+  request: JoinRequest;
+  disabled: boolean;
+  onResolve: Props['onResolveJoin'];
+}) {
+  const name = request.user.displayName;
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.songTitle}>{`${name} wants to join`}</Text>
+      <View style={styles.cardActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Approve ${name}`}
+          disabled={disabled}
+          onPress={() => onResolve(request.id, true)}
+          style={[styles.action, styles.approve, disabled && styles.disabled]}
+        >
+          <Text style={styles.actionText}>Approve</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Decline ${name}`}
+          disabled={disabled}
+          onPress={() => onResolve(request.id, false)}
+          style={[styles.action, disabled && styles.disabled]}
+        >
+          <Text style={styles.actionText}>Decline</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
 function MessageRow({
   message,
@@ -109,17 +156,32 @@ function MessageRow({
   );
 }
 
-export function RoomChat({ messages, ...rowProps }: Props) {
-  const listRef = useRef<FlatList<RoomMessage>>(null);
+export function RoomChat({ messages, joinRequests, onResolveJoin, ...rowProps }: Props) {
+  const listRef = useRef<FlatList<ChatItem>>(null);
+
+  const items: ChatItem[] = [
+    ...messages.map((message) => ({ key: `m-${message.id}`, at: message.sentAt, message })),
+    ...joinRequests.map((join) => ({ key: `j-${join.id}`, at: join.requestedAt, join })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
 
   return (
     <FlatList
       ref={listRef}
       style={styles.list}
       contentContainerStyle={styles.content}
-      data={messages}
-      keyExtractor={(m) => m.id}
-      renderItem={({ item }) => <MessageRow message={item} {...rowProps} />}
+      data={items}
+      keyExtractor={(item) => item.key}
+      renderItem={({ item }) =>
+        'join' in item ? (
+          <JoinRequestCard
+            request={item.join}
+            disabled={rowProps.disabled}
+            onResolve={onResolveJoin}
+          />
+        ) : (
+          <MessageRow message={item.message} {...rowProps} />
+        )
+      }
       onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
       keyboardShouldPersistTaps="handled"
       ListEmptyComponent={<Text style={styles.system}>No messages yet. Say hi!</Text>}
