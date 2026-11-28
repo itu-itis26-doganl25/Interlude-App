@@ -31,17 +31,6 @@ export interface Song {
   playCount: number;
 }
 
-export interface Room {
-  id: string;
-  name: string;
-  hostId: string;
-  hostName: string;
-  currentSongId: string | null;
-  listenerCount: number;
-  isLive: boolean;
-  createdAt: string;
-}
-
 export interface ListeningEvent {
   id: string;
   userId: string;
