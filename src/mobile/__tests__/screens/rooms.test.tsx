@@ -6,6 +6,7 @@ import { roomService } from '@/services';
 import type { Room } from '@/types/models';
 import { deferred } from '../helpers/deferred';
 import { makeRoom } from '../helpers/fixtures';
+import { mockRouter } from '../helpers/mockRouter';
 
 let mockFocus: () => void = () => {};
 
@@ -70,7 +71,7 @@ describe('Rooms screen', () => {
     await render(<RoomsScreen />);
     expect(await screen.findByText('No live rooms right now.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Create a room' }));
-    expect(alertSpy).toHaveBeenCalledWith('Create room', expect.any(String));
+        expect(mockRouter.push).toHaveBeenCalledWith('/room/create');
   });
 
   it('does not show the empty-state button when there are rooms', async () => {
@@ -90,12 +91,11 @@ describe('Rooms screen', () => {
     expect(await screen.findByText('Late Night Lo-Fi')).toBeOnTheScreen();
   });
 
-  // Temporary until the create screen arrives in R2.
-  it('explains from the header button that creating rooms is coming', async () => {
+  it('opens the create screen from the header button', async () => {
     await render(<RoomsScreen />);
     await screen.findByText('Late Night Lo-Fi');
     await fireEvent.press(screen.getByRole('button', { name: 'Create room' }));
-    expect(alertSpy).toHaveBeenCalledWith('Create room', expect.any(String));
+    expect(mockRouter.push).toHaveBeenCalledWith('/room/create');
   });
 
   // Temporary until the room screen arrives in R3.

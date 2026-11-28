@@ -1,6 +1,6 @@
 import { mockAuthService } from '@/services/authService';
 import { mockMusicService } from '@/services/musicService';
-import { mockRoomService, RoomError } from '@/services/roomService';
+import { mockRoomService, ROOM_NAME_MAX, ROOM_NAME_MIN, RoomError } from '@/services/roomService';
 import { settle } from '../helpers/timers';
 
 beforeEach(() => jest.useFakeTimers());
@@ -70,6 +70,17 @@ describe('mockRoomService.createRoom', () => {
   it('rejects a blank name', async () => {
     await expect(create('public', true, '   ')).rejects.toMatchObject({ code: 'invalid_name' });
   });
+  
+  it.each(['ab', '  ab  ', 'a'.repeat(41)])('rejects the name "%s"', async (name) => {
+    await expect(create('public', true, name)).rejects.toMatchObject({ code: 'invalid_name' });
+  });
+
+  it.each(['abc', 'a'.repeat(40), `  ${'b'.repeat(40)}  `])(
+    'accepts the name "%s"',
+    async (name) => {
+      await expect(create('public', true, name)).resolves.toMatchObject({ name: name.trim() });
+    },
+  );
 });
 
 describe('mockRoomService.getRoom', () => {
@@ -218,5 +229,12 @@ describe('private rooms in discovery', () => {
     const room = await create('public', true, 'Open Mic Corner');
     const results = await settle(mockMusicService.search('open mic'));
     expect(results.rooms.map((r) => r.id)).toEqual([room.id]);
+  });
+});
+
+describe('room name limits', () => {
+  it('are exported for the form', () => {
+    expect(ROOM_NAME_MIN).toBe(3);
+    expect(ROOM_NAME_MAX).toBe(40);
   });
 });

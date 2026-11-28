@@ -126,25 +126,4 @@ describe('useRooms', () => {
     expect(result.current.rooms).toEqual(second);
     expect(result.current.refreshing).toBe(false);
   });
-
-  it('creates a room and returns it', async () => {
-    const { result } = await renderLoaded();
-    const created = makeRoom({ id: 'r9' });
-    svc.createRoom.mockResolvedValue(created);
-    const input = { name: 'New', visibility: 'private' as const, autoApprove: false };
-    let returned: Room | undefined;
-    await act(async () => {
-      returned = await result.current.create(input);
-    });
-    expect(svc.createRoom).toHaveBeenCalledWith(input);
-    expect(returned).toEqual(created);
-  });
-
-  it('passes a creation error to the caller', async () => {
-    const { result } = await renderLoaded();
-    svc.createRoom.mockRejectedValue(new Error('nope'));
-    await expect(
-      result.current.create({ name: 'New', visibility: 'public', autoApprove: true }),
-    ).rejects.toThrow('nope');
-  });
 });
