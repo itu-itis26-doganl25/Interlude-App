@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.catalogue.models import Song
+from apps.catalogue.serializers import ArtistSerializer
 from apps.rooms.models import Room
 
 from .models import ListeningEvent
@@ -119,3 +120,37 @@ class SongStatsSerializer(serializers.Serializer):
     range = RangeSerializer()
     track = TrackStatsSerializer()
     plays_over_time = PlaysPointSerializer(many=True)
+
+
+class DiscoverySongSerializer(serializers.ModelSerializer):
+    """Read-only song card for discovery lists (WBS-7.3). Never includes the audio file."""
+
+    artist = ArtistSerializer(read_only=True)
+    album_title = serializers.CharField(source="album.title", read_only=True, default=None)
+
+    class Meta:
+        model = Song
+        fields = [
+            "id",
+            "title",
+            "artist",
+            "album",
+            "album_title",
+            "genre",
+            "cover",
+            "duration_seconds",
+        ]
+        read_only_fields = fields
+
+
+class HistoryItemSerializer(serializers.ModelSerializer):
+    """One listen in the user's own history; the user is implicit and never returned."""
+
+    played_at = serializers.DateTimeField(source="created_at", read_only=True)
+    context = serializers.CharField(read_only=True)
+    song = DiscoverySongSerializer(read_only=True)
+
+    class Meta:
+        model = ListeningEvent
+        fields = ["id", "played_at", "context", "song"]
+        read_only_fields = fields
