@@ -11,6 +11,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Coalesce
 
 from .validators import (
     validate_audio_extension,
@@ -80,6 +81,25 @@ class SongQuerySet(models.QuerySet):
         if user.is_platform_admin:
             return qs
         return qs.filter(models.Q(is_published=True) | models.Q(artist=user))
+
+    def with_like_info(self, user):
+        """
+        Adds `like_count` and `is_liked` (for this user) as subqueries, so a
+        page of songs costs no extra queries and no GROUP BY.
+        """
+        likes = SongLike.objects.filter(song=models.OuterRef("pk"))
+        count = (
+            likes.order_by()
+            .values("song")
+            .annotate(c=models.Count("*"))
+            .values("c")
+        )
+        qs = self.annotate(
+            like_count=Coalesce(models.Subquery(count, output_field=models.IntegerField()), 0)
+        )
+        if user.is_authenticated:
+            return qs.annotate(is_liked=models.Exists(likes.filter(user=user)))
+        return qs.annotate(is_liked=models.Value(False, output_field=models.BooleanField()))
 
 
 class Song(TimeStampedModel):
@@ -168,3 +188,24 @@ class Song(TimeStampedModel):
                 {"rights_confirmed": "Confirm you hold the rights before publishing."}
             )
 
+
+class SongLike(models.Model):
+    """A listener's like on a song (social features). One like per user per song."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="song_likes",
+    )
+    song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="likes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "song"], name="unique_like_per_user_song"),
+        ]
+        indexes = [models.Index(fields=["user", "-created_at"], name="songlike_user_recent_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.user} likes {self.song}"

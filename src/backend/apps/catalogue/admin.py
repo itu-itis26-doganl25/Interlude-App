@@ -1,7 +1,7 @@
 "This file sets up how Album and Song models look and behave in the Django admin site at /admin/"
 from django.contrib import admin
 
-from .models import Album, Song
+from .models import Album, Song, SongLike
 
 
 class SongInline(admin.TabularInline):
@@ -33,3 +33,10 @@ class SongAdmin(admin.ModelAdmin):
     list_filter = ("is_published", "genre")
     search_fields = ("title", "artist__username", "album__title")
     readonly_fields = ("file_size", "mime_type", "created_at", "updated_at")
+
+
+@admin.register(SongLike)
+class SongLikeAdmin(admin.ModelAdmin):
+    list_display = ("user", "song", "created_at")
+    search_fields = ("user__username", "song__title")
+    raw_id_fields = ("user", "song")
