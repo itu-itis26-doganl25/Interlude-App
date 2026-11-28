@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import SettingsScreen from '@/app/settings';
 import { userService, type PrivacySettings } from '@/services';
+import { mockRouter } from '../helpers/mockRouter';
 import { mockUsePlayer } from '../helpers/player';
 
 jest.mock('@/providers/PlayerProvider');
@@ -106,6 +107,12 @@ describe('SettingsScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('switch', { name: 'Show Listening now' })).toBeChecked();
     expect(screen.queryByText(LOAD_ERROR)).toBeNull();
+  });
+
+  it('opens profile editing', async () => {
+    await render(<SettingsScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit profile' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/edit-profile');
   });
 
   it('leaves signing out and deleting the account on the profile', async () => {

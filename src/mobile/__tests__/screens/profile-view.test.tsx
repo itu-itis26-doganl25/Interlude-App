@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ProfileView } from '@/components/profile/ProfileView';
 import { listeningService, userService } from '@/services';
@@ -236,6 +236,36 @@ describe('ProfileView – someone else’s profile', () => {
     expect(await screen.findByRole('button', { name: 'Following' })).toBeOnTheScreen();
     expect(screen.getByText('43')).toBeOnTheScreen();
     expect(svc.setFollowing).toHaveBeenCalledWith('a1', true);
+  });
+});
+
+describe('ProfileView – links', () => {
+  let openSpy: jest.SpyInstance;
+  beforeEach(() => {
+    openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    svc.getProfile.mockResolvedValue({
+      ...musicianProfile,
+      studioSummary: null,
+      links: [
+        { label: 'Instagram', url: 'https://instagram.com' },
+        { label: 'Script', url: 'javascript:alert(1)' },
+        { label: 'Deep link', url: 'interlude://room/r1' },
+      ],
+    });
+  });
+  afterEach(() => openSpy.mockRestore());
+
+  it('opens web links', async () => {
+    await render(<ProfileView userId="a1" />);
+    await fireEvent.press(await screen.findByText('Instagram'));
+    expect(openSpy).toHaveBeenCalledWith('https://instagram.com');
+  });
+
+  it('does not offer links that are not web addresses', async () => {
+    await render(<ProfileView userId="a1" />);
+    await screen.findByText('Instagram');
+    expect(screen.queryByText('Script')).toBeNull();
+    expect(screen.queryByText('Deep link')).toBeNull();
   });
 });
 

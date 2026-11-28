@@ -108,6 +108,34 @@ describe('AuthProvider', () => {
     expect(result.current.status).toBe('unauthenticated');
   });
 
+  it('shows an updated user without signing in again', async () => {
+    svc.restoreSession.mockResolvedValue(session);
+    const { result } = await renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    const updated = makeUser({ displayName: 'New name', avatarUrl: 'file:///me.jpg' });
+    await act(async () => {
+      result.current.updateUser(updated);
+    });
+    expect(result.current.user).toEqual(updated);
+    expect(result.current.status).toBe('authenticated');
+  });
+
+  it('ignores an update that arrives after signing out', async () => {
+    svc.restoreSession.mockResolvedValue(session);
+    const { result } = await renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    // A save that was still running when the user logged out.
+    const { updateUser } = result.current;
+    await act(async () => {
+      await result.current.logout();
+    });
+    await act(async () => {
+      updateUser(session.user);
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.status).toBe('unauthenticated');
+  });
+
   it('keeps the session if deleting the account fails', async () => {
     svc.restoreSession.mockResolvedValue(session);
     svc.deleteAccount.mockRejectedValue(new Error('server'));

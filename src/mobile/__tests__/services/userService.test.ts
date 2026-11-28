@@ -141,6 +141,52 @@ describe('privacy settings', () => {
   });
 });
 
+describe('updateMyProfile', () => {
+  const links = [{ label: 'Site', url: 'https://nova.example' }];
+  const update = (o: Record<string, unknown> = {}) =>
+    settle(
+      mockUserService.updateMyProfile({
+        displayName: 'New Name',
+        bio: 'New bio.',
+        links,
+        ...o,
+      }),
+    );
+
+  it('rejects when nobody is logged in', async () => {
+    await expect(update()).rejects.toThrow();
+  });
+
+  it('changes the name, bio and links', async () => {
+    const { user } = await login('edit-musician@test.com');
+    const saved = await update();
+    expect(saved).toMatchObject({ id: user.id, displayName: 'New Name', avatarUrl: null });
+
+    const profile = await settle(mockUserService.getProfile(user.id));
+    expect(profile.user.displayName).toBe('New Name');
+    expect(profile.bio).toBe('New bio.');
+    expect(profile.links).toEqual(links);
+  });
+
+  it('keeps a cleared bio and link list empty', async () => {
+    const { user } = await login('cleared-musician@test.com');
+    await update({ bio: null, links: [] });
+    const profile = await settle(mockUserService.getProfile(user.id));
+    expect(profile.bio).toBeNull();
+    expect(profile.links).toEqual([]);
+  });
+
+  it('sets, keeps and removes the photo', async () => {
+    await login('photo@test.com');
+    const withPhoto = await update({
+      avatar: { uri: 'file:///me.jpg', mimeType: 'image/jpeg' },
+    });
+    expect(withPhoto.avatarUrl).toBe('file:///me.jpg');
+    expect((await update({ displayName: 'Other' })).avatarUrl).toBe('file:///me.jpg');
+    expect((await update({ avatar: null })).avatarUrl).toBeNull();
+  });
+});
+
 describe('searchUsers', () => {
   it('matches display names case-insensitively', async () => {
     const r = await settle(mockUserService.searchUsers('CAN'));

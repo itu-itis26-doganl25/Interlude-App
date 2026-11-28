@@ -59,6 +59,12 @@ jest.mock('expo-sqlite/kv-store', () => {
   };
 });
 
+// Fotoğraf seçici: varsayılan olarak kullanıcı vazgeçer.
+jest.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+  requestMediaLibraryPermissionsAsync: jest.fn(),
+}));
+
 // Ağ: varsayılan olarak çevrimiçi.
 jest.mock('expo-network', () => ({
   getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
