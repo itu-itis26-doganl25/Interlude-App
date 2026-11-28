@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable,StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PlayerControls } from '@/components/player/PlayerControls';
 import { QueueList } from '@/components/player/QueueList';
@@ -94,7 +94,10 @@ export default function PlayerScreen() {
               accessibilityLabel="Listen together"
               hitSlop={12}
               onPress={() =>
-                Alert.alert('Listen together', 'Listening together arrives with Listening Rooms.')
+                router.replace({
+                  pathname: '/room/create',
+                  params: { songId: currentSong.id, songTitle: currentSong.title },
+                })
               }
             >
               <Ionicons name="people-outline" size={24} color={colors.textSecondary} />

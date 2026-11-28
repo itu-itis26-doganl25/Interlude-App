@@ -49,6 +49,7 @@ function RootNavigator() {
           <Stack.Screen name="user-search" options={{ ...headerOptions, headerTitle: 'Find people' }} />
           <Stack.Screen name="player" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="room/create" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="room/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={isAuthed && user?.role === 'musician'}>
           <Stack.Screen name="studio" options={{ ...headerOptions, headerTitle: 'Studio' }} />

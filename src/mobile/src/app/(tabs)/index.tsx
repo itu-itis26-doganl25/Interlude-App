@@ -8,7 +8,6 @@ import {
   Text,
   View,
   Pressable,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlbumRow } from '@/components/AlbumRow';
@@ -27,17 +26,23 @@ import { useRouter } from 'expo-router';
 import { Avatar } from '@/components/ui/Avatar';
 import { usePlayer } from '@/providers/PlayerProvider';
 
-// TODO (R3): oda ekranına yönlendir
+// TODO: albüm ve sanatçı navigasyonu
 const noop = () => {};
-const showRoomNotice = () => Alert.alert('Listening rooms', 'Joining rooms is coming soon.');
 
 function RoomStrip({ rooms }: { rooms: Room[] }) {
+  const router = useRouter();
+
   return (
     <FlatList
       horizontal
       data={rooms}
       keyExtractor={(r) => r.id}
-      renderItem={({ item }) => <RoomCard room={item} onPress={showRoomNotice} />}
+      renderItem={({ item }) => (
+        <RoomCard
+          room={item}
+          onPress={(room) => router.push({ pathname: '/room/[id]', params: { id: room.id } })}
+        />
+      )}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.strip}
     />

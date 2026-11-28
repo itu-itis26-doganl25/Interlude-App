@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -33,6 +32,8 @@ const VISIBILITY_NOTES: Record<RoomVisibility, string> = {
 
 export default function CreateRoomScreen() {
   const router = useRouter();
+  // Set when the form is opened from the player's "Listen together".
+  const { songId, songTitle } = useLocalSearchParams<{ songId?: string; songTitle?: string }>();
   const { submit, submitting, nameError, formError, clearNameError } = useCreateRoom();
   const [name, setName] = useState('');
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
@@ -55,9 +56,10 @@ export default function CreateRoomScreen() {
     const room = await submit({ name, visibility, autoApprove });
     // The screen may have been dismissed while the request was running.
     if (!room || !isMounted.current) return;
-    // TODO (R3): router.replace to the new room.
-    router.back();
-    Alert.alert('Room created', 'Entering rooms is coming in the next update.');
+    router.replace({
+      pathname: '/room/[id]',
+      params: songId ? { id: room.id, startSongId: songId } : { id: room.id },
+    });
   };
 
   // Event handlers return nothing; tests would otherwise wait for the whole request.
@@ -87,6 +89,8 @@ export default function CreateRoomScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          {songTitle ? <Text style={styles.note}>{`Starts with: ${songTitle}`}</Text> : null}
+
           <View style={styles.group}>
             <TextField
               label="Room name"

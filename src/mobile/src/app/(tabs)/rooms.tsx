@@ -3,7 +3,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -16,13 +15,13 @@ import { RoomCard } from '@/components/RoomCard';
 import { Button } from '@/components/ui/Button';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useRooms } from '@/hooks/use-rooms';
-
-// TODO (R3): oda ekranına yönlendir
-const showRoomNotice = () => Alert.alert('Listening rooms', 'Joining rooms is coming soon.');
+import type { Room } from '@/types/models';
 
 export default function RoomsScreen() {
   const router = useRouter();
   const openCreate = () => router.push('/room/create');
+  const openRoom = (room: Room) =>
+    router.push({ pathname: '/room/[id]', params: { id: room.id } });
   const { rooms, loading, refreshing, error, retry, refresh, revalidate } = useRooms();
   const isFirstFocus = useRef(true);
 
@@ -59,7 +58,7 @@ export default function RoomsScreen() {
         testID="rooms-list"
         data={rooms}
         keyExtractor={(room) => room.id}
-        renderItem={({ item }) => <RoomCard room={item} onPress={showRoomNotice} fullWidth />}
+        renderItem={({ item }) => <RoomCard room={item} onPress={openRoom} fullWidth />}
         contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
