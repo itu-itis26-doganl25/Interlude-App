@@ -1,22 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearAnalyticsStorage,
-  recoveryKey,
   clearResumePoint,
-  createPlaybackRecorder,
   loadResumePoint,
+  recoveryKey,
+  saveResumePoint,
+  type PlayerState,
 } from '../../src/lib/analytics/playbackRecovery';
 import { pendingEventsKey } from '../../src/lib/analytics/eventQueue';
 import { memoryStorage } from './memoryStorage';
 
 const USER = 7;
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
+const NOW = () => new Date('2026-11-28T10:00:00Z');
+const STATE: PlayerState = {
+  song: 12,
+  position_seconds: 95.7,
+  queue: [10, 12, 14],
+  queue_index: 1,
+  shuffle: false,
+  repeat: 'all',
+  autoplay: true,
+};
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
@@ -26,107 +30,80 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('playback recovery log (FR-53)', () => {
-  it('saves to the server at most once per interval but always locally', async () => {
-    const fetchMock = vi.fn().mockImplementation(async () => json({}));
+describe('device-side playback recovery (FR-53)', () => {
+  it('resumes the same track, position, queue and modes after a restart', () => {
+    saveResumePoint(USER, STATE, NOW);
+
+    expect(loadResumePoint(USER)).toEqual({
+      ...STATE,
+      position_seconds: 95,
+      updated_at: '2026-11-28T10:00:00.000Z',
+    });
+  });
+
+  it('never calls the server', () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    let clock = 0;
-    const recorder = createPlaybackRecorder({ userId: USER, intervalMs: 10_000, now: () => clock });
 
-    recorder.update({ song: 1, position_seconds: 1.7 });
-    clock = 4_000;
-    recorder.update({ song: 1, position_seconds: 5 });
-    clock = 10_500;
-    recorder.update({ song: 1, position_seconds: 11 });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    saveResumePoint(USER, STATE, NOW);
+    loadResumePoint(USER);
+    clearResumePoint(USER);
 
-    const bodies = fetchMock.mock.calls.map((call) => JSON.parse(call[1].body as string));
-    expect(bodies).toEqual([
-      { song: 1, position_seconds: 1 },
-      { song: 1, position_seconds: 11 },
-    ]);
-    expect(fetchMock.mock.calls[0][1].method).toBe('PUT');
-    expect(JSON.parse(localStorage.getItem(recoveryKey(USER)) ?? '{}').position_seconds).toBe(11);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('flush sends the latest point immediately and only once', async () => {
-    const fetchMock = vi.fn().mockImplementation(async () => json({}));
-    vi.stubGlobal('fetch', fetchMock);
-    let clock = 0;
-    const recorder = createPlaybackRecorder({ userId: USER, now: () => clock });
-    recorder.update({ song: 1, position_seconds: 0 });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    clock = 2_000;
-    recorder.update({ song: 1, position_seconds: 2 });
+  it('keeps the latest save', () => {
+    saveResumePoint(USER, STATE, NOW);
+    saveResumePoint(USER, { ...STATE, song: 14, queue_index: 2, position_seconds: 3 }, NOW);
 
-    await recorder.flush();
-    await recorder.flush();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body as string).position_seconds).toBe(2);
+    expect(loadResumePoint(USER)).toMatchObject({ song: 14, queue_index: 2, position_seconds: 3 });
   });
 
-  it('a failed save does not throw and is retried by flush', async () => {
-    const fetchMock = vi.fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockImplementation(async () => json({}));
-    vi.stubGlobal('fetch', fetchMock);
-    const recorder = createPlaybackRecorder({ userId: USER });
-
-    recorder.update({ song: 3, position_seconds: 40 });
-    await recorder.flush();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it('returns null when there is nothing to resume', () => {
+    expect(loadResumePoint(USER)).toBeNull();
   });
 
-  it('resumes from the server copy after a reconnect', async () => {
-    const saved = { song: 7, position_seconds: 95, room: null, updated_at: '2026-11-19T10:00:00Z' };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(saved)));
+  it.each([
+    ['not JSON', '{oops'],
+    ['missing fields', JSON.stringify({ song: 1 })],
+    ['bad repeat mode', JSON.stringify({ ...STATE, repeat: 'twice', updated_at: 'x' })],
+    ['bad queue', JSON.stringify({ ...STATE, queue: ['a'], updated_at: 'x' })],
+  ])('ignores a corrupted entry (%s)', (_name, raw) => {
+    localStorage.setItem(recoveryKey(USER), raw);
 
-    expect(await loadResumePoint(USER)).toEqual(saved);
+    expect(loadResumePoint(USER)).toBeNull();
   });
 
-  it('returns null when there is nothing to resume', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+  it('keeps resume points per user', () => {
+    saveResumePoint('alice', STATE, NOW);
 
-    expect(await loadResumePoint(USER)).toBeNull();
+    expect(loadResumePoint('bob')).toBeNull();
+    expect(loadResumePoint('alice')).not.toBeNull();
   });
 
-  it('falls back to the local copy when the app starts offline', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    createPlaybackRecorder({ userId: USER, intervalMs: Number.POSITIVE_INFINITY }).update({ song: 4, position_seconds: 60 });
+  it('can be cleared', () => {
+    saveResumePoint(USER, STATE, NOW);
+    clearResumePoint(USER);
 
-    expect(await loadResumePoint(USER)).toMatchObject({ song: 4, position_seconds: 60 });
+    expect(loadResumePoint(USER)).toBeNull();
   });
 
-  it('clearing removes both copies', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', fetchMock);
-    localStorage.setItem(recoveryKey(USER), '{"song":1}');
+  it('does not throw when storage is unusable', () => {
+    vi.stubGlobal('localStorage', {});
 
-    await clearResumePoint(USER);
-
-    expect(localStorage.getItem(recoveryKey(USER))).toBeNull();
-    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+    expect(() => saveResumePoint(USER, STATE, NOW)).not.toThrow();
+    expect(loadResumePoint(USER)).toBeNull();
   });
 
-  it("does not offer one user's resume point to another when offline", async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    createPlaybackRecorder({ userId: 'alice', intervalMs: Number.POSITIVE_INFINITY })
-      .update({ song: 4, position_seconds: 60 });
-
-    expect(await loadResumePoint('bob')).toBeNull();
-  });
-
-  it('clears all local analytics data of a user on logout', () => {
-    localStorage.setItem(recoveryKey(USER), '{"song":1}');
-    localStorage.setItem(pendingEventsKey(USER), '[{"song":1}]');
-    localStorage.setItem(recoveryKey('other'), '{"song":2}');
+  it('removes pending events and the resume point on logout, for that user only', () => {
+    saveResumePoint(USER, STATE, NOW);
+    saveResumePoint('other', STATE, NOW);
+    localStorage.setItem(pendingEventsKey(USER), '[]');
 
     clearAnalyticsStorage(USER);
 
-    expect(localStorage.getItem(recoveryKey(USER))).toBeNull();
     expect(localStorage.getItem(pendingEventsKey(USER))).toBeNull();
-    expect(localStorage.getItem(recoveryKey('other'))).not.toBeNull();
+    expect(loadResumePoint(USER)).toBeNull();
+    expect(loadResumePoint('other')).not.toBeNull();
   });
 });
