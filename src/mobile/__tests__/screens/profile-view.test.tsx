@@ -101,6 +101,13 @@ describe('ProfileView – own listener profile', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/user-search');
   });
 
+  it('opens settings from the gear', async () => {
+    await render(<ProfileView userId="u1" />);
+    await screen.findByText('Taha');
+    await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings');
+  });
+
   it('opens a followed artist’s profile', async () => {
     await render(<ProfileView userId="u1" />);
     await screen.findByText('Recently played');
@@ -219,6 +226,7 @@ describe('ProfileView – someone else’s profile', () => {
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
     expect(screen.queryByLabelText('Find people')).toBeNull();
+    expect(screen.queryByLabelText('Open settings')).toBeNull();
     expect(screen.queryByText('Studio')).toBeNull();
   });
 
