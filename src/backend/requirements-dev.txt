@@ -3,5 +3,3 @@ pytest>=8
 pytest-django>=4.9
 pytest-cov>=5
 ruff>=0.6
-mutagen==1.48.1
-pillow==13.0.0

@@ -159,7 +159,9 @@ class Song(TimeStampedModel):
                 try:
                     self.duration_seconds, self.mime_type = read_audio_info(self.audio_file)
                 except ValidationError:
-                    self.duration_seconds, self.mime_type = None, ""
+                    # Unreadable file (only possible when validation was skipped,
+                    # e.g. test fixtures): keep whatever values were set explicitly.
+                    pass
             super().save(*args, **kwargs)
 
     def clean(self) -> None:
