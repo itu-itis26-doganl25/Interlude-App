@@ -17,6 +17,7 @@ python manage.py runserver
 ```
 
 - API docs (Swagger): http://127.0.0.1:8000/api/docs/
+- `runserver` also serves WebSockets (Daphne), e.g. `ws://127.0.0.1:8000/ws/rooms/<id>/`
 - Admin: http://127.0.0.1:8000/admin/
 - Health check: http://127.0.0.1:8000/api/health/
 
@@ -38,7 +39,7 @@ Without them, the app uses SQLite and stores media on local disk.
 | `config/` | A, B | 1.4 | settings, URLs, WSGI/ASGI |
 | `apps/accounts` | C | 2.x, 3.1, 4.x | custom `User` with `role` |
 | `apps/catalogue` | A | 5–8 | `Album`, `Song`, upload validation |
-| `apps/rooms` | D | 9–11 | `Room` (stub) |
+| `apps/rooms` | D | 9–11 | `Room`, participants, REST API and room WebSocket (`ws/rooms/<id>/`); see `apps/rooms/README.md` |
 | `apps/analytics` | E | 12 | `ListeningEvent` (stub) |
 
 ## Conventions
