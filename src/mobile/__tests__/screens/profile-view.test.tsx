@@ -242,7 +242,7 @@ describe('ProfileView – someone else’s profile', () => {
 describe('ProfileView – links', () => {
   let openSpy: jest.SpyInstance;
   beforeEach(() => {
-    openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     svc.getProfile.mockResolvedValue({
       ...musicianProfile,
       studioSummary: null,
