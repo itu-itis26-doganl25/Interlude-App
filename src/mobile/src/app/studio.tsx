@@ -68,10 +68,13 @@ export default function StudioScreen() {
           <View style={[styles.padded, styles.grid]}>
             <View style={styles.gridRow}>
               <MetricCard label="Total plays" metric={data.totalPlays} />
-              <MetricCard label="Unique listeners" metric={data.uniqueListeners} />
+              <MetricCard label="Likes" metric={data.totalLikes} />
             </View>
             <View style={styles.gridRow}>
+              <MetricCard label="Unique listeners" metric={data.uniqueListeners} />
               <MetricCard label="New followers" metric={data.newFollowers} />
+            </View>
+            <View style={styles.gridRow}>
               <MetricCard label="Avg. listened" metric={data.completionRate} format={(n) => `${n}%`} />
             </View>
           </View>

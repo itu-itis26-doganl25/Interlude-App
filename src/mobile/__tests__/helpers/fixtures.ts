@@ -72,6 +72,7 @@ export const makeProfile = (o: Partial<UserProfile> = {}): UserProfile => ({
 export const makeAnalytics = (o: Partial<StudioAnalytics> = {}): StudioAnalytics => ({
   range: '7d',
   totalPlays: { value: 3000, previous: 2500 },
+  totalLikes: { value: 420, previous: 380 },
   uniqueListeners: { value: 1400, previous: 1300 },
   newFollowers: { value: 36, previous: 40 },
   completionRate: { value: 68, previous: 64 },

@@ -11,6 +11,7 @@ export interface Metric {
 export interface StudioAnalytics {
   range: StudioRange;
   totalPlays: Metric;
+  totalLikes: Metric; // likes given to the musician's songs within the range
   uniqueListeners: Metric;
   newFollowers: Metric;
   completionRate: Metric; // 0-100, ortalama dinleme oranı
@@ -62,11 +63,13 @@ export const mockStudioService: StudioService = {
 
     const total = playsOverTime.reduce((sum, p) => sum + p.plays, 0);
     const unique = Math.round(total * 0.46);
+    const likes = Math.round(total * 0.08);
     const byPlays = <T extends { plays: number }>(list: T[]) => [...list].sort((a, b) => b.plays - a.plays);
 
     return {
       range,
       totalPlays: { value: total, previous: Math.round(total * 0.89) },
+      totalLikes: { value: likes, previous: Math.round(likes * 0.91) },
       uniqueListeners: { value: unique, previous: Math.round(unique * 0.94) },
       newFollowers: { value: Math.round(total * 0.012), previous: Math.round(total * 0.013) },
       completionRate: { value: 68, previous: 64 },
