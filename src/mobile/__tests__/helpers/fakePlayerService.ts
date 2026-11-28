@@ -9,6 +9,7 @@ export function createFakePlayerService() {
     play: jest.fn(),
     pause: jest.fn(),
     seek: jest.fn(),
+    prefetch: jest.fn(),
     onProgress: jest.fn((cb: (ms: number) => void) => {
       progressCbs.add(cb);
       return () => progressCbs.delete(cb);

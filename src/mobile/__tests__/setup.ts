@@ -39,8 +39,35 @@ jest.mock('react-native-svg', () => {
   };
 });
 
-beforeEach(() => {
+// Cihaz deposu: bellekte tutulur ve her testten önce boşaltılır.
+jest.mock('expo-sqlite/kv-store', () => {
+  const data = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItem: async (key: string) => data.get(key) ?? null,
+      setItem: async (key: string, value: string) => {
+        data.set(key, value);
+      },
+      removeItem: async (key: string) => {
+        data.delete(key);
+      },
+      clear: async () => {
+        data.clear();
+      },
+    },
+  };
+});
+
+// Ağ: varsayılan olarak çevrimiçi.
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
+  addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
+
+beforeEach(async () => {
   jest.clearAllMocks();
+  await require('expo-sqlite/kv-store').default.clear();
 });
 
 jest.mock('react-native-safe-area-context', () =>

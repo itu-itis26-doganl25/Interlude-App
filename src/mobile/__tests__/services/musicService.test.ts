@@ -44,3 +44,19 @@ describe('mockMusicService.search', () => {
     expect(r).toEqual({ songs: [], albums: [], artists: [], rooms: [] });
   });
 });
+
+describe('mockMusicService.getSongs', () => {
+  it('returns the songs in the requested order', async () => {
+    const found = await settle(mockMusicService.getSongs(['s3', 's1']));
+    expect(found.map((s) => s.id)).toEqual(['s3', 's1']);
+  });
+
+  it('leaves out ids that no longer exist', async () => {
+    const found = await settle(mockMusicService.getSongs(['gone', 's2']));
+    expect(found.map((s) => s.id)).toEqual(['s2']);
+  });
+
+  it('returns an empty list for no ids', async () => {
+    await expect(settle(mockMusicService.getSongs([]))).resolves.toEqual([]);
+  });
+});

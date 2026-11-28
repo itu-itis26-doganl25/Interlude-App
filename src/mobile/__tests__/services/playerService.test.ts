@@ -77,6 +77,19 @@ describe('createMockPlayerService', () => {
     expect(progress).toHaveBeenLastCalledWith(1000);
   });
 
+  it('accepts a prefetch list without playing or reporting anything', () => {
+    const s = createMockPlayerService({ tickMs: 1000 });
+    const progress = jest.fn();
+    const ended = jest.fn();
+    s.onProgress(progress);
+    s.onEnded(ended);
+    s.prefetch([song]);
+    s.prefetch([]);
+    jest.advanceTimersByTime(5000);
+    expect(progress).not.toHaveBeenCalled();
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('stops notifying after unsubscribing', () => {
     const s = createMockPlayerService({ tickMs: 1000 });
     const progress = jest.fn();
