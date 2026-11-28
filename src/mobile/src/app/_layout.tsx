@@ -57,6 +57,7 @@ function RootNavigator() {
           <Stack.Screen name="room/[id]" />
           <Stack.Screen name="friends" options={{ ...headerOptions, headerTitle: 'Friends' }} />
           <Stack.Screen name="history" options={{ ...headerOptions, headerTitle: 'Listening history' }} />
+          <Stack.Screen name="settings" options={{ ...headerOptions, headerTitle: 'Settings' }} />
         </Stack.Protected>
         <Stack.Protected guard={isAuthed && user?.role === 'musician'}>
           <Stack.Screen name="studio" options={{ ...headerOptions, headerTitle: 'Studio' }} />

@@ -47,6 +47,12 @@ export interface Friend {
   nowPlaying: NowPlaying | null;
 }
 
+/** What others may see. Your own history and statistics are not affected. */
+export interface PrivacySettings {
+  showListeningNow: boolean;
+  showRecentlyPlayed: boolean;
+}
+
 export type ConnectionKind = 'followers' | 'following';
 
 /** Contract the real REST implementation (WBS-14.3) must satisfy. */
@@ -57,6 +63,9 @@ export interface UserService {
   setFollowing(userId: string, follow: boolean): Promise<void>;
   /** In any order; the app sorts them. */
   getFriends(): Promise<Friend[]>;
+  getPrivacySettings(): Promise<PrivacySettings>;
+  /** Changes only the given settings and returns all of them. The server enforces them. */
+  updatePrivacySettings(patch: Partial<PrivacySettings>): Promise<PrivacySettings>;
 }
 
 // ---------- Mock implementation ----------
@@ -82,6 +91,9 @@ const activity: Record<string, NowPlaying> = {
   u9: { song: songs[3], room: { visibility: 'private' } },
   u7: { song: songs[2], room: null },
 };
+
+// Mock only: nobody else looks at this app, so the effect of these cannot be seen.
+let privacy: PrivacySettings = { showListeningNow: true, showRecentlyPlayed: true };
 
 function findUser(id: string): User | null {
   const me = getMockSessionUser();
@@ -151,6 +163,17 @@ export const mockUserService: UserService = {
     return [...artists, ...listeners]
       .filter((u) => following.has(u.id) && followers.has(u.id))
       .map((user) => ({ user, nowPlaying: activity[user.id] ?? null }));
+  },
+
+  async getPrivacySettings() {
+    await delay(300);
+    return { ...privacy };
+  },
+
+  async updatePrivacySettings(patch) {
+    await delay(300);
+    privacy = { ...privacy, ...patch };
+    return { ...privacy };
   },
 
   async setFollowing(userId, follow) {

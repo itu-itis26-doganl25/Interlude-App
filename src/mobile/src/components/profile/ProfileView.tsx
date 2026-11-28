@@ -102,6 +102,16 @@ export function ProfileView({ userId, withTopInset }: Props) {
     >
       {/* Header */}
       <View style={styles.header}>
+        {isSelf && (
+          <Pressable
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="settings-outline" size={22} color={colors.textPrimary} />
+          </Pressable>
+        )}
         <Avatar uri={user.avatarUrl} name={user.displayName} seed={user.id} size={104} />
         <Text style={styles.name} numberOfLines={1}>{user.displayName}</Text>
         {/* Hidden as soon as you unfollow, because you are no longer friends. */}
@@ -260,6 +270,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   followButton: { alignSelf: 'stretch', marginTop: spacing.md },
+  settingsButton: {
+    position: 'absolute',
+    top: 0,
+    right: spacing.xl,
+    zIndex: 1,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   bio: { ...typography.body, color: colors.textSecondary },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

@@ -70,6 +70,8 @@ const RESTART_THRESHOLD_MS = 3000;
 const AUDIO_PREFETCH_COUNT = 5;
 /** While playing, the position is saved at most this often. */
 const PROGRESS_SAVE_INTERVAL_MS = 5000;
+/** "true" or "false". Belongs to the device, so signing out keeps it. */
+const AUTOPLAY_STORAGE_KEY = 'interlude.autoplay';
 
 const INITIAL_STATE: PlayerState = {
   queue: [],
@@ -156,6 +158,9 @@ export function PlayerProvider({
   const restoreTokenRef = useRef(0);
   const retryRestoreRef = useRef(false);
   const lastSavedAtRef = useRef(0);
+  /** The stored or newly made choice; null while the user has never made one. */
+  const autoplayChoiceRef = useRef<boolean | null>(null);
+  const autoplayLoadRef = useRef<Promise<void> | null>(null);
   const writingRef = useRef<Promise<void>>(Promise.resolve());
 
   const controller = useMemo(() => {
@@ -395,7 +400,24 @@ export function PlayerProvider({
       if (nextMode === 'off') maybePrefetch();
     };
 
+    /** Reads the stored choice once; later calls wait for that same read. */
+    const loadAutoplayChoice = () => {
+      autoplayLoadRef.current ??= storage
+        .getItem(AUTOPLAY_STORAGE_KEY)
+        .catch(() => null)
+        .then((raw) => {
+          // A choice made while this was loading wins.
+          if (autoplayChoiceRef.current !== null) return;
+          if (raw !== 'true' && raw !== 'false') return;
+          autoplayChoiceRef.current = raw === 'true';
+          update({ autoplay: autoplayChoiceRef.current });
+        });
+      return autoplayLoadRef.current;
+    };
+
     const setAutoplay = (value: boolean) => {
+      autoplayChoiceRef.current = value;
+      write(() => storage.setItem(AUTOPLAY_STORAGE_KEY, String(value)));
       update({ autoplay: value });
       save();
       if (value) maybePrefetch();
@@ -464,6 +486,7 @@ export function PlayerProvider({
       const isStale = () => token !== restoreTokenRef.current;
 
       await writingRef.current;
+      await loadAutoplayChoice();
       const raw = await storage.getItem(PLAYER_STORAGE_KEY).catch(() => null);
       if (isStale()) return;
       const snapshot = parseSnapshot(raw);
@@ -498,7 +521,7 @@ export function PlayerProvider({
         positionMs: player.positionMs,
         shuffle: snapshot.shuffle,
         repeat: snapshot.repeat,
-        autoplay: snapshot.autoplay,
+        autoplay: autoplayChoiceRef.current ?? snapshot.autoplay,
       });
       engine.load(player.queue[player.currentIndex].song);
       engine.seek(player.positionMs);
@@ -547,8 +570,13 @@ export function PlayerProvider({
       signIn,
       signOut,
       save,
+      loadAutoplayChoice,
     };
   }, [engine, storage]);
+
+  useEffect(() => {
+    void controller.loadAutoplayChoice();
+  }, [controller]);
 
   useEffect(() => {
     const offProgress = engine.onProgress(controller.handleProgress);
