@@ -2,6 +2,8 @@ import type { Song } from '@/types/models';
 import { songs } from './musicService';
 
 export interface ListeningReport {
+  /** Added by the outbox. A retry carries the same id, so the server can ignore repeats. */
+  eventId?: string;
   songId: string;
   /** null when the user listens alone (not inside a Listening Room). */
   roomId: string | null;

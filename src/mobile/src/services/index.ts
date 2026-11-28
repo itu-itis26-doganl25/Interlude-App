@@ -23,7 +23,27 @@ export type { UpNextParams } from './recommendationService';
 
 export const libraryService: LibraryService = mockLibraryService;
 export const recommendationService: RecommendationService = mockRecommendationService;
-export const listeningService: ListeningService = mockListeningService;
+
+import { createConnectivityService } from './connectivityService';
+import { createListeningOutbox } from './listeningOutbox';
+import { keyValueStorage } from './storageService';
+
+export * from './connectivityService';
+export * from './storageService';
+export { ListeningRejectedError, type ListeningOutbox } from './listeningOutbox';
+
+export const connectivityService = createConnectivityService();
+
+export const listeningOutbox = createListeningOutbox({
+  send: (event) => mockListeningService.report(event), // → apiListeningService.report
+  storage: keyValueStorage,
+});
+
+/** Reports go through the outbox, so none is lost while offline. */
+export const listeningService: ListeningService = {
+  report: listeningOutbox.report,
+  getHistory: mockListeningService.getHistory,
+};
 
 import { mockRoomService, type RoomService } from './roomService';
 

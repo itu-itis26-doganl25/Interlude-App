@@ -7,6 +7,7 @@ import { colors } from '@/constants/theme';
 import { LibraryProvider } from '@/providers/LibraryProvider';
 import { PlayerProvider } from '@/providers/PlayerProvider';
 import { usePendingInviteRedirect } from '@/hooks/use-pending-invite-redirect';
+import { useListeningSync } from '@/hooks/use-listening-sync';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -15,6 +16,8 @@ function RootNavigator() {
   const router = useRouter();
   const prevStatus = useRef(status);
   usePendingInviteRedirect();
+  // Inside PlayerProvider on purpose: on sign-out this runs before the player is cleared.
+  useListeningSync();
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();

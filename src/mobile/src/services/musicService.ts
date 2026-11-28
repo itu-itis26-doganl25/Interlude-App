@@ -17,6 +17,8 @@ export interface SearchResults {
 export interface MusicService {
   getBrowseFeed(): Promise<BrowseFeed>;
   search(query: string): Promise<SearchResults>;
+  /** In the requested order; ids that no longer exist are left out. */
+  getSongs(ids: string[]): Promise<Song[]>;
 }
 
 // ---------- Mock data ----------
@@ -69,6 +71,13 @@ export const mockMusicService: MusicService = {
       trendingSongs: [...songs].sort((a, b) => b.playCount - a.playCount),
       newReleases: [...albums].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)),
     };
+  },
+
+  async getSongs(ids) {
+    await delay(300);
+    return ids
+      .map((id) => songs.find((s) => s.id === id))
+      .filter((s): s is Song => s !== undefined);
   },
 
   async search(query) {

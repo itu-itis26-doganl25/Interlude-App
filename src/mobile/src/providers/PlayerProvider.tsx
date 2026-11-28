@@ -7,10 +7,25 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
-import { listeningService, recommendationService } from '@/services';
+import {
+  connectivityService,
+  keyValueStorage,
+  listeningService,
+  musicService,
+  recommendationService,
+  type ConnectivityService,
+  type KeyValueStorage,
+} from '@/services';
 import { createMockPlayerService, type PlayerService } from '@/services/playerService';
 import type { Song } from '@/types/models';
+import {
+  PLAYER_STORAGE_KEY,
+  parseSnapshot,
+  rebuildPlayer,
+  type PlayerSnapshot,
+} from '@/utils/player-snapshot';
 
 export type RepeatMode = 'off' | 'all' | 'one';
 
@@ -51,6 +66,10 @@ const PREFETCH_THRESHOLD = 2;
 const RECOMMEND_LIMIT = 10;
 /** "Previous" restarts the song instead of going back when more than this has been played. */
 const RESTART_THRESHOLD_MS = 3000;
+/** How many coming songs the audio engine is asked to buffer. */
+const AUDIO_PREFETCH_COUNT = 5;
+/** While playing, the position is saved at most this often. */
+const PROGRESS_SAVE_INTERVAL_MS = 5000;
 
 const INITIAL_STATE: PlayerState = {
   queue: [],
@@ -78,6 +97,13 @@ function nextIndexOf(state: PlayerState): number | null {
   return null;
 }
 
+function upcomingSongs(state: PlayerState): Song[] {
+  if (state.currentIndex < 0) return [];
+  const after = state.queue.slice(state.currentIndex + 1);
+  const wrapped = state.repeat === 'all' ? state.queue.slice(0, state.currentIndex) : [];
+  return [...after, ...wrapped].slice(0, AUDIO_PREFETCH_COUNT).map((item) => item.song);
+}
+
 function shuffled<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -103,11 +129,16 @@ const PlayerContext = createContext<PlayerContextValue | null>(null);
 export function PlayerProvider({
   children,
   service,
+  storage = keyValueStorage,
+  connectivity = connectivityService,
 }: {
   children: ReactNode;
   service?: PlayerService;
+  storage?: KeyValueStorage;
+  connectivity?: ConnectivityService;
 }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const userId = status === 'authenticated' ? (user?.id ?? null) : null;
   const [fallbackService] = useState(() => createMockPlayerService());
   const engine = service ?? fallbackService;
 
@@ -119,11 +150,51 @@ export function PlayerProvider({
   const listenRef = useRef<{ songId: string; startedAt: string } | null>(null);
   const fetchEpochRef = useRef(0);
   const inFlightRef = useRef(false);
+  /** Whose player is being saved; null while signed out. */
+  const userIdRef = useRef<string | null>(null);
+  /** Grows whenever a pending restore must be thrown away. */
+  const restoreTokenRef = useRef(0);
+  const retryRestoreRef = useRef(false);
+  const lastSavedAtRef = useRef(0);
+  const writingRef = useRef<Promise<void>>(Promise.resolve());
 
   const controller = useMemo(() => {
     const update = (patch: Partial<PlayerState>) => {
       stateRef.current = { ...stateRef.current, ...patch };
       setState(stateRef.current);
+    };
+
+    // ----- saving -----
+
+    /** Writes run one after another; a failing store must never interrupt playback. */
+    const write = (operation: () => Promise<void>) => {
+      writingRef.current = writingRef.current.then(operation).catch(() => {});
+    };
+
+    const forget = () => write(() => storage.removeItem(PLAYER_STORAGE_KEY));
+
+    /** Does nothing while the player is empty, so the last saved player is kept. */
+    const save = () => {
+      const owner = userIdRef.current;
+      const current = stateRef.current;
+      const song = currentOf(current);
+      if (!owner || !song) return;
+      const open = listenRef.current;
+      const snapshot: PlayerSnapshot = {
+        version: 1,
+        userId: owner,
+        items: current.queue.map((item) => ({ songId: item.song.id, source: item.source })),
+        originalOrder: originalRef.current.map((item) => item.song.id),
+        currentSongId: song.id,
+        positionMs: current.positionMs,
+        shuffle: current.shuffle,
+        repeat: current.repeat,
+        autoplay: current.autoplay,
+        openListen: open ? { startedAt: open.startedAt } : null,
+      };
+      const raw = JSON.stringify(snapshot);
+      lastSavedAtRef.current = Date.now();
+      write(() => storage.setItem(PLAYER_STORAGE_KEY, raw));
     };
 
     // ----- listening events -----
@@ -169,6 +240,7 @@ export function PlayerProvider({
       if (fresh.length === 0) return;
       originalRef.current = [...originalRef.current, ...fresh];
       update({ queue: [...current.queue, ...fresh] });
+      save();
     };
 
     const maybePrefetch = () => {
@@ -214,10 +286,18 @@ export function PlayerProvider({
       engine.load(song);
       engine.play();
       openListen(song);
+      save();
       maybePrefetch();
     };
 
+    /** The user did something newer than whatever was being restored. */
+    const cancelRestore = () => {
+      restoreTokenRef.current += 1;
+      retryRestoreRef.current = false;
+    };
+
     const play = (song: Song, context?: Song[]) => {
+      cancelRestore();
       finishListen(true);
       fetchEpochRef.current += 1;
       inFlightRef.current = false;
@@ -238,11 +318,13 @@ export function PlayerProvider({
       if (current.isPlaying) {
         engine.pause();
         update({ isPlaying: false });
+        save();
         return;
       }
       engine.play();
       update({ isPlaying: true });
       if (!listenRef.current) openListen(song);
+      save();
     };
 
     const seek = (positionMs: number) => {
@@ -251,6 +333,7 @@ export function PlayerProvider({
       const clamped = Math.min(Math.max(positionMs, 0), song.durationMs);
       engine.seek(clamped);
       update({ positionMs: clamped });
+      save();
     };
 
     const next = () => {
@@ -268,6 +351,7 @@ export function PlayerProvider({
       if (current.positionMs > RESTART_THRESHOLD_MS || current.currentIndex <= 0) {
         engine.seek(0);
         update({ positionMs: 0 });
+        save();
         return;
       }
       finishListen(true);
@@ -286,6 +370,7 @@ export function PlayerProvider({
       if (!current.shuffle) {
         originalRef.current = [...current.queue];
         update({ shuffle: true, queue: shuffleUpcoming(current.queue, current.currentIndex) });
+        save();
         return;
       }
       const order = new Map(originalRef.current.map((item, i) => [item, i]));
@@ -299,22 +384,28 @@ export function PlayerProvider({
         queue: restored,
         currentIndex: currentItem ? restored.indexOf(currentItem) : -1,
       });
+      save();
     };
 
     const cycleRepeat = () => {
       const current = stateRef.current;
       const nextMode = REPEAT_ORDER[(REPEAT_ORDER.indexOf(current.repeat) + 1) % REPEAT_ORDER.length];
       update({ repeat: nextMode });
+      save();
       if (nextMode === 'off') maybePrefetch();
     };
 
     const setAutoplay = (value: boolean) => {
       update({ autoplay: value });
+      save();
       if (value) maybePrefetch();
     };
 
     const clear = () => {
+      cancelRestore();
       finishListen(true);
+      // Entering a room empties the player; what was playing stays on the device.
+      save();
       fetchEpochRef.current += 1;
       inFlightRef.current = false;
       engine.pause();
@@ -327,6 +418,12 @@ export function PlayerProvider({
     const handleProgress = (positionMs: number) => {
       if (!currentOf(stateRef.current)) return;
       update({ positionMs });
+      if (
+        stateRef.current.isPlaying &&
+        Date.now() - lastSavedAtRef.current >= PROGRESS_SAVE_INTERVAL_MS
+      ) {
+        save();
+      }
     };
 
     const handleEnded = () => {
@@ -340,6 +437,7 @@ export function PlayerProvider({
         engine.load(song);
         engine.play();
         openListen(song);
+        save();
         return;
       }
 
@@ -352,6 +450,84 @@ export function PlayerProvider({
       // End of the queue: rewind and wait for the user.
       engine.load(song);
       update({ isPlaying: false, positionMs: 0 });
+      save();
+    };
+
+    // ----- recovery -----
+
+    /** Brings the saved player back, paused. */
+    const restore = async () => {
+      const owner = userIdRef.current;
+      if (!owner || currentOf(stateRef.current)) return;
+      cancelRestore();
+      const token = restoreTokenRef.current;
+      const isStale = () => token !== restoreTokenRef.current;
+
+      await writingRef.current;
+      const raw = await storage.getItem(PLAYER_STORAGE_KEY).catch(() => null);
+      if (isStale()) return;
+      const snapshot = parseSnapshot(raw);
+      if (!snapshot) return;
+      if (snapshot.userId !== owner) {
+        forget();
+        return;
+      }
+
+      let songs: Song[];
+      try {
+        songs = await musicService.getSongs(snapshot.items.map((item) => item.songId));
+      } catch {
+        // Most likely offline: keep the record and try again once the connection is back.
+        if (!isStale()) retryRestoreRef.current = true;
+        return;
+      }
+      if (isStale()) return;
+      const player = rebuildPlayer(snapshot, songs);
+      if (!player) {
+        forget();
+        return;
+      }
+
+      originalRef.current = player.original;
+      // The unfinished listen goes on; it is reported when it ends, not now.
+      listenRef.current = player.openListen;
+      update({
+        queue: player.queue,
+        currentIndex: player.currentIndex,
+        isPlaying: false,
+        positionMs: player.positionMs,
+        shuffle: snapshot.shuffle,
+        repeat: snapshot.repeat,
+        autoplay: snapshot.autoplay,
+      });
+      engine.load(player.queue[player.currentIndex].song);
+      engine.seek(player.positionMs);
+      save();
+      maybePrefetch();
+    };
+
+    const signIn = (id: string) => {
+      userIdRef.current = id;
+      void restore();
+    };
+
+    /** `deleteRecord` is true for a real sign-out, false when the app starts signed out. */
+    const signOut = (deleteRecord: boolean) => {
+      userIdRef.current = null;
+      clear();
+      if (deleteRecord) forget();
+    };
+
+    const handleConnectivity = (isOnline: boolean) => {
+      if (isOnline) {
+        if (retryRestoreRef.current) void restore();
+        return;
+      }
+      if (!stateRef.current.isPlaying) return;
+      // Pause in place; the user decides when to go on.
+      engine.pause();
+      update({ isPlaying: false });
+      save();
     };
 
     return {
@@ -367,8 +543,12 @@ export function PlayerProvider({
       clear,
       handleProgress,
       handleEnded,
+      handleConnectivity,
+      signIn,
+      signOut,
+      save,
     };
-  }, [engine]);
+  }, [engine, storage]);
 
   useEffect(() => {
     const offProgress = engine.onProgress(controller.handleProgress);
@@ -381,9 +561,36 @@ export function PlayerProvider({
 
   useEffect(() => () => engine.pause(), [engine]);
 
+  const wasSignedInRef = useRef(false);
   useEffect(() => {
-    if (status === 'unauthenticated') controller.clear();
-  }, [status, controller]);
+    if (userId) {
+      wasSignedInRef.current = true;
+      controller.signIn(userId);
+    } else if (status === 'unauthenticated') {
+      controller.signOut(wasSignedInRef.current);
+      wasSignedInRef.current = false;
+    }
+  }, [status, userId, controller]);
+
+  useEffect(
+    () => connectivity.subscribe(controller.handleConnectivity),
+    [connectivity, controller],
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'background') controller.save();
+    });
+    return () => subscription.remove();
+  }, [controller]);
+
+  // A string, so the engine hears about the list only when it really changes.
+  const upcomingKey = upcomingSongs(state)
+    .map((song) => song.id)
+    .join('|');
+  useEffect(() => {
+    engine.prefetch(upcomingSongs(stateRef.current));
+  }, [engine, upcomingKey]);
 
   const value = useMemo<PlayerContextValue>(
     () => ({

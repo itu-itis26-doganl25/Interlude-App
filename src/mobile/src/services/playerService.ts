@@ -10,6 +10,11 @@ export interface PlayerService {
   play(): void;
   pause(): void;
   seek(positionMs: number): void;
+  /**
+   * The songs likely to play next, nearest first; each call replaces the list.
+   * A real engine buffers the first ~10 s of each. This never counts as a listen.
+   */
+  prefetch(songs: Song[]): void;
   onProgress(callback: (positionMs: number) => void): () => void;
   onEnded(callback: () => void): () => void;
 }
@@ -52,6 +57,9 @@ export function createMockPlayerService({ tickMs = 1000 }: { tickMs?: number } =
     },
     seek(ms) {
       positionMs = Math.min(Math.max(ms, 0), durationMs);
+    },
+    prefetch() {
+      // The mock has no audio to download.
     },
     onProgress(callback) {
       progressListeners.add(callback);
