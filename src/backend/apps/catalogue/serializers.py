@@ -68,7 +68,13 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["file_size", "mime_type", "created_at", "updated_at"]
+        read_only_fields = [
+            "duration_seconds",
+            "file_size",
+            "mime_type",
+            "created_at",
+            "updated_at",
+        ]
         # The raw audio URL is never returned; playback goes through the
         # streaming endpoint (WBS-8.1), which issues time-limited URLs.
         extra_kwargs = {"audio_file": {"write_only": True}}
@@ -109,13 +115,6 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
-
-    def update(self, instance, validated_data):
-        if "audio_file" in validated_data:
-            # Recomputed from the new file in Song.save()
-            instance.file_size = None
-            instance.mime_type = ""
-        return super().update(instance, validated_data)
 
 
 class AlbumSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
