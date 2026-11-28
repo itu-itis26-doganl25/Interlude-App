@@ -10,12 +10,12 @@ UC-18. Consumed by the playlist UI and player queue (WBS-8.4) and profile pages
 |---|---|---|---|
 | GET | `/api/playlists/` | logged in | Own playlists (paginated) |
 | POST | `/api/playlists/` | logged in | Create `{"name", "is_displayed"?}` |
-| GET | `/api/playlists/{id}/` | owner; anyone if displayed | Playlist with its items in order |
+| GET | `/api/playlists/{id}/` | owner; any logged-in user if displayed | Playlist with its items in order |
 | PATCH | `/api/playlists/{id}/` | owner | Rename and/or `is_displayed` ("Show on my profile") |
 | DELETE | `/api/playlists/{id}/` | owner | Delete the playlist |
 | POST | `/api/playlists/{id}/items/` | owner | Append `{"song": <id>}` |
 | DELETE | `/api/playlists/{id}/items/{item_id}/` | owner | Remove one item |
-| GET | `/api/playlists/users/{user_id}/` | anyone | A user's displayed playlists (profile, FR-48) |
+| GET | `/api/playlists/users/{user_id}/` | logged in | A user's displayed playlists (profile, FR-48) |
 
 ## Rules
 

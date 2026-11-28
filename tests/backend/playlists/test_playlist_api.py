@@ -59,6 +59,15 @@ def test_anonymous_cannot_create_or_list(api_client):
     assert api_client.get(PLAYLISTS).status_code == 401
 
 
+def test_anonymous_cannot_read_even_displayed_playlists(api_client, owner, playlist):
+    """NFR-02 (spec v4): every endpoint except registration/login needs a login."""
+    playlist.is_displayed = True
+    playlist.save()
+
+    assert api_client.get(detail(playlist.id)).status_code == 401
+    assert api_client.get(profile(owner.id)).status_code == 401
+
+
 def test_list_shows_only_own_playlists(client_for, owner, other_user, playlist):
     Playlist.objects.create(owner=other_user, name="Not mine", is_displayed=True)
 
@@ -182,21 +191,19 @@ def test_profile_shows_only_displayed_playlists(client_for, owner, other_user, p
 
 
 def test_displayed_playlist_can_be_opened_by_others(
-    client_for, api_client, owner, other_user, playlist, make_song
+    client_for, owner, other_user, playlist, make_song
 ):
     services.append_song(playlist, make_song("Song A"))
     playlist.is_displayed = True
     playlist.save()
 
-    for client in (client_for(other_user), api_client):
-        response = client.get(detail(playlist.id))
-        assert response.status_code == 200
-        assert response.data["items"][0]["song"]["title"] == "Song A"
+    response = client_for(other_user).get(detail(playlist.id))
+    assert response.status_code == 200
+    assert response.data["items"][0]["song"]["title"] == "Song A"
 
 
-def test_hidden_playlist_is_not_found_for_others(client_for, api_client, other_user, playlist):
+def test_hidden_playlist_is_not_found_for_others(client_for, other_user, playlist):
     assert client_for(other_user).get(detail(playlist.id)).status_code == 404
-    assert api_client.get(detail(playlist.id)).status_code == 404
 
 
 def test_others_cannot_change_a_displayed_playlist(client_for, other_user, playlist, make_song):

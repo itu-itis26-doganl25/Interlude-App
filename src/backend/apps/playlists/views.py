@@ -1,9 +1,10 @@
 """
-Playlist rules (WBS-8.3, FR-47, FR-48). Enforced server-side.
+Playlist rules (WBS-8.3, FR-47, FR-48). Enforced server-side. Every action needs a
+logged-in user (NFR-02: only registration and login are public); anonymous → 401.
 
-| Action                         | Owner | Other user / anonymous           |
+| Action                         | Owner | Other logged-in user             |
 |--------------------------------|-------|----------------------------------|
-| List own, create               | yes   | no (401 when anonymous)          |
+| List own, create               | yes   | no                               |
 | Retrieve                       | yes   | only if displayed, else 404      |
 | Rename, display toggle, delete | yes   | no (404, existence is not shown) |
 | Add / remove songs             | yes   | no (404)                         |
@@ -15,7 +16,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -30,16 +31,10 @@ from .serializers import (
     PlaylistSerializer,
 )
 
-PUBLIC_READ_ACTIONS = {"retrieve", "for_user"}
-
 
 class PlaylistViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
-
-    def get_permissions(self):
-        if self.action in PUBLIC_READ_ACTIONS:
-            return [IsAuthenticatedOrReadOnly()]
-        return [IsAuthenticated()]
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self) -> QuerySet[Playlist]:
         if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation
@@ -56,8 +51,7 @@ class PlaylistViewSet(viewsets.ModelViewSet):
         if self.action == "retrieve":
             items = PlaylistItem.objects.select_related("song__artist")
             qs = qs.prefetch_related(Prefetch("items", queryset=items))
-            visible = Q(is_displayed=True)
-            return qs.filter(visible | Q(owner=user) if user.is_authenticated else visible)
+            return qs.filter(Q(is_displayed=True) | Q(owner=user))
         # Listing and every write are limited to the user's own playlists.
         return qs.filter(owner=user)
 
