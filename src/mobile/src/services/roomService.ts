@@ -2,6 +2,10 @@ import type { Room, RoomMessage, RoomUser, RoomVisibility } from '@/types/models
 import { getMockSessionUser } from './authService';
 import { listPublicRooms, rooms } from './musicService';
 
+/** Limits for a room name, after trimming. */
+export const ROOM_NAME_MIN = 3;
+export const ROOM_NAME_MAX = 40;
+
 export type RoomErrorCode =
   | 'room_private'
   | 'room_banned'
@@ -99,8 +103,12 @@ export const mockRoomService: RoomService = {
   async createRoom({ name, visibility, autoApprove }) {
     await delay();
     const trimmed = name.trim();
-    if (!trimmed) throw new RoomError('invalid_name', 'Give your room a name.');
-
+    if (trimmed.length < ROOM_NAME_MIN || trimmed.length > ROOM_NAME_MAX) {
+      throw new RoomError(
+        'invalid_name',
+        `Room names must be ${ROOM_NAME_MIN} to ${ROOM_NAME_MAX} characters.`,
+      );
+    }
     const user = currentUser();
     const id = `room-${nextRoomNumber++}`;
     const room: Room = {

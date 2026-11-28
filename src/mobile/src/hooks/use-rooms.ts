@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { roomService, type CreateRoomInput } from '@/services';
+import { roomService } from '@/services';
 import type { Room } from '@/types/models';
 
 /** 'silent' is a background reload: no spinner, and a failure is ignored. */
@@ -42,7 +42,6 @@ export function useRooms() {
   const retry = useCallback(() => load('initial'), [load]);
   const refresh = useCallback(() => load('refresh'), [load]);
   const revalidate = useCallback(() => load('silent'), [load]);
-  const create = useCallback((input: CreateRoomInput) => roomService.createRoom(input), []);
 
-  return { rooms, loading, refreshing, error, retry, refresh, revalidate, create };
+  return { rooms, loading, refreshing, error, retry, refresh, revalidate };
 }

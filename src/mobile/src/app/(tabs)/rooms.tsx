@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -17,12 +17,12 @@ import { Button } from '@/components/ui/Button';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useRooms } from '@/hooks/use-rooms';
 
-// TODO (R2 / R3): gerçek navigasyon
-const showCreateNotice = () =>
-  Alert.alert('Create room', 'Creating rooms is coming in the next update.');
+// TODO (R3): oda ekranına yönlendir
 const showRoomNotice = () => Alert.alert('Listening rooms', 'Joining rooms is coming soon.');
 
 export default function RoomsScreen() {
+  const router = useRouter();
+  const openCreate = () => router.push('/room/create');
   const { rooms, loading, refreshing, error, retry, refresh, revalidate } = useRooms();
   const isFirstFocus = useRef(true);
 
@@ -67,7 +67,7 @@ export default function RoomsScreen() {
         ListEmptyComponent={
           <View style={styles.center}>
             <Text style={styles.message}>No live rooms right now.</Text>
-            <Button title="Create a room" onPress={showCreateNotice} />
+            <Button title="Create a room" onPress={openCreate} />
           </View>
         }
       />
@@ -82,7 +82,7 @@ export default function RoomsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Create room"
           hitSlop={8}
-          onPress={showCreateNotice}
+          onPress={openCreate}
         >
           <Ionicons name="add" size={28} color={colors.textPrimary} />
         </Pressable>
