@@ -1,4 +1,4 @@
-import type { StudioAnalytics, UserProfile } from '@/services';
+import type { Friend, StudioAnalytics, UserProfile } from '@/services';
 import type { Album, Room, Song, User } from '@/types/models';
 import type { Library } from '@/services';
 import type { QueueItem } from '@/providers/PlayerProvider';
@@ -70,7 +70,13 @@ export const makeProfile = (o: Partial<UserProfile> = {}): UserProfile => ({
   ...o,
 });
 
-export const makeAnalytics = (o: Partial<StudioAnalytics> = {}): StudioAnalytics => ({
+export const makeFriend = (o: Partial<Friend> = {}): Friend => ({
+  user: makeUser({ id: 'u7', displayName: 'caner' }),
+  nowPlaying: null,
+  ...o,
+});
+
+export const makeAnalytics =(o: Partial<StudioAnalytics> = {}): StudioAnalytics => ({
   range: '7d',
   totalPlays: { value: 3000, previous: 2500 },
   totalLikes: { value: 420, previous: 380 },

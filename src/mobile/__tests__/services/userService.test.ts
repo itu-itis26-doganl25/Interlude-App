@@ -85,6 +85,39 @@ describe('getConnections', () => {
   });
 });
 
+describe('getFriends', () => {
+  const friends = () => settle(mockUserService.getFriends());
+  const friendIds = async () => (await friends()).map((f) => f.user.id);
+  const follow = (id: string, value = true) => settle(mockUserService.setFollowing(id, value));
+
+  it('returns only people who follow each other', async () => {
+    expect(await friendIds()).toEqual(['a1']);
+    await follow('a2'); // does not follow back
+    expect(await friendIds()).toEqual(['a1']);
+    await follow('a2', false);
+  });
+
+  it('follows changes in who the user follows', async () => {
+    await follow('u7');
+    expect(await friendIds()).toContain('u7');
+    await follow('a1', false);
+    expect(await friendIds()).not.toContain('a1');
+    await follow('u7', false);
+    await follow('a1');
+  });
+
+  it('tells what each friend is playing without revealing private rooms', async () => {
+    for (const id of ['u7', 'u9', 'u11']) await follow(id);
+    const byId = new Map((await friends()).map((f) => [f.user.id, f.nowPlaying]));
+    expect(byId.get('a1')?.room).toEqual({ visibility: 'public', id: 'r2', name: 'Indie Friday' });
+    expect(byId.get('u9')?.room).toEqual({ visibility: 'private' });
+    expect(byId.get('u7')?.room).toBeNull();
+    expect(byId.has('u11')).toBe(true);
+    expect(byId.get('u11')).toBeNull();
+    for (const id of ['u7', 'u9', 'u11']) await follow(id, false);
+  });
+});
+
 describe('searchUsers', () => {
   it('matches display names case-insensitively', async () => {
     const r = await settle(mockUserService.searchUsers('CAN'));

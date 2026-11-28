@@ -62,6 +62,13 @@ describe('Home (Browse & Search)', () => {
     await screen.findByText('Trending This Week');
   });
 
+  it('opens the friends screen from the header', async () => {
+    await render(<BrowseScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open friends' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/friends');
+    await screen.findByText('Trending This Week');
+  });
+
   it('replaces the feed with search results while typing', async () => {
     svc.search.mockResolvedValue({
       songs: [makeSong({ id: 's9', title: 'Nova Song' })],
