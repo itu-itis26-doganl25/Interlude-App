@@ -11,6 +11,7 @@ interface Props extends TextInputProps {
 }
 
 export function TextField({ label, error, secureTextEntry, inputRef, style, ...rest }: Props) {
+  const { multiline } = rest;
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   const isPassword = !!secureTextEntry;
@@ -21,13 +22,15 @@ export function TextField({ label, error, secureTextEntry, inputRef, style, ...r
       <View
         style={[
           styles.inputRow,
+          multiline && styles.multilineRow,
           focused && styles.focused,
           !!error && styles.errorBorder,
         ]}
       >
         <TextInput
           ref={inputRef}
-          style={[styles.input, style]}
+          accessibilityLabel={label}
+          style={[styles.input, multiline && styles.multilineInput, style]}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.primary}
           secureTextEntry={isPassword && hidden}
@@ -60,6 +63,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     height: 52,
   },
+  multilineRow: { height: undefined, minHeight: 104, alignItems: 'stretch' },
+  multilineInput: { height: undefined, paddingVertical: spacing.md, textAlignVertical: 'top' },
   focused: { borderColor: colors.primary },
   errorBorder: { borderColor: colors.danger },
   input: { flex: 1, ...typography.body, color: colors.textPrimary, height: '100%' },

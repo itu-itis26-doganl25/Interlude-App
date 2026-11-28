@@ -1,5 +1,7 @@
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Button } from '@/components/ui/Button';
 import { SwitchRow } from '@/components/ui/SwitchRow';
 import { colors, spacing, typography } from '@/constants/theme';
@@ -9,9 +11,26 @@ import { usePlayer } from '@/providers/PlayerProvider';
 export default function SettingsScreen() {
   const { settings, loading, error, saveError, retry, setSetting } = usePrivacySettings();
   const { autoplay, setAutoplay } = usePlayer();
+  const router = useRouter();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <View>
+        <Text style={styles.sectionTitle}>Account</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile"
+          onPress={() => router.push('/edit-profile')}
+          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        >
+          <View style={styles.rowTexts}>
+            <Text style={styles.rowTitle}>Edit profile</Text>
+            <Text style={styles.rowHint}>Change your photo, name and bio</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </Pressable>
+      </View>
+
       <View>
         <Text style={styles.sectionTitle}>Privacy</Text>
         {settings ? (
@@ -63,6 +82,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xs,
   },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  rowTexts: { flex: 1 },
+  rowTitle: { ...typography.subtitle, color: colors.textPrimary },
+  rowHint: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
+  pressed: { opacity: 0.7 },
   loading: { paddingVertical: spacing.xl },
   failed: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
   message: { ...typography.body, color: colors.textSecondary },

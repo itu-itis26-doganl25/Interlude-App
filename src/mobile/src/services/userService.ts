@@ -1,5 +1,5 @@
 import type { Album, Song, User } from '@/types/models';
-import { getMockSessionUser } from './authService';
+import { getMockSessionUser, updateMockSessionUser } from './authService';
 import { albums, artists, songs } from './musicService';
 
 export interface ProfileLink {
@@ -53,6 +53,14 @@ export interface PrivacySettings {
   showRecentlyPlayed: boolean;
 }
 
+export interface ProfileUpdate {
+  displayName: string;
+  bio: string | null;
+  links: ProfileLink[];
+  /** Left out: the photo stays. null removes it. Otherwise a local file to upload. */
+  avatar?: { uri: string; mimeType: string } | null;
+}
+
 export type ConnectionKind = 'followers' | 'following';
 
 /** Contract the real REST implementation (WBS-14.3) must satisfy. */
@@ -66,6 +74,11 @@ export interface UserService {
   getPrivacySettings(): Promise<PrivacySettings>;
   /** Changes only the given settings and returns all of them. The server enforces them. */
   updatePrivacySettings(patch: Partial<PrivacySettings>): Promise<PrivacySettings>;
+  /**
+   * Returns the updated logged-in user. The server must check the same rules as the app,
+   * above all that links are only http or https.
+   */
+  updateMyProfile(update: ProfileUpdate): Promise<User>;
 }
 
 // ---------- Mock implementation ----------
@@ -95,6 +108,9 @@ const activity: Record<string, NowPlaying> = {
 // Mock only: nobody else looks at this app, so the effect of these cannot be seen.
 let privacy: PrivacySettings = { showListeningNow: true, showRecentlyPlayed: true };
 
+/** Mock only: saved bios and links, by email because every mock login has the same id. */
+const profileEdits = new Map<string, { bio: string | null; links: ProfileLink[] }>();
+
 function findUser(id: string): User | null {
   const me = getMockSessionUser();
   return (
@@ -115,15 +131,21 @@ export const mockUserService: UserService = {
     // Mock only: the logged-in musician has no catalogue, so borrow a1's.
     const contentOwner = artists.some((a) => a.id === userId) ? userId : 'a1';
 
+    const edit = isSelf ? profileEdits.get(user.email) : undefined;
+    const defaultBio = isMusician
+      ? 'Producer and songwriter from Istanbul. Making late-night electronic music.'
+      : null;
+    const defaultLinks = isMusician
+      ? [
+          { label: 'Instagram', url: 'https://instagram.com' },
+          { label: 'Website', url: 'https://example.com' },
+        ]
+      : [];
+
     return {
       user,
-      bio: isMusician ? 'Producer and songwriter from Istanbul. Making late-night electronic music.' : null,
-      links: isMusician
-        ? [
-            { label: 'Instagram', url: 'https://instagram.com' },
-            { label: 'Website', url: 'https://example.com' },
-          ]
-        : [],
+      bio: edit ? edit.bio : defaultBio,
+      links: edit ? edit.links : defaultLinks,
       followerCount: (isMusician ? 1280 : 42) + (following.has(userId) ? 1 : 0),
       followingCount: 18,
       totalPlays: isMusician ? 2_540_000 : 3_410,
@@ -174,6 +196,18 @@ export const mockUserService: UserService = {
     await delay(300);
     privacy = { ...privacy, ...patch };
     return { ...privacy };
+  },
+
+  async updateMyProfile({ displayName, bio, links, avatar }) {
+    await delay(600);
+    const user = updateMockSessionUser({
+      displayName,
+      // Mock only: there is no server to upload to, so the local file is shown.
+      ...(avatar === undefined ? {} : { avatarUrl: avatar?.uri ?? null }),
+    });
+    if (!user) throw new Error('Not logged in');
+    profileEdits.set(user.email, { bio, links: links.map((link) => ({ ...link })) });
+    return user;
   },
 
   async setFollowing(userId, follow) {

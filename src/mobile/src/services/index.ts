@@ -29,6 +29,7 @@ export const libraryService: LibraryService = mockLibraryService;
 export const recommendationService: RecommendationService = mockRecommendationService;
 
 export * from './connectivityService';
+export * from './imagePickerService';
 export * from './storageService';
 export { ListeningRejectedError, type ListeningOutbox } from './listeningOutbox';
 

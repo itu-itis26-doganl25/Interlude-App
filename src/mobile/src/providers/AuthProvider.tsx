@@ -11,6 +11,8 @@ interface AuthContextValue {
   signUp: (p: SignUpPayload) => Promise<void>;
   logout: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  /** Shows a changed profile everywhere without signing in again. */
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -59,9 +61,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus('unauthenticated');
   }, []);
 
+  // Ignored when that user is no longer signed in, for example after a slow save.
+  const updateUser = useCallback((next: User) => {
+    setUser((current) => (current?.id === next.id ? next : current));
+  }, []);
+
   const value = useMemo(
-    () => ({ status, user, login, signUp, logout, deleteAccount }),
-    [status, user, login, signUp, logout, deleteAccount],
+    () => ({ status, user, login, signUp, logout, deleteAccount, updateUser }),
+    [status, user, login, signUp, logout, deleteAccount, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

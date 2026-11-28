@@ -27,6 +27,7 @@ import { useProfile } from '@/hooks/use-profile';
 import { useAuth } from '@/providers/AuthProvider';
 import type { ConnectionKind } from '@/services';
 import { formatCount } from '@/utils/format';
+import { isSafeLink } from '@/utils/profile-validation';
 import { usePlayer } from '@/providers/PlayerProvider';
 
 // TODO (Player / Studio adımları): gerçek navigasyon ve çalma
@@ -85,6 +86,7 @@ export function ProfileView({ userId, withTopInset }: Props) {
 
   const { user } = profile;
   const isMusician = user.role === 'musician';
+  const links = profile.links.filter((link) => isSafeLink(link.url));
   // Your own list comes from your history; other people's comes with their profile.
   const recentSongs = isSelf ? ownRecentSongs : profile.recentlyPlayed;
   const openConnections = (kind: ConnectionKind) =>
@@ -160,12 +162,12 @@ export function ProfileView({ userId, withTopInset }: Props) {
       </View>
 
       {/* Bio & links */}
-      {(!!profile.bio || profile.links.length > 0) && (
+      {(!!profile.bio || links.length > 0) && (
         <View style={styles.padded}>
           {!!profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
-          {profile.links.length > 0 && (
+          {links.length > 0 && (
             <View style={styles.links}>
-              {profile.links.map((l) => (
+              {links.map((l) => (
                 <Pressable
                   key={l.url}
                   onPress={() => Linking.openURL(l.url)}
