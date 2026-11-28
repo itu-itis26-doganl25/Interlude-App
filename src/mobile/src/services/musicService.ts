@@ -1,9 +1,7 @@
 import type { Album, Room, Song, User } from '@/types/models';
 
-export type LiveRoom = Room & { currentSong: Song | null };
-
 export interface BrowseFeed {
-  liveRooms: LiveRoom[];
+  liveRooms: Room[];
   trendingSongs: Song[];
   newReleases: Album[];
 }
@@ -12,7 +10,7 @@ export interface SearchResults {
   songs: Song[];
   albums: Album[];
   artists: User[]; // role === 'musician'
-  rooms: LiveRoom[];
+  rooms: Room[];
 }
 
 /** Contract the real REST implementation (WBS-14.3) must satisfy. */
@@ -46,11 +44,20 @@ export const albums: Album[] = [
   { id: 'al3', title: 'Istanbul Sessions', artistId: 'a3', artistName: 'Kaya Dere', coverUrl: null, releaseDate: '2026-11-01', songIds: ['s3'] },
 ];
 
-const rooms: LiveRoom[] = [
-  { id: 'r1', name: 'Late Night Lo-Fi', hostId: 'a1', hostName: 'Nova Wave', currentSongId: 's1', listenerCount: 128, isLive: true, createdAt: now, currentSong: songs[0] },
-  { id: 'r2', name: 'Indie Friday', hostId: 'u9', hostName: 'melis', currentSongId: 's2', listenerCount: 54, isLive: true, createdAt: now, currentSong: songs[1] },
-  { id: 'r3', name: 'Study Beats', hostId: 'u7', hostName: 'caner', currentSongId: 's3', listenerCount: 23, isLive: true, createdAt: now, currentSong: songs[2] },
+/** Every room, private ones included. roomService adds to this list. */
+export const rooms: Room[] = [
+  { id: 'r1', name: 'Late Night Lo-Fi', hostId: 'a1', hostName: 'Nova Wave', visibility: 'public', autoApprove: true, listenerCount: 128, createdAt: now, currentSong: songs[0] },
+  { id: 'r2', name: 'Indie Friday', hostId: 'u9', hostName: 'melis', visibility: 'public', autoApprove: true, listenerCount: 54, createdAt: now, currentSong: songs[1] },
+  { id: 'r3', name: 'Study Beats', hostId: 'u7', hostName: 'caner', visibility: 'public', autoApprove: true, listenerCount: 23, createdAt: now, currentSong: songs[2] },
+  { id: 'r4', name: 'Close Friends Only', hostId: 'u9', hostName: 'melis', visibility: 'private', autoApprove: true, listenerCount: 4, createdAt: now, currentSong: songs[3] },
+  { id: 'r5', name: 'Backstage', hostId: 'u7', hostName: 'caner', visibility: 'private', autoApprove: false, listenerCount: 2, createdAt: now, currentSong: songs[4] },
 ];
+
+/** Rooms anyone can discover, busiest first. */
+export const listPublicRooms = (): Room[] =>
+  rooms
+    .filter((r) => r.visibility === 'public')
+    .sort((a, b) => b.listenerCount - a.listenerCount);
 
 const includes = (value: string, q: string) => value.toLowerCase().includes(q);
 
@@ -58,7 +65,7 @@ export const mockMusicService: MusicService = {
   async getBrowseFeed() {
     await delay();
     return {
-      liveRooms: rooms,
+      liveRooms: listPublicRooms(),
       trendingSongs: [...songs].sort((a, b) => b.playCount - a.playCount),
       newReleases: [...albums].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)),
     };
@@ -71,7 +78,7 @@ export const mockMusicService: MusicService = {
       songs: songs.filter((s) => includes(s.title, q) || includes(s.artistName, q)),
       albums: albums.filter((a) => includes(a.title, q) || includes(a.artistName, q)),
       artists: artists.filter((a) => includes(a.displayName, q)),
-      rooms: rooms.filter((r) => includes(r.name, q) || includes(r.hostName, q)),
+      rooms: listPublicRooms().filter((r) => includes(r.name, q) || includes(r.hostName, q)),
     };
   },
 };

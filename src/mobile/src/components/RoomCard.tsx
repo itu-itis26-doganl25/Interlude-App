@@ -1,20 +1,28 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@/constants/theme';
-import type { LiveRoom } from '@/services';
+import type { Room } from '@/types/models';
 
-export function RoomCard({ room, onPress }: { room: LiveRoom; onPress?: (r: LiveRoom) => void }) {
+export function RoomCard({
+  room,
+  onPress,
+  fullWidth = false,
+}: {
+  room: Room;
+  onPress?: (r: Room) => void;
+  fullWidth?: boolean;
+}) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open room ${room.name}`}
       onPress={() => onPress?.(room)}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, fullWidth && styles.fullWidth, pressed && styles.pressed]}
     >
       <View style={styles.topRow}>
-        {room.isLive && (
-          <View style={styles.liveBadge}>
-            <Text style={styles.liveText}>● LIVE</Text>
-          </View>
-        )}
+        <View style={styles.liveBadge}>
+          <Text style={styles.liveText}>● LIVE</Text>
+        </View>
         <Text style={styles.listeners}>{room.listenerCount} listening</Text>
       </View>
 
@@ -42,6 +50,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  fullWidth: { width: '100%' },
   pressed: { opacity: 0.85 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   liveBadge: { backgroundColor: colors.dangerSurface, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },

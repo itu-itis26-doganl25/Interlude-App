@@ -8,6 +8,7 @@ import {
   Text,
   View,
   Pressable,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlbumRow } from '@/components/AlbumRow';
@@ -20,22 +21,23 @@ import { SearchBar } from '@/components/ui/SearchBar';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useBrowseFeed } from '@/hooks/use-browse-feed';
 import { useSearch } from '@/hooks/use-search';
-import type { LiveRoom } from '@/services';
+import type { Room } from '@/types/models';
 import { useAuth } from '@/providers/AuthProvider';
 import { useRouter } from 'expo-router';
 import { Avatar } from '@/components/ui/Avatar';
 import { usePlayer } from '@/providers/PlayerProvider';
 
-// TODO (Player / Rooms adımları): gerçek navigasyon ve çalma
+// TODO (R3): oda ekranına yönlendir
 const noop = () => {};
+const showRoomNotice = () => Alert.alert('Listening rooms', 'Joining rooms is coming soon.');
 
-function RoomStrip({ rooms }: { rooms: LiveRoom[] }) {
+function RoomStrip({ rooms }: { rooms: Room[] }) {
   return (
     <FlatList
       horizontal
       data={rooms}
       keyExtractor={(r) => r.id}
-      renderItem={({ item }) => <RoomCard room={item} onPress={noop} />}
+      renderItem={({ item }) => <RoomCard room={item} onPress={showRoomNotice} />}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.strip}
     />
@@ -124,7 +126,7 @@ function FeedView({ data, loading, error, retry }: ReturnType<typeof useBrowseFe
       </View>
 
       <View>
-        <SectionHeader title="Trending" />
+        <SectionHeader title="Trending This Week" />
         {data.trendingSongs.map((s) => (
           <SongRow key={s.id} song={s} onPress={(song) => play(song, data.trendingSongs)} />
         ))}

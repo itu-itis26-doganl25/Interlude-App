@@ -24,3 +24,9 @@ export type { UpNextParams } from './recommendationService';
 export const libraryService: LibraryService = mockLibraryService;
 export const recommendationService: RecommendationService = mockRecommendationService;
 export const listeningService: ListeningService = mockListeningService;
+
+import { mockRoomService, type RoomService } from './roomService';
+
+export * from './roomService';
+
+export const roomService: RoomService = mockRoomService;

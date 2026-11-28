@@ -43,6 +43,10 @@ export default function TabsLayout() {
         options={{ title: 'Library', tabBarIcon: tabIcon('library', 'library-outline') }}
       />
       <Tabs.Screen
+        name="rooms"
+        options={{ title: 'Rooms', tabBarIcon: tabIcon('radio', 'radio-outline') }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{ title: 'Profile', tabBarIcon: tabIcon('person', 'person-outline') }}
       />
