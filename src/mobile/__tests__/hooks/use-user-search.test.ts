@@ -9,7 +9,7 @@ jest.mock('@/services', () => ({
 }));
 
 const svc = userService as jest.Mocked<typeof userService>;
-const run = (q: string) => renderHook(({ query }) => useUserSearch(query), { initialProps: { query: q } });
+const run = (q: string) => renderHook(({ query }: { query: string }) => useUserSearch(query), { initialProps: { query: q } });
 
 describe('useUserSearch', () => {
   it('does nothing for an empty query', async () => {

@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useConnections } from '@/hooks/use-connections';
-import { userService } from '@/services';
+import { userService, type ConnectionKind } from '@/services';
 import { makeUser } from '../helpers/fixtures';
 import { deferred } from '../helpers/deferred';
 
@@ -29,7 +29,7 @@ describe('useConnections', () => {
 
   it('reloads when the kind changes', async () => {
     svc.getConnections.mockResolvedValue([]);
-    const { rerender } = await renderHook(({ kind }) => useConnections('u1', kind), {
+    const { rerender } = await renderHook(({ kind }: { kind: ConnectionKind }) => useConnections('u1', kind), {
       initialProps: { kind: 'followers' as 'followers' | 'following' },
     });
     await waitFor(() => expect(svc.getConnections).toHaveBeenCalledTimes(1));

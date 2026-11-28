@@ -6,6 +6,7 @@ import { makeAlbum, makeLibrary, makePlaylist, makeSong, makeUser } from '../hel
 import { mockUseLibrary } from '../helpers/library';
 import { mockUsePlayer } from '../helpers/player';
 import { mockRouter } from '../helpers/mockRouter';
+import type { Library } from '@/services';
 
 jest.mock('@/providers/LibraryProvider');
 jest.mock('@/providers/PlayerProvider');
@@ -69,7 +70,7 @@ describe('Library screen', () => {
     ['Albums', 'No saved albums yet.', { savedAlbums: [] }],
     ['Artists', 'You are not following any artists yet.', { followedArtists: [] }],
     ['Playlists', 'No playlists yet.', { playlists: [] }],
-  ] as const)('shows an empty state for %s', async (name, message, empty) => {
+  ] satisfies [string, string, Partial<Library>][])('shows an empty state for %s', async (name, message, empty) => {
     mockUseLibrary({ library: makeLibrary(empty) });
     await render(<LibraryScreen />);
     await fireEvent.press(tab(name));

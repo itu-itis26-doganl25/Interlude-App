@@ -9,7 +9,7 @@ jest.mock('@/services', () => ({
 
 const svc = musicService as jest.Mocked<typeof musicService>;
 const results = { songs: [], albums: [], artists: [], rooms: [] };
-const run = (q: string) => renderHook(({ query }) => useSearch(query), { initialProps: { query: q } });
+const run = (q: string) => renderHook(({ query }: { query: string }) => useSearch(query), { initialProps: { query: q } });
 
 describe('useSearch', () => {
   it('does nothing for an empty query', async () => {

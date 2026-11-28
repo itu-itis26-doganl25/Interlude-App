@@ -27,7 +27,7 @@ describe('useStudioAnalytics', () => {
 
   it('refetches when the range changes and keeps the old data meanwhile', async () => {
     svc.getAnalytics.mockResolvedValue(makeAnalytics());
-    const { result, rerender } = await renderHook(({ range }) => useStudioAnalytics(range), {
+    const { result, rerender } = await renderHook(({ range }: { range: StudioRange }) => useStudioAnalytics(range), {
       initialProps: { range: '7d' as StudioRange },
     });
     await waitFor(() => expect(result.current.data).not.toBeNull());
