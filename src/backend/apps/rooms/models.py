@@ -46,3 +46,21 @@ class RoomParticipant(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} in {self.room}"
+
+
+class RoomConnection(models.Model):
+    """
+    One open WebSocket to a room (WBS-10.1). A participant is "online" while
+    they have at least one; a user can have several (web tab and phone).
+    Rows are removed when the socket closes.
+    """
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="connections")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_connections"
+    )
+    channel_name = models.CharField(max_length=255, unique=True)
+    connected_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.user} connected to {self.room}"
