@@ -1,5 +1,4 @@
 import React from 'react';
-import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import RoomsScreen from '@/app/(tabs)/rooms';
 import { roomService } from '@/services';
@@ -32,14 +31,10 @@ const rooms = [
   makeRoom(),
   makeRoom({ id: 'r2', name: 'Indie Friday', hostName: 'melis', listenerCount: 54 }),
 ];
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   svc.listRooms.mockResolvedValue(rooms);
-  alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
-
-afterEach(() => alertSpy.mockRestore());
 
 const card = (name: string) => screen.getByRole('button', { name: `Open room ${name}` });
 
@@ -98,12 +93,11 @@ describe('Rooms screen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/room/create');
   });
 
-  // Temporary until the room screen arrives in R3.
-  it('explains that opening a room is coming', async () => {
+  it('opens a room from its card', async () => {
     await render(<RoomsScreen />);
     await screen.findByText('Late Night Lo-Fi');
     await fireEvent.press(card('Indie Friday'));
-    expect(alertSpy).toHaveBeenCalledWith('Listening rooms', expect.any(String));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/room/[id]', params: { id: 'r2' } });
   });
 
   it('reloads the list on pull to refresh', async () => {

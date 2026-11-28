@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import CreateRoomScreen from '@/app/room/create';
 import { roomService } from '@/services';
 import type { Room } from '@/types/models';
+import { useLocalSearchParams } from 'expo-router';
 import { deferred } from '../helpers/deferred';
 import { makeRoom } from '../helpers/fixtures';
 import { mockRouter } from '../helpers/mockRouter';
@@ -22,6 +23,7 @@ const NAME_ERROR = 'Room name must be at least 3 characters.';
 let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
+  (useLocalSearchParams as jest.Mock).mockReturnValue({});
   svc.createRoom.mockResolvedValue(makeRoom({ id: 'r9' }));
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -91,7 +93,7 @@ describe('Create room screen', () => {
     expect(screen.queryByText(NAME_ERROR)).toBeNull();
   });
 
-  it('creates a public room, closes and explains what comes next', async () => {
+  it('creates a public room and opens it', async () => {
     await render(<CreateRoomScreen />);
     await typeName('Sunday Jazz');
     await fireEvent.press(createButton());
@@ -100,9 +102,31 @@ describe('Create room screen', () => {
       visibility: 'public',
       autoApprove: true,
     });
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    // Temporary until the room screen arrives in R3.
-    expect(alertSpy).toHaveBeenCalledWith('Room created', expect.any(String));
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/room/[id]',
+      params: { id: 'r9' },
+    });
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows no starting song by default', async () => {
+    await render(<CreateRoomScreen />);
+    expect(screen.queryByText(/^Starts with:/)).toBeNull();
+  });
+
+  it('carries the starting song into the new room', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({
+      songId: 's1',
+      songTitle: 'Midnight Static',
+    });
+    await render(<CreateRoomScreen />);
+    expect(screen.getByText('Starts with: Midnight Static')).toBeOnTheScreen();
+    await typeName('Sunday Jazz');
+    await fireEvent.press(createButton());
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/room/[id]',
+      params: { id: 'r9', startSongId: 's1' },
+    });
   });
 
   it.each([false, true])('creates a private room with auto-approve %s', async (approve) => {
@@ -137,6 +161,7 @@ describe('Create room screen', () => {
     expect(nameInput()).toHaveDisplayValue('Sunday Jazz');
     expect(tab('Private')).toBeSelected();
     expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(alertSpy).not.toHaveBeenCalled();
   });
 
@@ -159,7 +184,7 @@ describe('Create room screen', () => {
     await act(async () => {
       d.resolve(makeRoom({ id: 'r9' }));
     });
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
   });
 
   it('does not navigate or alert when the screen is already gone', async () => {
@@ -172,7 +197,7 @@ describe('Create room screen', () => {
     await act(async () => {
       d.resolve(makeRoom({ id: 'r9' }));
     });
-    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(alertSpy).not.toHaveBeenCalled();
   });
 });

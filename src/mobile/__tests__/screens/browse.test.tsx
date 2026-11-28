@@ -6,7 +6,6 @@ import { mockUseAuth } from '../helpers/auth';
 import { makeAlbum, makeRoom, makeSong, makeUser } from '../helpers/fixtures';
 import { mockRouter } from '../helpers/mockRouter';
 import { mockUsePlayer } from '../helpers/player';
-import { Alert } from 'react-native';
 
 jest.mock('@/providers/PlayerProvider');
 jest.mock('@/providers/AuthProvider');
@@ -115,19 +114,15 @@ describe('Home (Browse & Search)', () => {
   });
 
   
-  // Temporary until the room screen arrives in R3.
-  it('explains that opening a live room is coming', async () => {
-    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  it('opens a live room', async () => {
     await render(<BrowseScreen />);
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Open room Late Night Lo-Fi' }),
     );
-    expect(spy).toHaveBeenCalledWith('Listening rooms', expect.any(String));
-    spy.mockRestore();
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/room/[id]', params: { id: 'r1' } });
   });
 
   it('opens a room from the search results the same way', async () => {
-    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     svc.search.mockResolvedValue({
       songs: [],
       albums: [],
@@ -138,7 +133,6 @@ describe('Home (Browse & Search)', () => {
     await screen.findByText('Trending This Week');
     await fireEvent.changeText(searchBox(), 'indie');
     await fireEvent.press(await screen.findByRole('button', { name: 'Open room Indie Friday' }));
-    expect(spy).toHaveBeenCalledWith('Listening rooms', expect.any(String));
-    spy.mockRestore();
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/room/[id]', params: { id: 'r2' } });
   });
 });

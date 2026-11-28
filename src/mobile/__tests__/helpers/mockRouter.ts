@@ -3,4 +3,5 @@ export const mockRouter = {
   replace: jest.fn(),
   navigate: jest.fn(),
   back: jest.fn(),
+  dismissTo: jest.fn(),
 };

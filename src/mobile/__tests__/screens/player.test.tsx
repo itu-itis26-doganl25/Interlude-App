@@ -1,5 +1,4 @@
 import React from 'react';
-import { Alert } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import PlayerScreen from '@/app/player';
 import { makeQueueItem, makeSong } from '../helpers/fixtures';
@@ -72,12 +71,13 @@ describe('Player screen', () => {
     expect(screen.queryByText('Next in queue')).toBeNull();
   });
 
-  it('explains that listening together comes with Rooms', async () => {
-    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  it('starts a room with the current song from Listen together', async () => {
     await render(<PlayerScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Listen together' }));
-    expect(spy).toHaveBeenCalledWith('Listen together', expect.any(String));
-    spy.mockRestore();
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/room/create',
+      params: { songId: 's1', songTitle: 'Song 1' },
+    });
   });
 
   it('seeks through the seek bar', async () => {
