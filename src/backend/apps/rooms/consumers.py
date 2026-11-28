@@ -1,12 +1,15 @@
 """
-The room WebSocket, ws/rooms/<id>/ (WBS-10.1, FR-29, NFR-13).
+The room WebSocket, ws/rooms/<id>/ (WBS-10.1, FR-29, NFR-13; WBS-9.3, FR-65).
 
 Joining a room happens over REST (capacity and private rooms are checked
-there, WBS-9.3); the socket only lets current participants in. While a user
-has a socket open they are "online". A dropped socket marks them offline, and
-if they do not come back within ROOM_RECONNECT_GRACE_SECONDS they leave the
-room through services.leave_room, so the host passes on and an empty room
-closes exactly as with the REST leave.
+there, WBS-9.3); the socket lets in current participants, plus people whose
+join request is waiting for the host ("waiting" sockets: they hear only the
+host's decision, and become normal room sockets when approved).
+
+While a participant has a socket open they are "online". A dropped socket
+marks them offline, and if they do not come back within
+ROOM_RECONNECT_GRACE_SECONDS they leave the room through services.leave_room,
+so the host passes on and an empty room closes exactly as with the REST leave.
 
 Messages are {"type": ..., "payload": {...}}; see apps/rooms/README.md.
 """
@@ -20,8 +23,8 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Count
 
 from . import realtime, services
-from .models import Room, RoomConnection, RoomParticipant
-from .serializers import RoomDetailSerializer
+from .models import JoinRequest, Room, RoomConnection, RoomParticipant
+from .serializers import JoinRequestSerializer, RoomDetailSerializer
 
 # Close codes (4000-4999 are free for applications).
 NOT_LOGGED_IN = 4401
@@ -36,8 +39,9 @@ _pending_leaves: set[asyncio.Task] = set()
 class RoomConsumer(AsyncWebsocketConsumer):
     room_id: int
     user = None
-    group: str = ""
-    finished = False  # set once this user left the room or it closed
+    group: str = ""       # the room's group, once this socket is a participant's
+    user_group: str = ""  # messages for this user only
+    finished = False      # set once this user left the room or it closed
 
     # ----------------------------------------------------------------------
     # Connect and disconnect
@@ -47,23 +51,32 @@ class RoomConsumer(AsyncWebsocketConsumer):
         self.room_id = int(self.scope["url_route"]["kwargs"]["room_id"])
         if self.user is None or not self.user.is_authenticated:
             return await self._refuse(NOT_LOGGED_IN)
-        refusal = await self._check_access()
+        refusal, waiting_for = await self._check_access()
         if refusal:
             return await self._refuse(refusal)
 
+        self.user_group = realtime.user_group_name(self.room_id, self.user.id)
+        await self.channel_layer.group_add(self.user_group, self.channel_name)
+        await self.accept()
+        if waiting_for is not None:
+            return await self._send("join_request.pending", {"request_id": waiting_for})
+        await self._enter_room()
+
+    async def _enter_room(self):
         # Join the group before taking the snapshot, so no event is missed
         # between the snapshot and the first live update.
         self.group = realtime.group_name(self.room_id)
         await self.channel_layer.group_add(self.group, self.channel_name)
-        await self.accept()
         first_socket = await self._add_connection()
         await self._send("room.snapshot", await self._snapshot())
         if first_socket:
             await self._tell_room("room.presence", online=True)
 
     async def disconnect(self, code):
+        if self.user_group:
+            await self.channel_layer.group_discard(self.user_group, self.channel_name)
         if not self.group:
-            return  # refused before joining the group
+            return  # refused, or still waiting for approval
         await self.channel_layer.group_discard(self.group, self.channel_name)
         still_connected = await self._remove_connection()
         if self.finished or still_connected:
@@ -109,9 +122,32 @@ class RoomConsumer(AsyncWebsocketConsumer):
         self.finished = True
         await database_sync_to_async(services.leave_room)(room_id=self.room_id, user=self.user)
 
+    async def on_approve(self, payload):
+        await self._decide(payload, approve=True)
+
+    async def on_decline(self, payload):
+        await self._decide(payload, approve=False)
+
+    async def _decide(self, payload, *, approve):
+        request_id = payload.get("request_id") if isinstance(payload, dict) else None
+        if not isinstance(request_id, int) or isinstance(request_id, bool):
+            return await self._error("not_found", "No such join request.")
+        try:
+            await database_sync_to_async(services.decide_join_request)(
+                room_id=self.room_id, request_id=request_id, host=self.user, approve=approve
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can do this.")
+        except (JoinRequest.DoesNotExist, Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "No such join request.")
+        except services.RoomFull:
+            await self._error("room_full", "The room is full.")
+
     client_messages = {
         "ping": on_ping,
         "room.leave": on_leave,
+        "join_request.approve": on_approve,
+        "join_request.decline": on_decline,
     }
 
     # ----------------------------------------------------------------------
@@ -140,6 +176,33 @@ class RoomConsumer(AsyncWebsocketConsumer):
         await self._send("participant.left", {"user": event["user"]})
         if event["new_host"]:
             await self._send("host.changed", {"host": event["new_host"]})
+            if event["new_host"]["id"] == self.user.id:
+                # You are the host now: a fresh snapshot brings the pending requests.
+                await self._send("room.snapshot", await self._snapshot())
+
+    async def room_request_created(self, event):
+        if event["host_id"] == self.user.id:
+            await self._send("join_request.created", {"request": event["request"]})
+
+    async def room_request_resolved(self, event):
+        if event["host_id"] == self.user.id:
+            await self._send("join_request.resolved", {
+                "request_id": event["request_id"], "outcome": event["outcome"],
+            })
+
+    async def room_request_decided(self, event):
+        """The decision on this user's own join request (user group)."""
+        if self.group:
+            return  # already a participant on this socket
+        request = {"request_id": event["request_id"]}
+        outcome = event["outcome"]
+        if outcome == "approved":
+            await self._send("join_request.approved", request)
+            return await self._enter_room()
+        if outcome == "cancelled":
+            return await self.close(code=NOT_A_PARTICIPANT)
+        await self._send("join_request.declined", request)
+        await self.close(code=ROOM_GONE if outcome == "room_closed" else NOT_A_PARTICIPANT)
 
     # ----------------------------------------------------------------------
     # Helpers
@@ -158,12 +221,16 @@ class RoomConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def _check_access(self):
+        """(close code or None, id of this user's pending join request or None)."""
         room = Room.objects.filter(pk=self.room_id, is_active=True).first()
         if room is None:
-            return ROOM_GONE
-        if not RoomParticipant.objects.filter(room=room, user=self.user).exists():
-            return NOT_A_PARTICIPANT
-        return None
+            return ROOM_GONE, None
+        if RoomParticipant.objects.filter(room=room, user=self.user).exists():
+            return None, None
+        request = JoinRequest.objects.filter(room=room, user=self.user).first()
+        if request is not None:
+            return None, request.pk
+        return NOT_A_PARTICIPANT, None
 
     @database_sync_to_async
     def _add_connection(self) -> bool:
@@ -190,9 +257,13 @@ class RoomConsumer(AsyncWebsocketConsumer):
         online = set(
             RoomConnection.objects.filter(room=room).values_list("user_id", flat=True)
         )
-        data = RoomDetailSerializer(room).data
+        data = RoomDetailSerializer(room, context={"user": self.user}).data
         for participant in data["participants"]:
             participant["online"] = participant["user"]["id"] in online
+        if room.host_id == self.user.id:
+            data["pending_requests"] = JoinRequestSerializer(
+                room.join_requests.select_related("user"), many=True
+            ).data
         return data
 
     @database_sync_to_async

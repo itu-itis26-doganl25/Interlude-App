@@ -26,6 +26,7 @@ env = environ.Env(
     MEDIA_TOKEN_TTL_SECONDS=(int, 120),
     REDIS_URL=(str, ""),
     ROOM_RECONNECT_GRACE_SECONDS=(float, 30),
+    ROOM_CAPACITY=(int, 10),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -182,6 +183,9 @@ else:
 # A dropped socket only marks someone offline. If they have not reconnected
 # after this many seconds, they leave the room (host passes on, NFR-13).
 ROOM_RECONNECT_GRACE_SECONDS = env("ROOM_RECONNECT_GRACE_SECONDS")
+
+# At most this many people in a room, host included (FR-49, WBS-9.3).
+ROOM_CAPACITY = env("ROOM_CAPACITY")
 
 # --------------------------------------------------------------------------
 # Static & media storage
