@@ -21,14 +21,16 @@ import { SearchBar } from '@/components/ui/SearchBar';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useBrowseFeed } from '@/hooks/use-browse-feed';
 import { useSearch } from '@/hooks/use-search';
-import type { Room } from '@/types/models';
+import type { Album, Room } from '@/types/models';
 import { useAuth } from '@/providers/AuthProvider';
 import { useRouter } from 'expo-router';
 import { Avatar } from '@/components/ui/Avatar';
 import { usePlayer } from '@/providers/PlayerProvider';
 
-// TODO: albüm ve sanatçı navigasyonu
-const noop = () => {};
+function useOpenAlbum() {
+  const router = useRouter();
+  return (album: Album) => router.push({ pathname: '/album/[id]', params: { id: album.id } });
+}
 
 function RoomStrip({ rooms }: { rooms: Room[] }) {
   const router = useRouter();
@@ -117,9 +119,10 @@ export default function BrowseScreen() {
 }
 
 function FeedView({ data, loading, error, retry }: ReturnType<typeof useBrowseFeed>) {
-  
+
   const { play } = usePlayer();
-  
+  const openAlbum = useOpenAlbum();
+
   if (loading && !data) return <ActivityIndicator style={styles.loader} color={colors.primary} />;
 
   if (error && !data) {
@@ -149,7 +152,7 @@ function FeedView({ data, loading, error, retry }: ReturnType<typeof useBrowseFe
       <View>
         <SectionHeader title="New releases" />
         {data.newReleases.map((a) => (
-          <AlbumRow key={a.id} album={a} onPress={noop} />
+          <AlbumRow key={a.id} album={a} onPress={openAlbum} />
         ))}
       </View>
     </View>
@@ -159,6 +162,8 @@ function FeedView({ data, loading, error, retry }: ReturnType<typeof useBrowseFe
 function SearchView({ results, loading, error }: ReturnType<typeof useSearch>) {
   
   const { play } = usePlayer();
+  const openAlbum = useOpenAlbum();
+  const router = useRouter();
   if (error) {
     return (
       <View style={styles.message}>
@@ -192,13 +197,19 @@ function SearchView({ results, loading, error }: ReturnType<typeof useSearch>) {
       {results.artists.length > 0 && (
         <View>
           <SectionHeader title="Artists" />
-          {results.artists.map((a) => <ArtistRow key={a.id} artist={a} onPress={noop} />)}
+          {results.artists.map((a) => (
+            <ArtistRow
+              key={a.id}
+              artist={a}
+              onPress={() => router.push({ pathname: '/user/[id]', params: { id: a.id } })}
+            />
+          ))}
         </View>
       )}
       {results.albums.length > 0 && (
         <View>
           <SectionHeader title="Albums" />
-          {results.albums.map((a) => <AlbumRow key={a.id} album={a} onPress={noop} />)}
+          {results.albums.map((a) => <AlbumRow key={a.id} album={a} onPress={openAlbum} />)}
         </View>
       )}
       {results.rooms.length > 0 && (

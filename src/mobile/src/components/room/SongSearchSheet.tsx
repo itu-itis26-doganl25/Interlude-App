@@ -14,9 +14,13 @@ interface Props {
   title: string;
   onPick: (song: Song) => void;
   onClose: () => void;
+  /** Songs shown as "Added", which cannot be picked again. */
+  addedIds?: string[];
+  /** A message above the results, such as a failed change. */
+  notice?: string | null;
 }
 
-export function SongSearchSheet({ title, onPick, onClose }: Props) {
+export function SongSearchSheet({ title, onPick, onClose, addedIds, notice }: Props) {
   const [query, setQuery] = useState('');
   const { results, error } = useSearch(query);
 
@@ -25,15 +29,19 @@ export function SongSearchSheet({ title, onPick, onClose }: Props) {
     if (error) return <Text style={styles.note}>{error}</Text>;
     if (!results) return <ActivityIndicator color={colors.primary} />;
     if (results.songs.length === 0) return <Text style={styles.note}>No songs found.</Text>;
-    return results.songs.map((song) => (
-      <MediaRow
-        key={song.id}
-        title={song.title}
-        subtitle={song.artistName}
-        leading={<Artwork uri={song.coverUrl} seed={song.id} size={ART_SIZE} />}
-        onPress={() => onPick(song)}
-      />
-    ));
+    return results.songs.map((song) => {
+      const added = addedIds?.includes(song.id) ?? false;
+      return (
+        <MediaRow
+          key={song.id}
+          title={song.title}
+          subtitle={song.artistName}
+          leading={<Artwork uri={song.coverUrl} seed={song.id} size={ART_SIZE} />}
+          trailing={added ? <Text style={styles.added}>Added</Text> : undefined}
+          onPress={added ? undefined : () => onPick(song)}
+        />
+      );
+    });
   };
 
   return (
@@ -41,6 +49,7 @@ export function SongSearchSheet({ title, onPick, onClose }: Props) {
       <View style={styles.search}>
         <SearchBar value={query} onChangeText={setQuery} placeholder="Search songs" />
       </View>
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       <ScrollView keyboardShouldPersistTaps="handled">{renderBody()}</ScrollView>
     </BottomSheet>
   );
@@ -48,6 +57,13 @@ export function SongSearchSheet({ title, onPick, onClose }: Props) {
 
 const styles = StyleSheet.create({
   search: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  added: { ...typography.label, color: colors.textMuted },
+  notice: {
+    ...typography.body,
+    color: colors.danger,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
   note: {
     ...typography.body,
     color: colors.textSecondary,

@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import { useAuth } from '@/providers/AuthProvider';
 import { libraryService, type Library } from '@/services';
-import type { Song } from '@/types/models';
+import type { Album, Playlist, Song } from '@/types/models';
 
 interface LibraryContextValue {
   library: Library | null;
@@ -19,6 +19,13 @@ interface LibraryContextValue {
   retry: () => Promise<void>;
   isLiked: (songId: string) => boolean;
   toggleLike: (song: Song) => Promise<void>;
+  isAlbumSaved: (albumId: string) => boolean;
+  toggleAlbumSaved: (album: Album) => Promise<void>;
+  /** Rejects when the playlist could not be created. */
+  createPlaylist: (name: string) => Promise<Playlist>;
+  /** Both resolve false when the change could not be saved and was undone. */
+  addToPlaylist: (playlistId: string, songId: string) => Promise<boolean>;
+  removeFromPlaylist: (playlistId: string, songId: string) => Promise<boolean>;
 }
 
 const LibraryContext = createContext<LibraryContextValue | null>(null);
@@ -99,9 +106,139 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const savedAlbumIds = useMemo(
+    () => new Set(library?.savedAlbums.map((album) => album.id) ?? []),
+    [library],
+  );
+
+  const isAlbumSaved = useCallback(
+    (albumId: string) => savedAlbumIds.has(albumId),
+    [savedAlbumIds],
+  );
+
+  const toggleAlbumSaved = useCallback(
+    async (album: Album) => {
+      const before = libraryRef.current;
+      if (!before) return;
+
+      const index = before.savedAlbums.findIndex((item) => item.id === album.id);
+      const wasSaved = index !== -1;
+      commit({
+        ...before,
+        savedAlbums: wasSaved
+          ? before.savedAlbums.filter((item) => item.id !== album.id)
+          : [...before.savedAlbums, album],
+      });
+
+      try {
+        await libraryService.setAlbumSaved(album.id, !wasSaved);
+      } catch {
+        const current = libraryRef.current;
+        if (!current) return;
+        const without = current.savedAlbums.filter((item) => item.id !== album.id);
+        const restored = wasSaved
+          ? [...without.slice(0, index), album, ...without.slice(index)]
+          : without;
+        commit({ ...current, savedAlbums: restored });
+      }
+    },
+    [commit],
+  );
+
+  const createPlaylist = useCallback(
+    async (name: string) => {
+      const playlist = await libraryService.createPlaylist(name);
+      const current = libraryRef.current;
+      if (current) commit({ ...current, playlists: [...current.playlists, playlist] });
+      return playlist;
+    },
+    [commit],
+  );
+
+  /** Changes the songs of one playlist, based on what they are right now. */
+  const editSongs = useCallback(
+    (playlistId: string, edit: (songIds: string[]) => string[]) => {
+      const current = libraryRef.current;
+      if (!current) return;
+      commit({
+        ...current,
+        playlists: current.playlists.map((playlist) =>
+          playlist.id === playlistId ? { ...playlist, songIds: edit(playlist.songIds) } : playlist,
+        ),
+      });
+    },
+    [commit],
+  );
+
+  const songIdsOf = useCallback(
+    (playlistId: string) =>
+      libraryRef.current?.playlists.find((playlist) => playlist.id === playlistId)?.songIds,
+    [],
+  );
+
+  const addToPlaylist = useCallback(
+    async (playlistId: string, songId: string) => {
+      const before = songIdsOf(playlistId);
+      if (!before || before.includes(songId)) return true;
+      editSongs(playlistId, (ids) => [...ids, songId]);
+
+      try {
+        await libraryService.addSongToPlaylist(playlistId, songId);
+        return true;
+      } catch {
+        editSongs(playlistId, (ids) => ids.filter((id) => id !== songId));
+        return false;
+      }
+    },
+    [songIdsOf, editSongs],
+  );
+
+  const removeFromPlaylist = useCallback(
+    async (playlistId: string, songId: string) => {
+      const index = songIdsOf(playlistId)?.indexOf(songId) ?? -1;
+      if (index === -1) return true;
+      editSongs(playlistId, (ids) => ids.filter((id) => id !== songId));
+
+      try {
+        await libraryService.removeSongFromPlaylist(playlistId, songId);
+        return true;
+      } catch {
+        editSongs(playlistId, (ids) =>
+          ids.includes(songId) ? ids : [...ids.slice(0, index), songId, ...ids.slice(index)],
+        );
+        return false;
+      }
+    },
+    [songIdsOf, editSongs],
+  );
+
   const value = useMemo<LibraryContextValue>(
-    () => ({ library, loading, error, retry: load, isLiked, toggleLike }),
-    [library, loading, error, load, isLiked, toggleLike],
+    () => ({
+      library,
+      loading,
+      error,
+      retry: load,
+      isLiked,
+      toggleLike,
+      isAlbumSaved,
+      toggleAlbumSaved,
+      createPlaylist,
+      addToPlaylist,
+      removeFromPlaylist,
+    }),
+    [
+      library,
+      loading,
+      error,
+      load,
+      isLiked,
+      toggleLike,
+      isAlbumSaved,
+      toggleAlbumSaved,
+      createPlaylist,
+      addToPlaylist,
+      removeFromPlaylist,
+    ],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;

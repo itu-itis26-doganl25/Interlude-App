@@ -30,9 +30,6 @@ import { formatCount } from '@/utils/format';
 import { isSafeLink } from '@/utils/profile-validation';
 import { usePlayer } from '@/providers/PlayerProvider';
 
-// TODO (Player / Studio adımları): gerçek navigasyon ve çalma
-const noop = () => {};
-
 interface Props {
   userId: string;
   withTopInset?: boolean; // tab ekranında true, header'lı stack ekranında false
@@ -200,7 +197,13 @@ export function ProfileView({ userId, withTopInset }: Props) {
       {profile.albums.length > 0 && (
         <View>
           <SectionHeader title="Albums" />
-          {profile.albums.map((a) => <AlbumRow key={a.id} album={a} onPress={noop} />)}
+          {profile.albums.map((a) => (
+            <AlbumRow
+              key={a.id}
+              album={a}
+              onPress={() => router.push({ pathname: '/album/[id]', params: { id: a.id } })}
+            />
+          ))}
         </View>
       )}
 

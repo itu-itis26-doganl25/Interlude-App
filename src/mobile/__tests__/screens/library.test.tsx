@@ -1,5 +1,4 @@
 import React from 'react';
-import { Alert } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import LibraryScreen from '@/app/(tabs)/library';
 import { makeAlbum, makeLibrary, makePlaylist, makeSong, makeUser } from '../helpers/fixtures';
@@ -75,14 +74,6 @@ describe('Library screen', () => {
     await render(<LibraryScreen />);
     await fireEvent.press(tab(name));
     expect(screen.getByText(message)).toBeOnTheScreen();
-  });
-
-  it('explains that creating playlists is coming soon', async () => {
-    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    await render(<LibraryScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'New playlist' }));
-    expect(spy).toHaveBeenCalledWith('New playlist', expect.any(String));
-    spy.mockRestore();
   });
 
   it('shows an error and retries', async () => {

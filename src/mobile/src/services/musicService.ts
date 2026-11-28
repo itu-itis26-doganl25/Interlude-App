@@ -13,12 +13,20 @@ export interface SearchResults {
   rooms: Room[];
 }
 
+export interface AlbumDetail {
+  album: Album;
+  /** In track order. */
+  songs: Song[];
+}
+
 /** Contract the real REST implementation (WBS-14.3) must satisfy. */
 export interface MusicService {
   getBrowseFeed(): Promise<BrowseFeed>;
   search(query: string): Promise<SearchResults>;
   /** In the requested order; ids that no longer exist are left out. */
   getSongs(ids: string[]): Promise<Song[]>;
+  /** Rejects when the album does not exist. */
+  getAlbum(albumId: string): Promise<AlbumDetail>;
 }
 
 // ---------- Mock data ----------
@@ -78,6 +86,18 @@ export const mockMusicService: MusicService = {
     return ids
       .map((id) => songs.find((s) => s.id === id))
       .filter((s): s is Song => s !== undefined);
+  },
+
+  async getAlbum(albumId) {
+    await delay(400);
+    const album = albums.find((a) => a.id === albumId);
+    if (!album) throw new Error('Album not found');
+    return {
+      album,
+      songs: album.songIds
+        .map((id) => songs.find((s) => s.id === id))
+        .filter((s): s is Song => s !== undefined),
+    };
   },
 
   async search(query) {

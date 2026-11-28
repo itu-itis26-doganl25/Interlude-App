@@ -51,6 +51,8 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="user/[id]" options={headerOptions} />
           <Stack.Screen name="connections" options={headerOptions} />
+          <Stack.Screen name="album/[id]" options={headerOptions} />
+          <Stack.Screen name="playlist/[id]" options={headerOptions} />
           <Stack.Screen name="user-search" options={{ ...headerOptions, headerTitle: 'Find people' }} />
           <Stack.Screen name="player" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="room/create" options={{ presentation: 'modal', headerShown: false }} />

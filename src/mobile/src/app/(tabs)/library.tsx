@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FilterChips } from '@/components/library/FilterChips';
+import { NewPlaylistSheet } from '@/components/library/NewPlaylistSheet';
 import { Artwork } from '@/components/ui/Artwork';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -35,6 +36,10 @@ export default function LibraryScreen() {
   const { library, loading, error, retry } = useLibrary();
   const { play } = usePlayer();
   const [filter, setFilter] = useState<Filter>('songs');
+  const [creating, setCreating] = useState(false);
+
+  const openPlaylist = (id: string) =>
+    router.push({ pathname: '/playlist/[id]', params: { id } });
 
   const renderBody = () => {
     if (!library) {
@@ -69,6 +74,7 @@ export default function LibraryScreen() {
           title={album.title}
           subtitle={album.artistName}
           leading={<Artwork uri={album.coverUrl} seed={album.id} size={ART_SIZE} />}
+          onPress={() => router.push({ pathname: '/album/[id]', params: { id: album.id } })}
         />
       )),
       artists: library.followedArtists.map((artist) => (
@@ -88,6 +94,7 @@ export default function LibraryScreen() {
           title={playlist.name}
           subtitle={`${playlist.songIds.length} ${playlist.songIds.length === 1 ? 'song' : 'songs'}`}
           leading={<Artwork uri={playlist.coverUrl} seed={playlist.id} size={ART_SIZE} />}
+          onPress={() => openPlaylist(playlist.id)}
         />
       )),
     }[filter];
@@ -110,13 +117,24 @@ export default function LibraryScreen() {
           accessibilityRole="button"
           accessibilityLabel="New playlist"
           hitSlop={8}
-          onPress={() => Alert.alert('New playlist', 'Creating playlists is coming in the next update.')}
+          disabled={!library}
+          onPress={() => setCreating(true)}
         >
           <Ionicons name="add" size={28} color={colors.textPrimary} />
         </Pressable>
       </View>
       <FilterChips options={FILTERS} value={filter} onChange={setFilter} />
       {renderBody()}
+      {creating ? (
+        <NewPlaylistSheet
+          onClose={() => setCreating(false)}
+          onCreated={(playlist) => {
+            setCreating(false);
+            setFilter('playlists');
+            openPlaylist(playlist.id);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
