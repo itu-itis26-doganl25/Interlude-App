@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ProfileView } from '@/components/profile/ProfileView';
-import { userService } from '@/services';
+import { listeningService, userService } from '@/services';
 import { mockUseAuth } from '../helpers/auth';
 import { makeAlbum, makeProfile, makeSong, makeUser } from '../helpers/fixtures';
 import { mockRouter } from '../helpers/mockRouter';
@@ -13,9 +13,11 @@ jest.mock('@/providers/AuthProvider');
 jest.mock('@/services', () => ({
   ...jest.requireActual('@/services'),
   userService: { getProfile: jest.fn(), setFollowing: jest.fn() },
+  listeningService: { report: jest.fn(), getHistory: jest.fn() },
 }));
 
 const svc = userService as jest.Mocked<typeof userService>;
+const listening = listeningService as jest.Mocked<typeof listeningService>;
 const me = makeUser({ id: 'u1', displayName: 'Taha' });
 const artist = makeUser({ id: 'a1', displayName: 'Nova Wave', role: 'musician' });
 
@@ -37,6 +39,18 @@ let player: ReturnType<typeof mockUsePlayer>;
 beforeEach(() => {
   player = mockUsePlayer();
   mockUseAuth({ user: me });
+  // Your own "Recently played" comes from your listening history.
+  listening.getHistory.mockResolvedValue({
+    items: listenerProfile.recentlyPlayed.map((song) => ({
+      id: 'h1',
+      song,
+      roomId: null,
+      startedAt: '2026-11-28T10:00:00.000Z',
+      durationListenedMs: song.durationMs,
+      skipped: false,
+    })),
+    nextCursor: null,
+  });
 });
 
 describe('ProfileView – own listener profile', () => {
@@ -165,6 +179,7 @@ describe('ProfileView – own musician profile', () => {
   beforeEach(() => {
     mockUseAuth({ user: artist });
     svc.getProfile.mockResolvedValue(musicianProfile);
+    listening.getHistory.mockResolvedValue({ items: [], nextCursor: null });
   });
 
   it('shows studio card, catalogue, bio and links but no listener sections', async () => {

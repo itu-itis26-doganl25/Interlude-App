@@ -66,6 +66,7 @@ export const makeProfile = (o: Partial<UserProfile> = {}): UserProfile => ({
   popularSongs: [],
   albums: [],
   studioSummary: null,
+  nowPlaying: null,
   ...o,
 });
 

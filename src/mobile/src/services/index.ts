@@ -18,7 +18,7 @@ import { mockListeningService, type ListeningService } from './listeningService'
 import { mockRecommendationService, type RecommendationService } from './recommendationService';
 
 export type { Library } from './libraryService';
-export type { ListeningReport } from './listeningService';
+export type { HistoryEntry, HistoryPage, ListeningReport } from './listeningService';
 export type { UpNextParams } from './recommendationService';
 
 export const libraryService: LibraryService = mockLibraryService;

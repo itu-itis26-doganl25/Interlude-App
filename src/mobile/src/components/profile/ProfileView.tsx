@@ -16,6 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlbumRow } from '@/components/AlbumRow';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SongRow } from '@/components/SongRow';
+import { ListeningNow } from '@/components/profile/ListeningNow';
+import { useRecentSongs } from '@/hooks/use-recent-songs';
 import { StatItem } from '@/components/profile/StatItem';
 import { StudioSummaryCard } from '@/components/profile/StudioSummaryCard';
 import { Avatar } from '@/components/ui/Avatar';
@@ -42,6 +44,7 @@ export function ProfileView({ userId, withTopInset }: Props) {
   const { profile, loading, error, retry, toggleFollow } = useProfile(userId);
   const isSelf = me?.id === userId;
   const { play } = usePlayer();
+  const ownRecentSongs = useRecentSongs(isSelf);
 
   const confirmDelete = () =>
   Alert.alert(
@@ -82,6 +85,8 @@ export function ProfileView({ userId, withTopInset }: Props) {
 
   const { user } = profile;
   const isMusician = user.role === 'musician';
+  // Your own list comes from your history; other people's comes with their profile.
+  const recentSongs = isSelf ? ownRecentSongs : profile.recentlyPlayed;
   const openConnections = (kind: ConnectionKind) =>
     router.push({ pathname: '/connections', params: { userId, kind } });
 
@@ -99,6 +104,13 @@ export function ProfileView({ userId, withTopInset }: Props) {
       <View style={styles.header}>
         <Avatar uri={user.avatarUrl} name={user.displayName} seed={user.id} size={104} />
         <Text style={styles.name} numberOfLines={1}>{user.displayName}</Text>
+        {/* Hidden as soon as you unfollow, because you are no longer friends. */}
+        {!isSelf && profile.isFollowing && profile.nowPlaying ? (
+          <ListeningNow
+            nowPlaying={profile.nowPlaying}
+            onJoinRoom={(id) => router.push({ pathname: '/room/[id]', params: { id } })}
+          />
+        ) : null}
         <View style={styles.roleBadge}>
           <Text style={styles.roleText}>{isMusician ? 'Musician' : 'Listener'}</Text>
         </View>
@@ -180,12 +192,16 @@ export function ProfileView({ userId, withTopInset }: Props) {
         </View>
       )}
 
-      {/* Listener: son dinlenenler ve takip edilen sanatçılar */}
-      {profile.recentlyPlayed.length > 0 && (
+      {/* Son dinlenenler ve takip edilen sanatçılar */}
+      {recentSongs.length > 0 && (
         <View>
-          <SectionHeader title="Recently played" />
-          {profile.recentlyPlayed.map((s) => (
-            <SongRow key={s.id} song={s} onPress={(song) => play(song, profile.recentlyPlayed)} />
+          <SectionHeader
+            title="Recently played"
+            actionLabel={isSelf ? 'See all' : undefined}
+            onAction={() => router.push('/history')}
+          />
+          {recentSongs.map((s) => (
+            <SongRow key={s.id} song={s} onPress={(song) => play(song, recentSongs)} />
           ))}
         </View>
       )}

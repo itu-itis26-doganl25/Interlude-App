@@ -12,6 +12,17 @@ export interface StudioSummary {
   last7Days: number[];
 }
 
+/** The server never reveals which private room someone is in. */
+export type NowPlayingRoom =
+  | { visibility: 'public'; id: string; name: string }
+  | { visibility: 'private' };
+
+export interface NowPlaying {
+  song: Song;
+  /** null when listening alone. */
+  room: NowPlayingRoom | null;
+}
+
 export interface UserProfile {
   user: User;
   bio: string | null;
@@ -25,6 +36,8 @@ export interface UserProfile {
   popularSongs: Song[];
   albums: Album[];
   studioSummary: StudioSummary | null; // only for the viewer's own musician profile
+  /** Sent only to friends (mutual follows), and only while something is playing. */
+  nowPlaying: NowPlaying | null;
 }
 
 export type ConnectionKind = 'followers' | 'following';
@@ -49,6 +62,16 @@ const listeners: User[] = [
 ];
 
 const following = new Set<string>(['a1']); // ids the logged-in user follows
+
+/** Mock only: who follows the logged-in user back. Together with `following` this makes friends. */
+const followers = new Set<string>(['a1', 'u7', 'u9']);
+
+// a1 is a friend from the start; follow melis (u9) or caner (u7) to see the other cases.
+const activity: Record<string, NowPlaying> = {
+  a1: { song: songs[1], room: { visibility: 'public', id: 'r2', name: 'Indie Friday' } },
+  u9: { song: songs[3], room: { visibility: 'private' } },
+  u7: { song: songs[2], room: null },
+};
 
 function findUser(id: string): User | null {
   const me = getMockSessionUser();
@@ -93,6 +116,8 @@ export const mockUserService: UserService = {
         isSelf && isMusician
           ? { totalPlays: 2_540_000, last7Days: [320, 410, 380, 520, 610, 580, 790] }
           : null,
+      nowPlaying:
+        following.has(userId) && followers.has(userId) ? (activity[userId] ?? null) : null,
     };
   },
 
