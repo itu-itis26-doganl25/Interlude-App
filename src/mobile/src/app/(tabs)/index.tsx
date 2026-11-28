@@ -9,6 +9,7 @@ import {
   View,
   Pressable,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlbumRow } from '@/components/AlbumRow';
 import { ArtistRow } from '@/components/ArtistRow';
@@ -92,6 +93,14 @@ export default function BrowseScreen() {
             <Text style={styles.heading} numberOfLines={1} adjustsFontSizeToFit>
               Hi, {user?.displayName}!
             </Text>
+            <Pressable
+              onPress={() => router.push('/friends')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Open friends"
+            >
+              <Ionicons name="people-outline" size={28} color={colors.textPrimary} />
+            </Pressable>
           </View>
 
           <SearchBar value={query} onChangeText={setQuery} />

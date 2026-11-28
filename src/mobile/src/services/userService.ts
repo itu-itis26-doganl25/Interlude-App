@@ -40,6 +40,13 @@ export interface UserProfile {
   nowPlaying: NowPlaying | null;
 }
 
+/** Someone the logged-in user follows and is followed by. */
+export interface Friend {
+  user: User;
+  /** null when nothing is playing or the friend does not share it; the app cannot tell which. */
+  nowPlaying: NowPlaying | null;
+}
+
 export type ConnectionKind = 'followers' | 'following';
 
 /** Contract the real REST implementation (WBS-14.3) must satisfy. */
@@ -48,6 +55,8 @@ export interface UserService {
   getConnections(userId: string, kind: ConnectionKind): Promise<User[]>;
   searchUsers(query: string): Promise<User[]>;
   setFollowing(userId: string, follow: boolean): Promise<void>;
+  /** In any order; the app sorts them. */
+  getFriends(): Promise<Friend[]>;
 }
 
 // ---------- Mock implementation ----------
@@ -64,9 +73,10 @@ const listeners: User[] = [
 const following = new Set<string>(['a1']); // ids the logged-in user follows
 
 /** Mock only: who follows the logged-in user back. Together with `following` this makes friends. */
-const followers = new Set<string>(['a1', 'u7', 'u9']);
+const followers = new Set<string>(['a1', 'u7', 'u9', 'u11']);
 
-// a1 is a friend from the start; follow melis (u9) or caner (u7) to see the other cases.
+// a1 is a friend from the start; follow melis (u9), caner (u7) or deniz (u11, no activity)
+// to see the other cases.
 const activity: Record<string, NowPlaying> = {
   a1: { song: songs[1], room: { visibility: 'public', id: 'r2', name: 'Indie Friday' } },
   u9: { song: songs[3], room: { visibility: 'private' } },
@@ -134,6 +144,13 @@ export const mockUserService: UserService = {
     return [...artists, ...listeners].filter(
       (u) => u.id !== myId && u.displayName.toLowerCase().includes(q),
     );
+  },
+
+  async getFriends() {
+    await delay(400);
+    return [...artists, ...listeners]
+      .filter((u) => following.has(u.id) && followers.has(u.id))
+      .map((user) => ({ user, nowPlaying: activity[user.id] ?? null }));
   },
 
   async setFollowing(userId, follow) {
