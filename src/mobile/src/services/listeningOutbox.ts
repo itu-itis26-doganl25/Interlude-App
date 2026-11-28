@@ -2,6 +2,8 @@ import type { ListeningReport } from './listeningService';
 import type { KeyValueStorage } from './storageService';
 
 const STORAGE_KEY = 'interlude.listeningOutbox';
+/** Whose reports are waiting; the server takes the user from the token that sends them. */
+const OWNER_KEY = 'interlude.listeningOutbox.owner';
 const MAX_EVENTS = 500;
 
 /** The server will never accept this event; sending it again is pointless. */
@@ -13,8 +15,8 @@ export interface ListeningOutbox {
   report(event: ListeningReport): Promise<void>;
   /** Sends what is waiting, oldest first, one at a time. */
   flush(): Promise<void>;
-  /** Called after signing in. */
-  start(): Promise<void>;
+  /** Called after signing in. Reports left by a different user are deleted, not sent. */
+  start(userId?: string): Promise<void>;
   /** Called on sign-out: deletes what is waiting and ignores reports until start(). */
   reset(): Promise<void>;
 }
@@ -66,15 +68,32 @@ export function createListeningOutbox({
   };
 
   /** Writes run one after another, so an older queue never overwrites a newer one. */
-  const persist = () => {
-    writing = writing
-      .then(() =>
-        queue.length > 0
-          ? storage.setItem(STORAGE_KEY, JSON.stringify(queue))
-          : storage.removeItem(STORAGE_KEY),
-      )
-      .catch(() => {});
+  const write = (operation: () => Promise<void>) => {
+    writing = writing.then(operation).catch(() => {});
     return writing;
+  };
+
+  const persist = () =>
+    write(() =>
+      queue.length > 0
+        ? storage.setItem(STORAGE_KEY, JSON.stringify(queue))
+        : storage.removeItem(STORAGE_KEY),
+    );
+
+  /** Anything that waits for load() from now on also waits for this check. */
+  const claim = (userId: string) => {
+    const loaded = load();
+    const startedIn = generation;
+    loading = loaded.then(async () => {
+      await writing;
+      const owner = await storage.getItem(OWNER_KEY).catch(() => null);
+      if (startedIn !== generation) return;
+      if (owner !== null && owner !== userId) {
+        queue = [];
+        await persist();
+      }
+      await write(() => storage.setItem(OWNER_KEY, userId));
+    });
   };
 
   const drain = async () => {
@@ -119,8 +138,10 @@ export function createListeningOutbox({
 
     flush,
 
-    start() {
+    start(userId) {
       enabled = true;
+      // Must come before flush(), so nothing is sent before the owner is checked.
+      if (userId) claim(userId);
       return flush();
     },
 
@@ -130,7 +151,8 @@ export function createListeningOutbox({
       queue = [];
       // Nothing from the store may be read back after this.
       loading = Promise.resolve();
-      return persist();
+      persist();
+      return write(() => storage.removeItem(OWNER_KEY));
     },
   };
 }
