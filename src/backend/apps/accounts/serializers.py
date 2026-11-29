@@ -7,7 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import SELF_REGISTRATION_ROLES, User
+from .models import SELF_REGISTRATION_ROLES, Role, User
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -73,4 +73,26 @@ class LoginSerializer(serializers.Serializer):
             self.fail("invalid_credentials")
 
         attrs["user"] = user
+        return attrs
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    """What admins see about any account, and the two things they may change (FR-10)."""
+
+    class Meta:
+        model = User
+        fields = ("id", "username", "email", "role", "is_active", "date_joined", "last_login")
+        read_only_fields = ("id", "username", "email", "date_joined", "last_login")
+
+    def validate(self, attrs):
+        # UC-04 E1: an admin can't lock themselves out, so there's always an admin.
+        if self.instance == self.context["request"].user:
+            if attrs.get("role", Role.ADMIN) != Role.ADMIN:
+                raise serializers.ValidationError(
+                    {"role": "You cannot remove your own admin role."}
+                )
+            if attrs.get("is_active") is False:
+                raise serializers.ValidationError(
+                    {"is_active": "You cannot deactivate your own account."}
+                )
         return attrs
