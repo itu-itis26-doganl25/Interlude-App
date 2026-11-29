@@ -1,9 +1,10 @@
 # Analytics
 
 Owner: E (Efe Arda Demir). Records listening events from the players (WBS-12.1),
-serves aggregated statistics for the musician dashboard (WBS-12.2) and discovery
-lists built from listening events (WBS-7.3).
-Requirements: FR-35–FR-39, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
+serves aggregated statistics for the musician dashboard (WBS-12.2), discovery
+lists built from listening events (WBS-7.3) and the web helpers for the offline
+event buffer and playback recovery (WBS-12.3).
+Requirements: FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
 
 ## Endpoints
 
@@ -102,6 +103,29 @@ Song lists use one card shape (never the audio file; play through the streaming 
   recently played and history only read the requester's own events.
 - Not built yet: the browse feed (live public rooms + trending + new releases) waits
   for public/private rooms (WBS-9.3) and live room data (WBS-10.3).
+
+### Offline event buffer and playback recovery (FR-53, WBS-12.3)
+
+Recovery state is kept **on the device only** (Project Plan v4); there is no
+recovery endpoint. The web helpers live in `src/frontend/src/lib/analytics/`
+(the mobile app has its own equivalents):
+
+- `eventQueue.ts` — `createEventQueue({ userId })`; `queue.start()` once after login,
+  then `queue.track({ song, event_type, position_seconds?, room? })` on play / skip /
+  complete. Events are stored in `localStorage` first and sent one by one, oldest
+  first, to `POST events/`. On a network error, `401`, `429` or `5xx` they stay
+  buffered and are retried on the browser `online` event, the next event or the next
+  start; a `400` event is dropped (it can never succeed). The `client_event_id` makes
+  retries safe (`200` with the stored event), so each event is stored once.
+- `playbackRecovery.ts` — `saveResumePoint(userId, state)` with the current song,
+  position, queue (song ids), queue index, shuffle, repeat and autoplay;
+  `loadResumePoint(userId)` after an app start or reconnect to offer "Resume at
+  mm:ss" (resolve the queue ids with the catalogue's batch song lookup, WBS-8.1, and
+  skip ids that are no longer playable); `clearResumePoint(userId)` when the queue
+  has finished.
+- **Logout:** `await queue.flush()` while still logged in, then `stop()` and
+  `clearAnalyticsStorage(userId)`. Local data is kept per user, so on a shared device
+  one account's events or resume point are never sent or shown for another.
 
 ## Tests
 
