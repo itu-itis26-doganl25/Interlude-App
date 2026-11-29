@@ -1,13 +1,17 @@
 """
 Room membership rules (WBS-9.1): FR-26 create, FR-27 join, FR-28 leave.
 
-The REST views and, later, the WebSocket consumers (WBS-10.1) both call these
+The REST views and the WebSocket consumer (WBS-10.1) both call these
 functions, so the rules live in one place. Join and leave lock the room row
 (select_for_update) so two people leaving at once cannot both become host.
+
+Joins and leaves are announced to the room's open sockets once the change is
+committed, so a client never hears about something that was rolled back.
 """
 from django.db import transaction
 from django.utils import timezone
 
+from . import realtime
 from .models import Room, RoomParticipant
 
 
@@ -32,7 +36,9 @@ def join_room(*, room_id: int, user) -> Room:
     room = Room.objects.select_for_update().get(pk=room_id)
     if not room.is_active:
         raise RoomClosed
-    RoomParticipant.objects.get_or_create(room=room, user=user)
+    participant, created = RoomParticipant.objects.get_or_create(room=room, user=user)
+    if created:
+        transaction.on_commit(lambda: realtime.participant_joined(room.id, participant))
     return room
 
 
@@ -44,15 +50,23 @@ def leave_room(*, room_id: int, user) -> Room:
     Leaving a room you are not in changes nothing.
     """
     room = Room.objects.select_for_update().get(pk=room_id)
-    RoomParticipant.objects.filter(room=room, user=user).delete()
+    deleted, _ = RoomParticipant.objects.filter(room=room, user=user).delete()
 
+    new_host = None
+    closed = False
     remaining = room.participants.select_related("user").first()
     if remaining is None:
         if room.is_active:
             _close(room)
+            closed = True
     elif room.host_id == user.id:
-        room.host = remaining.user
+        room.host = new_host = remaining.user
         room.save(update_fields=["host"])
+
+    if deleted:
+        transaction.on_commit(
+            lambda: realtime.participant_left(room.id, user, new_host=new_host, closed=closed)
+        )
     return room
 
 

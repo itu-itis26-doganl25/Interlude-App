@@ -24,6 +24,8 @@ env = environ.Env(
     MEDIA_SERVER_URL=(str, "http://localhost:8080"),
     MEDIA_SERVER_SECRET=(str, ""),
     MEDIA_TOKEN_TTL_SECONDS=(int, 120),
+    REDIS_URL=(str, ""),
+    ROOM_RECONNECT_GRACE_SECONDS=(float, 30),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -43,6 +45,7 @@ DJANGO_APPS = [
     "django.contrib.staticfiles",
 ]
 THIRD_PARTY_APPS = [
+    "channels",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "django_filters",
@@ -55,7 +58,9 @@ LOCAL_APPS = [
     "apps.rooms",      # owner: D — listening rooms, presence, chat
     "apps.analytics",  # owner: E/F — listening events, metrics
 ]
-INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
+# daphne must come before django.contrib.staticfiles: it replaces runserver with
+# an ASGI version that also serves WebSockets (WBS-10.1).
+INSTALLED_APPS = ["daphne"] + DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -159,6 +164,26 @@ SIMPLE_JWT = {
 MEDIA_SERVER_URL = env("MEDIA_SERVER_URL")
 MEDIA_SERVER_SECRET = env("MEDIA_SERVER_SECRET")
 MEDIA_TOKEN_TTL_SECONDS = env("MEDIA_TOKEN_TTL_SECONDS")
+
+# --------------------------------------------------------------------------
+# Room WebSockets (WBS-10.1): ws/rooms/<id>/ for presence, later chat.
+# One process (daphne serving HTTP and WebSockets) can use the in-memory
+# channel layer. With more than one process, set REDIS_URL so a REST call
+# handled by one process reaches sockets held by another.
+# --------------------------------------------------------------------------
+if env("REDIS_URL"):
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [env("REDIS_URL")]},
+        }
+    }
+else:
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+
+# A dropped socket only marks someone offline. If they have not reconnected
+# after this many seconds, they leave the room (host passes on, NFR-13).
+ROOM_RECONNECT_GRACE_SECONDS = env("ROOM_RECONNECT_GRACE_SECONDS")
 
 # --------------------------------------------------------------------------
 # Static & media storage
