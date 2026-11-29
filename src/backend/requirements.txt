@@ -10,3 +10,4 @@ PyJWT>=2.8                 # media-server tokens for rooms (also used by simplej
 channels>=4.1               # WebSockets for room presence and chat (WBS-10.1)
 daphne>=4.1                 # ASGI server; also makes runserver serve WebSockets
 channels-redis>=4.2         # channel layer when REDIS_URL is set (more than one worker)
+django-filter>=24.0        # search/filter query params (catalogue search API)
