@@ -10,7 +10,7 @@ from .models import ListeningEvent
 from .services import Interval
 
 # Day-level series are filled with zero buckets, so bound the range to keep
-# responses small and fast (NFR-07).
+# responses small and fast (NFR-06).
 MAX_RANGE_DAYS = 366
 DEFAULT_RANGE_DAYS = 30
 

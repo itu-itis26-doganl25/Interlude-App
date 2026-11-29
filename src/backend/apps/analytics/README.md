@@ -2,7 +2,7 @@
 
 Owner: E (Efe Arda Demir). Records listening events from the players (WBS-12.1)
 and serves aggregated statistics for the musician dashboard (WBS-12.2).
-Requirements: FR-35–FR-39, UC-15, UC-16, NFR-18. Full schema: `/api/docs/` (tag `analytics`).
+Requirements: FR-35–FR-39, UC-15, UC-16, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
 
 ## Endpoints
 
@@ -26,7 +26,10 @@ POST /api/analytics/events/
 ```
 
 - Send one event when playback **starts** (`play`), when the user **skips** (`skip`)
-  and when a track **finishes** (`complete`).
+  and when a track **finishes** (`complete`). **Every listen must end with `skip` or
+  `complete`**: send `skip` with the current `position_seconds` whenever the listener
+  leaves a track before its end (next/previous, picking another song, stopping) —
+  otherwise the listen is never counted as a play (see below).
 - Generate a new `client_event_id` (`crypto.randomUUID()`) **per playback action**
   and reuse it when retrying. A retried event returns `200` with the stored event
   instead of creating a duplicate (UC-15 A1); a new event returns `201`.
@@ -50,21 +53,25 @@ GET /api/analytics/dashboard/?start=2026-11-01&end=2026-11-07
   "range": {"start": "2026-11-01", "end": "2026-11-07", "interval": "day", "tz": "Europe/Istanbul"},
   "total_plays": 4,
   "tracks": [
-    {"song_id": 1, "title": "Alpha", "plays": 3, "skips": 1, "completions": 1},
-    {"song_id": 2, "title": "Beta",  "plays": 1, "skips": 1, "completions": 0}
+    {"song_id": 1, "title": "Alpha", "plays": 3, "skips": 2, "completions": 2},
+    {"song_id": 2, "title": "Beta",  "plays": 1, "skips": 2, "completions": 0}
   ],
   "top_tracks": [ /* top 5 of `tracks` with plays > 0 */ ],
   "plays_over_time": [{"period": "2026-11-01", "plays": 0}, ...]
 }
 ```
 
-- `plays` counts play-start events. `tracks` lists every own track (drafts and
+- **Play rule (FR-36, Project Plan v4):** a play counts only once a listen completes or
+  reaches 30 s — a `complete` event, or a `skip` event with `position_seconds >= 30`.
+  `play` events only mark starts and are not counted. `skips` and `completions` are
+  raw event counts.
+- `plays` counts plays under that rule. `tracks` lists every own track (drafts and
   zero-play tracks included), most played first. `plays_over_time` has one entry per
   period with empty periods as `0`; `period` is the first day of the day / week
   (Monday) / month, in local time.
 - `songs/<id>/` returns `range`, `track` (one `tracks` entry) and `plays_over_time`.
 - `401` when not logged in; listeners and other musicians' published tracks get
-  `403`; unknown tracks and other musicians' drafts `404` (existence is not revealed). Responses contain only aggregates — no listener identifiers (NFR-18).
+  `403`; unknown tracks and other musicians' drafts `404` (existence is not revealed). Responses contain only aggregates — no listener identifiers (NFR-14).
 
 ## Tests
 
