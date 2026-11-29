@@ -1,9 +1,10 @@
 # Analytics
 
 Owner: E (Efe Arda Demir). Records listening events from the players (WBS-12.1),
-serves aggregated statistics for the musician dashboard (WBS-12.2) and provides the
-web helpers for the offline event buffer and playback recovery (WBS-12.3).
-Requirements: FR-35–FR-39, FR-53, UC-15, UC-16, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
+serves aggregated statistics for the musician dashboard (WBS-12.2), discovery
+lists built from listening events (WBS-7.3) and the web helpers for the offline
+event buffer and playback recovery (WBS-12.3).
+Requirements: FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
 
 ## Endpoints
 
@@ -12,6 +13,9 @@ Requirements: FR-35–FR-39, FR-53, UC-15, UC-16, NFR-14. Full schema: `/api/doc
 | POST | `/api/analytics/events/` | any logged-in user | Record a play / skip / complete event |
 | GET | `/api/analytics/dashboard/` | musician | Statistics for the requester's own tracks |
 | GET | `/api/analytics/songs/<song_id>/` | musician (track owner) | Statistics for one own track |
+| GET | `/api/analytics/recently-played/` | any logged-in user | Own last 10 distinct songs |
+| GET | `/api/analytics/trending/` | any logged-in user | Top 10 songs of the last 7 days |
+| GET | `/api/analytics/history/` | any logged-in user | Own listens, newest first (cursor) |
 
 ### Recording an event (players: web, room, mobile)
 
@@ -27,7 +31,10 @@ POST /api/analytics/events/
 ```
 
 - Send one event when playback **starts** (`play`), when the user **skips** (`skip`)
-  and when a track **finishes** (`complete`).
+  and when a track **finishes** (`complete`). **Every listen must end with `skip` or
+  `complete`**: send `skip` with the current `position_seconds` whenever the listener
+  leaves a track before its end (next/previous, picking another song, stopping) —
+  otherwise the listen is never counted as a play (see below).
 - Generate a new `client_event_id` (`crypto.randomUUID()`) **per playback action**
   and reuse it when retrying. A retried event returns `200` with the stored event
   instead of creating a duplicate (UC-15 A1); a new event returns `201`.
@@ -51,21 +58,51 @@ GET /api/analytics/dashboard/?start=2026-11-01&end=2026-11-07
   "range": {"start": "2026-11-01", "end": "2026-11-07", "interval": "day", "tz": "Europe/Istanbul"},
   "total_plays": 4,
   "tracks": [
-    {"song_id": 1, "title": "Alpha", "plays": 3, "skips": 1, "completions": 1},
-    {"song_id": 2, "title": "Beta",  "plays": 1, "skips": 1, "completions": 0}
+    {"song_id": 1, "title": "Alpha", "plays": 3, "skips": 2, "completions": 2},
+    {"song_id": 2, "title": "Beta",  "plays": 1, "skips": 2, "completions": 0}
   ],
   "top_tracks": [ /* top 5 of `tracks` with plays > 0 */ ],
   "plays_over_time": [{"period": "2026-11-01", "plays": 0}, ...]
 }
 ```
 
-- `plays` counts play-start events. `tracks` lists every own track (drafts and
+- **Play rule (FR-36, Project Plan v4):** a play counts only once a listen completes or
+  reaches 30 s — a `complete` event, or a `skip` event with `position_seconds >= 30`.
+  `play` events only mark starts and are not counted. `skips` and `completions` are
+  raw event counts.
+- `plays` counts plays under that rule. `tracks` lists every own track (drafts and
   zero-play tracks included), most played first. `plays_over_time` has one entry per
   period with empty periods as `0`; `period` is the first day of the day / week
   (Monday) / month, in local time.
 - `songs/<id>/` returns `range`, `track` (one `tracks` entry) and `plays_over_time`.
 - `401` when not logged in; listeners and other musicians' published tracks get
   `403`; unknown tracks and other musicians' drafts `404` (existence is not revealed). Responses contain only aggregates — no listener identifiers (NFR-14).
+
+### Discovery (WBS-7.3, FR-55, FR-56)
+
+Song lists use one card shape (never the audio file; play through the streaming API):
+
+```json
+{"id": 12, "title": "Night Shift", "artist": {"id": 3, "username": "mert"},
+ "album": 4, "album_title": "Night Shift EP", "genre": "indie",
+ "cover": "https://…", "duration_seconds": 214}
+```
+
+- `recently-played/` — the requester's **last 10 distinct** songs, last played first
+  (any event marks a song as played). Songs no longer playable are left out. The
+  service `discovery.recently_played(user)` is also meant for the listener profile
+  (WBS-4.1).
+- `trending/` — **top 10** published songs by plays in the **last 7 days** (rolling),
+  using the play rule above; songs without a play are not listed. Ties: oldest song
+  first for now — Project Plan v4 breaks ties by likes, added once the Like model
+  (WBS-5.2) is merged. Removed content (WBS-3.3) is excluded through `is_published`.
+- `history/` — every listen of the requester (one entry per `play` start), newest
+  first: `{"id", "played_at", "context", "song"}`. Cursor pagination, 20 per page:
+  follow `next` / `previous`; there is no page number or total count.
+- All three: `401` when not logged in. Responses never contain listener identities;
+  recently played and history only read the requester's own events.
+- Not built yet: the browse feed (live public rooms + trending + new releases) waits
+  for public/private rooms (WBS-9.3) and live room data (WBS-10.3).
 
 ### Offline event buffer and playback recovery (FR-53, WBS-12.3)
 

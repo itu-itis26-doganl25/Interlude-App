@@ -35,7 +35,12 @@ class ListeningEvent(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["song", "event_type", "created_at"])]
+        indexes = [
+            models.Index(fields=["song", "event_type", "created_at"]),
+            # Recently played and listening history (WBS-7.3) read one user's events
+            # newest first.
+            models.Index(fields=["user", "created_at"]),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "client_event_id"],

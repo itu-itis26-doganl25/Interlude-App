@@ -1,10 +1,11 @@
-"""Room API serializers (WBS-9.1)."""
+"""Room API serializers (WBS-9.1, WBS-9.3)."""
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from apps.catalogue.models import Song
 
-from .models import Room, RoomParticipant
+from .models import JoinRequest, Room, RoomParticipant
 
 
 class RoomUserSerializer(serializers.ModelSerializer):
@@ -30,17 +31,44 @@ class ParticipantSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class JoinRequestSerializer(serializers.ModelSerializer):
+    """Someone waiting for the host's approval (FR-65)."""
+
+    user = RoomUserSerializer(read_only=True)
+
+    class Meta:
+        model = JoinRequest
+        fields = ["id", "user", "created_at"]
+        read_only_fields = fields
+
+
 class RoomSerializer(serializers.ModelSerializer):
-    """A room in the room list (FR-27): name, host, participant count, current track."""
+    """
+    A room in the room list (FR-27): name, host, participant count, current
+    track, and its access settings (FR-49, FR-50). The invite token is shown
+    only to the host; pass the viewing user as context["user"].
+    """
 
     host = RoomUserSerializer(read_only=True)
     current_song = RoomSongSerializer(read_only=True)
     participant_count = serializers.IntegerField(read_only=True)
+    capacity = serializers.SerializerMethodField()
+    invite_token = serializers.SerializerMethodField()
 
     class Meta:
         model = Room
-        fields = ["id", "name", "host", "participant_count", "current_song", "created_at"]
+        fields = [
+            "id", "name", "host", "participant_count", "capacity", "current_song",
+            "is_private", "auto_approve", "invite_token", "created_at",
+        ]
         read_only_fields = ["created_at"]
+
+    def get_capacity(self, room) -> int:
+        return settings.ROOM_CAPACITY
+
+    def get_invite_token(self, room) -> str | None:
+        user = self.context.get("user")
+        return room.invite_token if user is not None and user.id == room.host_id else None
 
     def validate_name(self, value: str) -> str:
         value = value.strip()
