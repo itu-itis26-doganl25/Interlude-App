@@ -1,19 +1,25 @@
 """
-Sending room events to everyone connected to a room (WBS-10.1).
+Sending room events to the people connected to a room (WBS-10.1, WBS-9.3).
 
-Each room has one channel-layer group. Code that changes a room (the services,
-the consumer) calls these helpers; every RoomConsumer in the group receives
-the event and turns it into the messages its client sees. The message format
-is described in apps/rooms/README.md.
+Each room has one channel-layer group for its participants' sockets, and each
+user has a group per room for messages meant only for them (e.g. a decision
+on their join request, while they are not a participant yet). Code that
+changes a room (the services, the consumer) calls these helpers; the
+RoomConsumer turns each event into the messages its client sees. The message
+format is described in apps/rooms/README.md.
 """
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
-from .serializers import RoomUserSerializer
+from .serializers import JoinRequestSerializer, RoomUserSerializer
 
 
 def group_name(room_id: int) -> str:
     return f"room_{room_id}"
+
+
+def user_group_name(room_id: int, user_id: int) -> str:
+    return f"room_{room_id}_user_{user_id}"
 
 
 def user_ref(user) -> dict:
@@ -25,15 +31,15 @@ def message(type_: str, payload: dict | None = None) -> dict:
     return {"type": type_, "payload": payload or {}}
 
 
-def send_to_room(room_id: int, event: dict) -> None:
-    """Send a channel-layer event to every socket in the room (from sync code)."""
-    async_to_sync(get_channel_layer().group_send)(group_name(room_id), event)
+def _send(group: str, event: dict) -> None:
+    """Send a channel-layer event to a group (from sync code)."""
+    async_to_sync(get_channel_layer().group_send)(group, event)
 
 
 # Events. "type" is the consumer method that handles it (dots become underscores).
 
 def participant_joined(room_id: int, participant) -> None:
-    send_to_room(room_id, {
+    _send(group_name(room_id), {
         "type": "room.joined",
         "user": user_ref(participant.user),
         "joined_at": participant.joined_at.isoformat(),
@@ -41,9 +47,37 @@ def participant_joined(room_id: int, participant) -> None:
 
 
 def participant_left(room_id: int, user, *, new_host=None, closed=False) -> None:
-    send_to_room(room_id, {
+    _send(group_name(room_id), {
         "type": "room.left",
         "user": user_ref(user),
         "new_host": user_ref(new_host) if new_host else None,
         "closed": closed,
+    })
+
+
+def join_request_created(room, request) -> None:
+    """Tell the host (only) that someone is waiting."""
+    _send(group_name(room.id), {
+        "type": "room.request_created",
+        "host_id": room.host_id,
+        "request": dict(JoinRequestSerializer(request).data),
+    })
+
+
+def join_request_resolved(room_id: int, request_id: int, user, outcome: str, host_id) -> None:
+    """
+    outcome: approved, declined, cancelled or room_closed. The host's list
+    drops the request; the joiner's waiting socket gets the decision.
+    """
+    if outcome != "room_closed":
+        _send(group_name(room_id), {
+            "type": "room.request_resolved",
+            "host_id": host_id,
+            "request_id": request_id,
+            "outcome": outcome,
+        })
+    _send(user_group_name(room_id, user.id), {
+        "type": "room.request_decided",
+        "request_id": request_id,
+        "outcome": outcome,
     })
