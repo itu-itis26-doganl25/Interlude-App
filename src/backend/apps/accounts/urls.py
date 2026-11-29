@@ -1,4 +1,5 @@
 from django.urls import path
+from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import (
     TokenBlacklistView,
     TokenObtainPairView,
@@ -8,6 +9,9 @@ from rest_framework_simplejwt.views import (
 from . import views
 
 app_name = "auth"
+
+router = SimpleRouter()
+router.register("users", views.UserAdminViewSet, basename="user")
 
 urlpatterns = [
     # Web (session cookie)
@@ -19,4 +23,4 @@ urlpatterns = [
     path("token/", TokenObtainPairView.as_view(), name="token"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("token/logout/", TokenBlacklistView.as_view(), name="token-logout"),
-]
+] + router.urls
