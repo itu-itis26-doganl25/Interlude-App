@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build and test outputs
+dist/
+coverage/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Git and editor files
+.git/
+.gitignore
+.DS_Store
+.vscode/
+.idea/
+
+# Logs
+*.log
