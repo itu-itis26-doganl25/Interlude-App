@@ -50,6 +50,12 @@ JoinPending = inline_serializer("JoinPending", {
 })
 
 
+class RoomNotPrivateError(APIException):
+    status_code = 409
+    default_detail = "Public rooms do not have invite links."
+    default_code = "room_not_private"
+
+
 class MediaServerUnavailable(APIException):
     status_code = 503
     default_detail = "Room audio is not available right now."
@@ -180,6 +186,42 @@ class RoomViewSet(
         except Room.DoesNotExist:
             raise NotFound(ROOM_GONE) from None
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        summary="Regenerate a private room invite token (host only)",
+        request=None,
+        responses={
+            200: inline_serializer(
+                "RoomInviteToken",
+                {"invite_token": serializers.CharField()},
+            ),
+            403: OpenApiResponse(description="Only the host can regenerate the invite"),
+            404: OpenApiResponse(description="Room unavailable"),
+            409: OpenApiResponse(description="Public room"),
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="invite-token")
+    def regenerate_invite(self, request, pk=None):
+        self.get_object()
+
+        try:
+            token = services.regenerate_invite_token(
+                room_id=pk, host=request.user
+            )
+        except (Room.DoesNotExist, services.RoomClosed):
+            raise NotFound(ROOM_GONE) from None
+        except services.NotHost:
+            raise PermissionDenied(
+                "Only the host can regenerate the invite.",
+                code="not_host",
+            ) from None
+        except services.RoomNotPrivate:
+            raise RoomNotPrivateError from None
+
+        return Response(
+            {"invite_token": token},
+            headers={"Cache-Control": "no-store"},
+        )
 
     @action(detail=True, methods=["post"], url_path="media-token")
     def media_token(self, request, pk=None):

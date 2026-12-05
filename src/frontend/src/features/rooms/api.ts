@@ -94,6 +94,11 @@ export const roomsApi = {
       invite ? { invite } : {},
     ),
 
+  regenerateInvite: (id: string | number) =>
+    api.post<{ invite_token: string }>(
+      `rooms/${id}/invite-token/`,
+    ),
+
   cancelJoin: (id: string | number) =>
     api.delete<void>(`rooms/${id}/join/`),
 

@@ -20,6 +20,7 @@ import type {
 } from './api';
 import { ApiError } from '../../lib/api/client';
 import { useRoomSocket } from './useRoomSocket';
+import { RoomInvitePanel } from './RoomInvitePanel';
 import type { RoomSocketMessage } from './useRoomSocket';
 
 function roomErrorMessage(error: unknown, fallback: string): string {
@@ -226,7 +227,15 @@ function RoomDetailContent({
         if (!host) break;
 
         setRoom((current) =>
-          current ? { ...current, host } : current,
+          current
+            ? {
+                ...current,
+                host,
+                invite_token: current.host.id === host.id
+                  ? current.invite_token
+                  : null,
+              }
+            : current,
         );
 
         if (String(host.id) !== userId) {
@@ -499,6 +508,20 @@ function RoomDetailContent({
                 Cancel request
               </button>
             </section>
+          )}
+
+          {isHost && isParticipant && room.is_private && (
+            <RoomInvitePanel
+              roomId={roomId}
+              token={room.invite_token}
+              onTokenChange={(token) => {
+                setRoom((current) =>
+                  current && String(current.host.id) === userId
+                    ? { ...current, invite_token: token }
+                    : current,
+                );
+              }}
+            />
           )}
 
           {isHost && room.is_private && !room.auto_approve && (
