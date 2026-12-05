@@ -1,5 +1,7 @@
 # Azure Deployment — Interlude Music App
 
+**Owner:** B (Lara Doğan).
+
 **WBS:** WBS-1.3 — Azure environment provisioning  
 **Environment:** Staging  
 **Region:** Germany West Central (`germanywestcentral`)  

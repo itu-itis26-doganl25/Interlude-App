@@ -1,3 +1,5 @@
+# Owner: B (Lara Doğan). Azure frontend container deployment (WBS-1.3).
+
 # Build stage
 FROM node:22-alpine AS build
 

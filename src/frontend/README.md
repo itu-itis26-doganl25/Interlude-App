@@ -1,5 +1,7 @@
 # Interlude — Web frontend foundation
 
+**Owner:** B (Lara Doğan). Frontend foundation (WBS-1.5).
+
 **BLG 411E · Nova · WBS-1.5** — React + TypeScript shared layout, client-side routing, and Django REST API client. This is a *foundation*, not the finished catalogue, player, chat, authentication, or analytics implementation.
 
 ## Run locally
