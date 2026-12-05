@@ -276,3 +276,42 @@ section[aria-labelledby="active-rooms-title"] .button-ghost,
     width: 100%;
   }
 }
+
+/* Room invitation links — WBS-9.5 */
+
+.room-invite-panel {
+  margin-bottom: 20px;
+}
+
+.room-invite-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px 16px;
+  margin: 8px 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+.room-invite-input:focus {
+  border-color: var(--accent);
+}
+
+.room-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.room-invite-actions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.room-invite-panel .room-error {
+  color: #f0aebe;
+}

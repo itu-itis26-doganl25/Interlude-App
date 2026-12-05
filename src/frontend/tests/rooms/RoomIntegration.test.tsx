@@ -913,3 +913,148 @@ describe('Room WebSocket lifecycle (WBS-9.4)', () => {
     });
   });
 });
+
+describe('Room invitation links (WBS-9.5)', () => {
+  const invitedRoom = {
+    ...hostedPrivateRoom,
+    invite_token: 'original-token',
+  };
+
+  it('shows the invitation link to the private room host', async () => {
+    fetchMock.mockResolvedValueOnce(json(invitedRoom));
+
+    openAt('/rooms/42');
+
+    const input = await screen.findByRole('textbox', {
+      name: 'Invite link',
+    });
+
+    expect(input).toHaveValue(
+      `${window.location.origin}/rooms/42?invite=original-token`,
+    );
+  });
+
+  it('does not show invitation controls in public rooms', async () => {
+    fetchMock.mockResolvedValueOnce(json({
+      ...hostedPrivateRoom,
+      is_private: false,
+      invite_token: null,
+    }));
+
+    openAt('/rooms/42');
+
+    await screen.findByText('You are the host');
+
+    expect(screen.queryByRole('button', {
+      name: 'Copy invite link',
+    })).not.toBeInTheDocument();
+  });
+
+  it('does not show invitation controls to non-host users', async () => {
+    fetchMock.mockResolvedValueOnce(json({
+      ...joinedRoom,
+      is_private: true,
+      invite_token: null,
+    }));
+
+    openAt('/rooms/42');
+
+    await screen.findByRole('button', { name: 'Leave room' });
+
+    expect(screen.queryByRole('button', {
+      name: 'Regenerate invite link',
+    })).not.toBeInTheDocument();
+  });
+
+  it('copies the full invitation link', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const descriptor = Object.getOwnPropertyDescriptor(
+      navigator, 'clipboard',
+    );
+
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    try {
+      fetchMock.mockResolvedValueOnce(json(invitedRoom));
+
+      openAt('/rooms/42');
+
+      fireEvent.click(await screen.findByRole('button', {
+        name: 'Copy invite link',
+      }));
+
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/rooms/42?invite=original-token`,
+      );
+
+      expect(await screen.findByText(
+        'Invite link copied.',
+      )).toBeInTheDocument();
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(navigator, 'clipboard', descriptor);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    }
+  });
+
+  it('regenerates the invitation link', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(invitedRoom))
+      .mockResolvedValueOnce(json({
+        invite_token: 'new-token',
+      }));
+
+    openAt('/rooms/42');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Regenerate invite link',
+    }));
+
+    expect(await screen.findByText(
+      'New invite link generated.',
+    )).toBeInTheDocument();
+
+    expect(screen.getByRole('textbox', {
+      name: 'Invite link',
+    })).toHaveValue(
+      `${window.location.origin}/rooms/42?invite=new-token`,
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/rooms\/42\/invite-token\/$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('preserves the current link when regeneration fails', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(invitedRoom))
+      .mockResolvedValueOnce(json({
+        error: {
+          code: 'not_host',
+          message: 'Only the host can regenerate the invite.',
+        },
+      }, 403));
+
+    openAt('/rooms/42');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Regenerate invite link',
+    }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only the host can regenerate the invite.',
+    );
+
+    expect(screen.getByRole('textbox', {
+      name: 'Invite link',
+    })).toHaveValue(
+      `${window.location.origin}/rooms/42?invite=original-token`,
+    );
+  });
+});

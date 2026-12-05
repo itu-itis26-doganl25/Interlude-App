@@ -170,3 +170,23 @@ backend. Production uses the existing Nginx WebSocket proxy.
   WBS-15.3 (#73).
 - Room audio and synchronized playback integration: WBS-11.2.
 - Real-time chat and song request features are separate WBS activities.
+
+## Room Invitation Links (WBS-9.5, FR-57)
+
+- Host-only invitation panel for private rooms.
+- Shareable links using /rooms/{id}?invite={token}.
+- Clipboard integration with manual copy fallback.
+- Invite link regeneration through the Room API.
+- Immediate link update after successful regeneration.
+- Error handling that preserves the current link on failure.
+- Invitation-based access and existing capacity restrictions.
+
+Testing:
+- 6 new frontend integration tests.
+- 32 room tests passing.
+- 85 frontend tests passing.
+- RoomInvitePanel statement coverage: 94.11%.
+- Room API statement coverage: 100%.
+
+Other open host tabs require a refresh after token regeneration.
+Live browser and staging integration validation remains under WBS-15.3.

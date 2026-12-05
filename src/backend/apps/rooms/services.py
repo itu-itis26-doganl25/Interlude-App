@@ -38,6 +38,31 @@ class NotHost(Exception):
     """Only the room's current host can do this."""
 
 
+class RoomNotPrivate(Exception):
+    """Public rooms do not have invite tokens."""
+
+
+@transaction.atomic
+def regenerate_invite_token(*, room_id: int, host) -> str:
+    """Rotate the private room invitation token (WBS-9.5, FR-57)."""
+    room = Room.objects.select_for_update().get(pk=room_id)
+
+    if not room.is_active:
+        raise RoomClosed
+
+    if room.host_id != host.id:
+        raise NotHost
+
+    if not room.is_private:
+        raise RoomNotPrivate
+
+    token = secrets.token_urlsafe(16)
+    room.invite_token = token
+    room.save(update_fields=["invite_token"])
+
+    return token
+
+
 @transaction.atomic
 def create_room(*, host, name: str, is_private: bool = False, auto_approve: bool = True) -> Room:
     """Create a room; its creator becomes host and first participant (FR-26, FR-50)."""
@@ -53,8 +78,11 @@ def create_room(*, host, name: str, is_private: bool = False, auto_approve: bool
 
 
 def invite_matches(room: Room, invite) -> bool:
+    if not isinstance(invite, str) or not invite.isascii():
+        return False
+
     return bool(invite and room.invite_token) and secrets.compare_digest(
-        str(invite), room.invite_token
+        invite, room.invite_token
     )
 
 
