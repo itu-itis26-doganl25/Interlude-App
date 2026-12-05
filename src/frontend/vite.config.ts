@@ -23,6 +23,11 @@ export default defineConfig(({ mode }) => {
           target: env.DEV_API_PROXY_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
+        '/ws': {
+          target: env.DEV_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
     test: {

@@ -1,15 +1,46 @@
 // Owner: B (Lara Doğan). Room UI integration (WBS-9.2).
 
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { paths } from '../../app/paths';
 import { useSession } from '../../auth/SessionContext';
 import { Icon } from '../../components/Icon';
 import { roomsApi } from './api';
-import type { RoomDetail } from './api';
+import type {
+  JoinRequest,
+  RoomDetail,
+  RoomSnapshot,
+  RoomParticipant,
+  RoomUser,
+} from './api';
+import { ApiError } from '../../lib/api/client';
+import { useRoomSocket } from './useRoomSocket';
+import type { RoomSocketMessage } from './useRoomSocket';
+
+function roomErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case 'room_private':
+        return 'This room is private. Ask the host for an invite link.';
+      case 'room_full':
+        return 'This room is full.';
+      case 'room_banned':
+        return 'You cannot join this room.';
+    }
+  }
+
+  return error instanceof Error ? error.message : fallback;
+}
 
 export function RoomDetailPage() {
   const { roomId } = useParams();
+  const [searchParams] = useSearchParams();
+  const invite = searchParams.get('invite') || undefined;
 
   if (!roomId || !/^\d+$/.test(roomId)) {
     return (
@@ -22,17 +53,32 @@ export function RoomDetailPage() {
     );
   }
 
-  return <RoomDetailContent key={roomId} roomId={roomId} />;
+  return (
+    <RoomDetailContent
+      key={`${roomId}:${invite ?? ''}`}
+      roomId={roomId}
+      invite={invite}
+    />
+  );
 }
 
-function RoomDetailContent({ roomId }: { roomId: string }) {
+function RoomDetailContent({
+  roomId,
+  invite,
+}: {
+  roomId: string;
+  invite?: string;
+}) {
   const navigate = useNavigate();
   const { session } = useSession();
 
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<number | null>(null);
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [decisionId, setDecisionId] = useState<number | null>(null);
+  const cancellingRef = useRef(false);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [reload, setReload] = useState(0);
@@ -55,16 +101,14 @@ function RoomDetailContent({ roomId }: { roomId: string }) {
     setLoading(true);
     setError('');
 
-    roomsApi.get(roomId)
+    roomsApi.get(roomId, invite)
       .then((response) => {
         if (active) setRoom(response);
       })
       .catch((err: unknown) => {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load room.',
+            roomErrorMessage(err, 'Unable to load room.'),
           );
         }
       })
@@ -75,7 +119,222 @@ function RoomDetailContent({ roomId }: { roomId: string }) {
     return () => {
       active = false;
     };
-  }, [roomId, reload]);
+  }, [roomId, reload, invite]);
+
+  function handleSocketMessage({
+    type,
+    payload,
+  }: RoomSocketMessage) {
+    switch (type) {
+      case 'room.snapshot': {
+        const snapshot = payload as unknown as RoomSnapshot;
+
+        if (
+          String(snapshot.id) !== roomId ||
+          !Array.isArray(snapshot.participants)
+        ) break;
+
+        setRoom(snapshot);
+        setRequests(snapshot.pending_requests ?? []);
+        setDecisionId(null);
+        setPending(null);
+        setActionError('');
+        break;
+      }
+
+      case 'join_request.pending':
+        if (typeof payload.request_id === 'number') {
+          setPending(payload.request_id);
+        }
+        break;
+
+      case 'join_request.approved':
+        // The following room.snapshot confirms membership.
+        break;
+
+      case 'join_request.declined':
+        setActionError('Your join request was declined.');
+        break;
+
+      case 'join_request.created': {
+        const request = payload.request as JoinRequest | undefined;
+
+        if (request && typeof request.id === 'number') {
+          setRequests((current) => [
+            ...current.filter((item) => item.id !== request.id),
+            request,
+          ]);
+        }
+        break;
+      }
+
+      case 'join_request.resolved':
+        setRequests((current) =>
+          current.filter((item) => item.id !== payload.request_id),
+        );
+        setDecisionId(null);
+        break;
+
+      case 'participant.joined': {
+        const participant = payload as unknown as RoomParticipant;
+
+        if (!participant.user) break;
+
+        setRoom((current) => {
+          if (!current) return current;
+
+          const participants = [
+            ...current.participants.filter(
+              (item) => item.user.id !== participant.user.id,
+            ),
+            participant,
+          ];
+
+          return {
+            ...current,
+            participants,
+            participant_count: participants.length,
+          };
+        });
+        break;
+      }
+
+      case 'participant.left': {
+        const user = payload.user as RoomUser | undefined;
+
+        if (!user) break;
+
+        setRoom((current) => {
+          if (!current) return current;
+
+          const participants = current.participants.filter(
+            (item) => item.user.id !== user.id,
+          );
+
+          return {
+            ...current,
+            participants,
+            participant_count: participants.length,
+          };
+        });
+        break;
+      }
+
+      case 'host.changed': {
+        const host = payload.host as RoomUser | undefined;
+
+        if (!host) break;
+
+        setRoom((current) =>
+          current ? { ...current, host } : current,
+        );
+
+        if (String(host.id) !== userId) {
+          setRequests([]);
+          setDecisionId(null);
+        }
+        break;
+      }
+
+      case 'room.closed':
+        setPending(null);
+        setRoom(null);
+        setRequests([]);
+        setError('This room is no longer available.');
+        break;
+
+      case 'error':
+        setDecisionId(null);
+        setActionError(
+          payload.code === 'room_full'
+            ? 'This room is full.'
+            : typeof payload.message === 'string'
+              ? payload.message
+              : 'Unable to complete the room action.',
+        );
+        break;
+    }
+  }
+
+  function handleSocketClose(code: number) {
+    setRequests([]);
+    setDecisionId(null);
+
+    if (code === 4404) {
+      setPending(null);
+      setRoom(null);
+      setError('This room is no longer available.');
+      return;
+    }
+
+    if (code === 4401) {
+      setPending(null);
+      setRoom(null);
+      setError('Your session is no longer valid. Please sign in again.');
+      return;
+    }
+
+    if (code === 4403) {
+      setPending(null);
+
+      if (cancellingRef.current) return;
+
+      if (pending !== null) {
+        setActionError((current) =>
+          current || 'Your join request is no longer active.',
+        );
+      } else {
+        setRoom(null);
+        setError('You no longer have access to this room.');
+      }
+    }
+  }
+
+  const { status: socketStatus, send } = useRoomSocket({
+    roomId,
+    enabled: userId !== null && (isParticipant || pending !== null),
+    onMessage: handleSocketMessage,
+    onClose: handleSocketClose,
+  });
+
+  async function handleCancelJoin() {
+    if (busy || pending === null) return;
+
+    setBusy(true);
+    setActionError('');
+    cancellingRef.current = true;
+
+    try {
+      await roomsApi.cancelJoin(roomId);
+      setPending(null);
+    } catch (err: unknown) {
+      setActionError(
+        roomErrorMessage(err, 'Unable to cancel join request.'),
+      );
+    } finally {
+      cancellingRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  function handleDecision(
+    requestId: number,
+    decision: 'approve' | 'decline',
+  ) {
+    if (!isHost || decisionId !== null) return;
+
+    setActionError('');
+
+    const sent = send(`join_request.${decision}`, {
+      request_id: requestId,
+    });
+
+    if (sent) {
+      setDecisionId(requestId);
+    } else {
+      setActionError('Room connection is unavailable. Please try again.');
+    }
+  }
 
   async function handleJoin() {
     if (busy) return;
@@ -84,20 +343,18 @@ function RoomDetailContent({ roomId }: { roomId: string }) {
     setActionError('');
 
     try {
-      const response = await roomsApi.join(roomId);
+      const response = await roomsApi.join(roomId, invite);
 
       if ('status' in response) {
-        setPending(true);
+        setPending(response.request_id);
         return;
       }
 
       setRoom(response);
-      setPending(false);
+      setPending(null);
     } catch (err: unknown) {
       setActionError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to join room.',
+        roomErrorMessage(err, 'Unable to join room.'),
       );
     } finally {
       setBusy(false);
@@ -180,13 +437,12 @@ function RoomDetailContent({ roomId }: { roomId: string }) {
                 className="button button-primary"
                 disabled={
                   busy ||
-                  pending ||
+                  pending !== null ||
                   room.participant_count >= room.capacity
                 }
                 onClick={handleJoin}
               >
-                {pending
-                  ? 'Waiting for approval'
+                {pending !== null ? 'Waiting for approval'
                   : busy
                     ? 'Joining...'
                     : room.participant_count >= room.capacity
@@ -210,6 +466,85 @@ function RoomDetailContent({ roomId }: { roomId: string }) {
             </p>
           )}
 
+          <div className="room-access-summary">
+            <span className="room-host-tag">
+              {room.is_private ? 'Private room' : 'Public room'}
+            </span>
+
+            {room.is_private && (
+              <span className="room-host-tag">
+                {room.auto_approve
+                  ? 'Auto-approve enabled'
+                  : 'Host approval required'}
+              </span>
+            )}
+          </div>
+
+          {(isParticipant || pending !== null) && (
+            <p className="room-connection" role="status">
+              Room connection: {socketStatus}
+            </p>
+          )}
+
+          {pending !== null && (
+            <section className="room-panel" aria-labelledby="waiting-title">
+              <h2 id="waiting-title">Waiting for approval</h2>
+              <p>The host will review your join request.</p>
+
+              <button
+                className="button button-ghost"
+                disabled={busy}
+                onClick={handleCancelJoin}
+              >
+                Cancel request
+              </button>
+            </section>
+          )}
+
+          {isHost && room.is_private && !room.auto_approve && (
+            <section className="room-panel room-approval-panel">
+              <h2>Join requests ({requests.length})</h2>
+
+              {requests.length === 0 ? (
+                <p>No pending join requests.</p>
+              ) : (
+                <ul className="room-participants">
+                  {requests.map((request) => (
+                    <li key={request.id}>
+                      <span>{request.user.username}</span>
+
+                      <div className="room-request-actions">
+                        <button
+                          className="button button-primary"
+                          disabled={
+                            socketStatus !== 'connected' ||
+                            decisionId !== null ||
+                            room.participant_count >= room.capacity
+                          }
+                          onClick={() => handleDecision(request.id, 'approve')}
+                        >
+                          Approve
+                        </button>
+
+                        <button
+                          className="button room-leave-button"
+                          disabled={
+                            socketStatus !== 'connected' ||
+                            decisionId !== null
+                          }
+                          onClick={() => handleDecision(request.id, 'decline')}
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {pending === null && (
           <div className="room-detail-grid">
             <section
               className="room-panel"
@@ -253,6 +588,7 @@ function RoomDetailContent({ roomId }: { roomId: string }) {
               </ul>
             </section>
           </div>
+          )}
         </>
       )}
     </div>
