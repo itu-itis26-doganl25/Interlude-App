@@ -26,7 +26,7 @@ var opusCodec = webrtc.RTPCodecCapability{
 	SDPFmtpLine: "minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1",
 }
 
-var iceServers = []webrtc.ICEServer{{URLs: []string{"stun:stun.l.google.com:19302"}}}
+var iceServers = []webrtc.ICEServer{{URLs: []string{defaultSTUNURL}}}
 
 // Drift alignment: every listener buffers up to the same total delay (the room
 // target), so fast listeners wait for the slowest one.
@@ -96,7 +96,11 @@ func newRoom(trackPath string, duration time.Duration) (*Room, error) {
 	}
 
 	return &Room{
-		api:       webrtc.NewAPI(webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(registry)),
+		api: webrtc.NewAPI(
+			webrtc.WithMediaEngine(media),
+			webrtc.WithInterceptorRegistry(registry),
+			webrtc.WithSettingEngine(mediaSettingEngine),
+		),
 		track:     track,
 		trackPath: trackPath,
 		duration:  duration,

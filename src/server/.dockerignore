@@ -1,0 +1,11 @@
+# Owner: B (Lara Doğan). Media server container configuration (WBS-11.2).
+
+.git
+.gitignore
+.env
+.env.*
+testdata/
+*.log
+*.pem
+*.key
+.DS_Store

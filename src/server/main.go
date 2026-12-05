@@ -56,6 +56,16 @@ func main() {
 		}
 	}
 
+	servers, err := loadICEServers()
+	if err != nil {
+		log.Fatal(err)
+	}
+	iceServers = servers
+
+	if err := configureNetwork(); err != nil {
+		log.Fatal(err)
+	}
+
 	rooms, err := NewRooms(*track)
 	if err != nil {
 		log.Fatal(err)
@@ -76,6 +86,7 @@ func newMux(rooms *Rooms, auth *Auth) *http.ServeMux {
 	s := &server{rooms: rooms, auth: auth}
 	static, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /rooms/{room}/ice", s.handleICEConfig)
 	mux.Handle("GET /", http.FileServerFS(static))
 	mux.HandleFunc("POST /rooms/{room}/offer", func(w http.ResponseWriter, req *http.Request) {
 		if room, who := s.enter(w, req); room != nil {
