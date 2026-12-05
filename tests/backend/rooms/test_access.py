@@ -42,8 +42,8 @@ def make_user(n):
 
 
 def error_code(response):
-    """The stable error code (WBS-1.6 will put it in {"error": {"code": ...}})."""
-    return response.data["detail"].code
+    """Read the stable error code from the API error envelope."""
+    return response.json()["error"]["code"]
 
 
 def create(user, **fields):
