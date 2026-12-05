@@ -1,0 +1,163 @@
+/* Room UI — WBS-9.2 */
+
+.room-create-form,
+.room-actions,
+.room-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.room-create-form input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.room-create-form input::placeholder {
+  color: var(--muted);
+}
+
+.room-create-form input:focus {
+  border-color: var(--accent);
+}
+
+.room-create-form .button-primary,
+.room-actions .button-primary {
+  border: 1px solid transparent;
+}
+
+.room-actions .button-ghost,
+.room-pagination .button-ghost,
+#active-rooms-title ~ .button-ghost,
+section[aria-labelledby="active-rooms-title"] .button-ghost,
+.room-error .button-ghost {
+  background: transparent;
+}
+
+.room-create-form button:disabled,
+.room-actions button:disabled,
+.room-pagination button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.room-pagination {
+  justify-content: center;
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.room-back {
+  margin: 0 0 20px;
+}
+
+.room-actions {
+  margin-bottom: 28px;
+}
+
+.room-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.room-panel {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: linear-gradient(160deg, #1a1928, #151520);
+}
+
+.room-panel h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.room-panel p {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.room-participants {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+
+.room-participants li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.room-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #342949;
+  color: var(--accent);
+}
+
+.room-host-tag {
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #342949;
+  color: #d9c6ff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.room-participants .room-host-tag {
+  margin-left: auto;
+}
+
+.room-leave-button {
+  background: rgba(225, 130, 150, .08);
+  border: 1px solid #805060;
+  color: #f0aebe;
+}
+
+.room-leave-button:hover:not(:disabled) {
+  background: rgba(225, 130, 150, .18);
+}
+
+.room-error {
+  color: #f0aebe;
+  overflow-wrap: anywhere;
+}
+
+.room-list-page .feature-tile {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .room-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .room-create-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .room-create-form input {
+    max-width: none;
+  }
+}
