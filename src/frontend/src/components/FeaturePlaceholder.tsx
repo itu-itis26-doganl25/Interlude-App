@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Feature scaffolding (WBS-1.5).
+
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';

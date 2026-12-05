@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Frontend build and test configuration (WBS-1.5).
+
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';

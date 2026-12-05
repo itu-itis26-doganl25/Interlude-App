@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Shared API client (WBS-1.5).
+
 /**
  * Shared Django REST client — feature owners supply their endpoint paths.
  * No API paths or authentication strategy are assumed by the foundation.
