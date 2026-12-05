@@ -57,10 +57,10 @@ export interface RoomListResponse {
 }
 
 export const roomsApi = {
-  async list(page = 1): Promise<RoomListResponse> {
+  async list(page = 1, search = ''): Promise<RoomListResponse> {
     const response = await api.get<Room[] | RoomListResponse>(
       'rooms/',
-      { query: { page } },
+      { query: { page, search: search.trim() || undefined } },
     );
 
     if (Array.isArray(response)) {
@@ -75,18 +75,38 @@ export const roomsApi = {
     return response;
   },
 
-  get: (id: string | number) =>
-    api.get<RoomDetail>(`rooms/${id}/`),
+  get: (id: string | number, invite?: string) =>
+    api.get<RoomDetail>(`rooms/${id}/`, {
+      query: { invite },
+    }),
 
-  create: (name: string) =>
-    api.post<RoomWithMedia>('rooms/', { name }),
+  create: (name: string, isPrivate = false, autoApprove = true) =>
+    api.post<RoomWithMedia>(
+      'rooms/',
+      isPrivate
+        ? { name, is_private: true, auto_approve: autoApprove }
+        : { name },
+    ),
 
-  join: (id: string | number) =>
+  join: (id: string | number, invite?: string) =>
     api.post<RoomWithMedia | PendingJoin>(
       `rooms/${id}/join/`,
-      {},
+      invite ? { invite } : {},
     ),
+
+  cancelJoin: (id: string | number) =>
+    api.delete<void>(`rooms/${id}/join/`),
 
   leave: (id: string | number) =>
     api.post<void>(`rooms/${id}/leave/`),
 };
+
+export interface JoinRequest {
+  id: number;
+  user: RoomUser;
+  created_at: string;
+}
+
+export interface RoomSnapshot extends RoomDetail {
+  pending_requests?: JoinRequest[];
+}

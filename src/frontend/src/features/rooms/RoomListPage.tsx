@@ -15,6 +15,10 @@ export function RoomListPage() {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [name, setName] = useState('');
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [autoApprove, setAutoApprove] = useState(true);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +30,7 @@ export function RoomListPage() {
     setLoading(true);
     setError('');
 
-    roomsApi.list(page)
+    roomsApi.list(page, search)
       .then((response) => {
         if (active) setRooms(response);
       })
@@ -46,7 +50,20 @@ export function RoomListPage() {
     return () => {
       active = false;
     };
-  }, [page, reload]);
+  }, [page, reload, search]);
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+    setReload((value) => value + 1);
+  }
+
+  function clearSearch() {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,7 +76,7 @@ export function RoomListPage() {
     setCreateError('');
 
     try {
-      const room = await roomsApi.create(roomName);
+      const room = await roomsApi.create(roomName, isPrivate, autoApprove);
       navigate(links.room(String(room.id)));
     } catch (err: unknown) {
       setCreateError(
@@ -101,6 +118,38 @@ export function RoomListPage() {
             disabled={creating}
           />
 
+          <div className="room-access-options">
+            <label className="room-checkbox">
+              <input
+                type="checkbox"
+                checked={isPrivate}
+                disabled={creating}
+                onChange={(event) => setIsPrivate(event.target.checked)}
+              />
+              Private room
+            </label>
+
+            {isPrivate && (
+              <>
+                <p>Only people with an invitation can join.</p>
+
+                <label className="room-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={autoApprove}
+                    disabled={creating}
+                    onChange={(event) => setAutoApprove(event.target.checked)}
+                  />
+                  Auto-approve join requests
+                </label>
+
+                {!autoApprove && (
+                  <p>New participants must wait for host approval.</p>
+                )}
+              </>
+            )}
+          </div>
+
           <button
             className="button button-primary"
             type="submit"
@@ -130,6 +179,29 @@ export function RoomListPage() {
           </button>
         </div>
 
+        <form className="room-search-form" onSubmit={handleSearch}>
+          <input
+            type="search"
+            aria-label="Search rooms"
+            placeholder="Search public rooms"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+          />
+          <button className="button button-primary" type="submit">
+            Search
+          </button>
+
+          {(search || searchInput) && (
+            <button
+              className="button button-ghost"
+              type="button"
+              onClick={clearSearch}
+            >
+              Clear
+            </button>
+          )}
+        </form>
+
         {loading && <p role="status">Loading rooms...</p>}
 
         {!loading && error && (
@@ -147,7 +219,11 @@ export function RoomListPage() {
         {!loading && !error && rooms && (
           <>
             {rooms.results.length === 0 ? (
-              <p>No active rooms. Create one to get started.</p>
+              <p>
+                {search
+                  ? 'No public rooms match your search.'
+                  : 'No active rooms. Create one to get started.'}
+              </p>
             ) : (
               <div className="feature-grid">
                 {rooms.results.map((room) => (

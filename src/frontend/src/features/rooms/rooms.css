@@ -161,3 +161,118 @@ section[aria-labelledby="active-rooms-title"] .button-ghost,
     max-width: none;
   }
 }
+
+/* Room access controls — WBS-9.4 */
+
+.room-create-form {
+  align-items: flex-start;
+}
+
+.room-create-form > input {
+  flex-basis: 100%;
+}
+
+.room-access-options {
+  display: grid;
+  flex-basis: 100%;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.room-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.room-create-form .room-checkbox input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.room-access-options p {
+  margin: 0;
+  padding-left: 26px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.room-search-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.room-search-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.room-search-form input:focus {
+  border-color: var(--accent);
+}
+
+@media (max-width: 620px) {
+  .room-search-form input {
+    flex-basis: 100%;
+  }
+}
+
+/* Room access and approval states — WBS-9.4 */
+
+.room-access-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.room-connection {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 20px;
+  text-transform: capitalize;
+}
+
+.room-approval-panel {
+  margin-bottom: 20px;
+}
+
+.room-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.room-request-actions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 620px) {
+  .room-approval-panel .room-participants li {
+    flex-wrap: wrap;
+  }
+
+  .room-request-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
