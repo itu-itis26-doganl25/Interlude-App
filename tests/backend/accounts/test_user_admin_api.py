@@ -97,7 +97,8 @@ def test_unknown_role_is_rejected(admin_user, elif_user):
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "role" in response.data
+    assert response.data["error"]["code"] == "validation_error"
+    assert "role" + ":" in response.data["error"]["message"]
 
 
 def test_admin_cannot_change_username_or_email(admin_user, elif_user):

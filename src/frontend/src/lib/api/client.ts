@@ -10,6 +10,7 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly details?: unknown,
+    public readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -107,7 +108,29 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     const djangoMessage = payload && typeof payload === 'object' && 'detail' in payload
       ? String((payload as { detail: unknown }).detail)
       : null;
-    throw new ApiError(response.status, djangoMessage || `Request failed (${response.status})`, payload);
+    const envelope =
+      payload && typeof payload === 'object' && 'error' in payload
+        ? (payload as { error: unknown }).error
+        : null;
+
+    const errorCode =
+      envelope && typeof envelope === 'object' &&
+      'code' in envelope && typeof envelope.code === 'string'
+        ? envelope.code
+        : undefined;
+
+    const errorMessage =
+      envelope && typeof envelope === 'object' &&
+      'message' in envelope && typeof envelope.message === 'string'
+        ? envelope.message
+        : null;
+
+    throw new ApiError(
+      response.status,
+      errorMessage || djangoMessage || `Request failed (${response.status})`,
+      payload,
+      errorCode,
+    );
   }
   return payload as T;
 }
