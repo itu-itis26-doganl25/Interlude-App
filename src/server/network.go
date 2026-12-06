@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
 
@@ -32,13 +33,55 @@ func loadUDPPortRange() (uint16, uint16, error) {
 	return uint16(minPort), uint16(maxPort), nil
 }
 
+func loadAddressRewriteRules() ([]webrtc.ICEAddressRewriteRule, error) {
+	publicValue := os.Getenv("MEDIA_PUBLIC_IP")
+	privateValue := os.Getenv("MEDIA_PRIVATE_IP")
+
+	if publicValue == "" && privateValue == "" {
+		return nil, nil
+	}
+
+	publicIP, publicErr := netip.ParseAddr(publicValue)
+	privateIP, privateErr := netip.ParseAddr(privateValue)
+
+	if publicErr != nil || privateErr != nil ||
+		!publicIP.Is4() || !privateIP.Is4() ||
+		!publicIP.IsGlobalUnicast() ||
+		publicIP.IsPrivate() ||
+		!privateIP.IsPrivate() ||
+		publicIP == privateIP {
+		return nil, fmt.Errorf("invalid media NAT IP configuration")
+	}
+
+	return []webrtc.ICEAddressRewriteRule{
+		{
+			External:        []string{publicIP.String()},
+			Local:           privateIP.String(),
+			AsCandidateType: webrtc.ICECandidateTypeHost,
+			Mode:            webrtc.ICEAddressRewriteReplace,
+			Networks: []webrtc.NetworkType{
+				webrtc.NetworkTypeUDP4,
+			},
+		},
+	}, nil
+}
+
 func configureNetwork() error {
 	minPort, maxPort, err := loadUDPPortRange()
 	if err != nil {
 		return err
 	}
 
-	return mediaSettingEngine.SetEphemeralUDPPortRange(
+	if err := mediaSettingEngine.SetEphemeralUDPPortRange(
 		minPort, maxPort,
-	)
+	); err != nil {
+		return err
+	}
+
+	rules, err := loadAddressRewriteRules()
+	if err != nil {
+		return err
+	}
+
+	return mediaSettingEngine.SetICEAddressRewriteRules(rules...)
 }
