@@ -140,7 +140,7 @@ class TestSongCreate:
         fake = SimpleUploadedFile("song.mp3", b"\x00" * 1024, content_type="audio/mpeg")
         response = api_client.post(SONGS, {"title": "X", "audio_file": fake})
         assert response.status_code == 400
-        assert "audio_file" in response.json()
+        assert "audio_file" + ":" in response.json()["error"]["message"]
         assert not Song.objects.exists()
 
     def test_audio_file_is_required(self, api_client, musician):

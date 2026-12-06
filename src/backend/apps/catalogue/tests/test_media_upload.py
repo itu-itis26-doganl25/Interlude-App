@@ -86,24 +86,24 @@ class SongUploadTests(APITestCase):
         bad = SimpleUploadedFile("virus.exe", b"MZ...", content_type="audio/mpeg")
         res = self.upload(self.musician, audio_file=bad)
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("audio_file", res.data)
+        self.assertIn("audio_file:", res.json()["error"]["message"])
 
     def test_rejects_fake_audio_with_valid_extension(self):
         res = self.upload(self.musician, audio_file=fake_audio())
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("audio_file", res.data)
+        self.assertIn("audio_file:", res.json()["error"]["message"])
         self.assertEqual(Song.objects.count(), 0)
 
     def test_rejects_fake_image(self):
         res = self.upload(self.musician, cover=fake_image())
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("cover", res.data)
+        self.assertIn("cover:", res.json()["error"]["message"])
 
     @override_settings(MAX_AUDIO_UPLOAD_MB=0)
     def test_rejects_too_large_audio(self):
         res = self.upload(self.musician)
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("audio_file", res.data)
+        self.assertIn("audio_file:", res.json()["error"]["message"])
 
     # --- permissions ----------------------------------------------------
     def test_listener_cannot_upload(self):
