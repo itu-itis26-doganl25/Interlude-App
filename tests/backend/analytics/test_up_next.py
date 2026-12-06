@@ -111,6 +111,11 @@ def test_up_to_10_by_default_and_limit_param(api_client, listener, musician, son
         ({"limit": 0}, "limit"),
         ({"exclude": "1,two"}, "exclude"),
         ({"exclude": ",".join(str(i) for i in range(1, 102))}, "exclude"),  # 101 ids
+        # Regression: non-ASCII digits made int() raise (500); huge ids overflow the DB.
+        ({"exclude": "\u00b2"}, "exclude"),
+        ({"exclude": "0"}, "exclude"),
+        ({"exclude": str(2**63)}, "exclude"),
+        ({"seed": str(2**63)}, "seed"),
     ],
 )
 def test_bad_params_are_400(api_client, listener, musician, song, params, field):

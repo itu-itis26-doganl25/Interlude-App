@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 
 from django.utils import timezone
@@ -160,10 +161,17 @@ class StudioSerializer(serializers.Serializer):
     solo_plays = CountMetricSerializer()
 
 
+# Song ids are BigAutoField; larger numbers would overflow in the database query.
+MAX_SONG_ID = 2**63 - 1
+ASCII_DIGITS = re.compile(r"[0-9]+")
+
+
 class UpNextQuerySerializer(serializers.Serializer):
     """Query params for up-next recommendations (WBS-7.6)."""
 
-    seed = serializers.IntegerField(min_value=1, help_text="The song playing now.")
+    seed = serializers.IntegerField(
+        min_value=1, max_value=MAX_SONG_ID, help_text="The song playing now."
+    )
     exclude = serializers.CharField(
         required=False,
         default="",
@@ -175,9 +183,13 @@ class UpNextQuerySerializer(serializers.Serializer):
         parts = [part.strip() for part in value.split(",") if part.strip()]
         if len(parts) > MAX_EXCLUDED_SONGS:
             raise serializers.ValidationError(f"At most {MAX_EXCLUDED_SONGS} song ids.")
-        if not all(part.isdigit() for part in parts):
+        # ASCII digits only: str.isdigit() also accepts e.g. "²", which int() rejects.
+        if not all(ASCII_DIGITS.fullmatch(part) for part in parts):
             raise serializers.ValidationError("Use comma-separated song ids.")
-        return [int(part) for part in parts]
+        ids = [int(part) for part in parts]
+        if not all(1 <= song_id <= MAX_SONG_ID for song_id in ids):
+            raise serializers.ValidationError("Song ids must be between 1 and the largest id.")
+        return ids
 
 
 class DiscoverySongSerializer(serializers.ModelSerializer):
