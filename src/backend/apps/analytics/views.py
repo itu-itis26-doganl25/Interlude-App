@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsMusician
 from apps.catalogue.models import Song
 
-from . import discovery, services
+from . import discovery, recommendations, services
 from .models import ListeningEvent
 from .serializers import (
     BrowseFeedSerializer,
@@ -28,6 +28,7 @@ from .serializers import (
     StatsQuerySerializer,
     StudioQuerySerializer,
     StudioSerializer,
+    UpNextQuerySerializer,
 )
 
 
@@ -229,3 +230,22 @@ class BrowseFeedView(APIView):
         # "user" lets the room serializer show the invite token to a room's host only.
         context = {"request": request, "user": request.user}
         return Response(BrowseFeedSerializer(feed, context=context).data)
+
+
+class UpNextView(APIView):
+    """
+    WBS-7.6: up to 10 playable songs to play after the seed, best first (same artist
+    and genre, then trending), never the seed or a queued song.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(parameters=[UpNextQuerySerializer], responses=DiscoverySongSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        query_serializer = UpNextQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        query = query_serializer.validated_data
+        # A seed the user cannot play is 404, so drafts stay hidden.
+        seed = get_object_or_404(Song.objects.visible_to(request.user), pk=query["seed"])
+        songs = recommendations.up_next(seed, query["exclude"], query["limit"])
+        return Response(DiscoverySongSerializer(songs, many=True).data)

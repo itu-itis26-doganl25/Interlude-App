@@ -1,8 +1,8 @@
 # Analytics
 
 Owner: E (Efe Arda Demir). Records listening events from the players (WBS-12.1),
-serves aggregated statistics for the musician dashboard (WBS-12.2), discovery
-lists and the browse feed (WBS-7.3) and the web helpers for the offline
+serves aggregated statistics for the musician dashboard and Studio (WBS-12.2), discovery
+lists and the browse feed (WBS-7.3), up-next recommendations (WBS-7.6) and the web helpers for the offline
 event buffer and playback recovery (WBS-12.3).
 Requirements: FR-22, FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
 
@@ -18,6 +18,7 @@ Requirements: FR-22, FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, N
 | GET | `/api/analytics/trending/` | any logged-in user | Top 10 songs of the last 7 days |
 | GET | `/api/analytics/history/` | any logged-in user | Own listens, newest first (cursor) |
 | GET | `/api/analytics/browse/` | any logged-in user | Live public rooms, trending and new releases in one response |
+| GET | `/api/analytics/up-next/` | any logged-in user | Up to 10 songs to play after a seed song |
 
 ### Recording an event (players: web, room, mobile)
 
@@ -150,6 +151,25 @@ Song lists use one card shape (never the audio file; play through the streaming 
 - All four: `401` when not logged in. Responses never contain listener identities;
   recently played and history only read the requester's own events.
 
+### Up-next recommendations (WBS-7.6)
+
+```
+GET /api/analytics/up-next/?seed=12&exclude=14,15,21&limit=10
+```
+
+- `seed` (required): the song playing now; `404` if the user cannot play it.
+  `exclude`: comma-separated ids already in the queue, at most **100** (Efe's
+  decision, 6 Dec). `limit`: 1–10, default 10 (Project Plan v4: "up to 10").
+- Returns up to `limit` published songs in the discovery card shape, best first:
+  same artist and same genre, then same artist, then same genre (genre compared
+  ignoring case; a blank genre matches nothing), then any other song played in the
+  last 7 days. Inside each group: more plays this week (play rule above) first, then
+  the oldest song. The seed and excluded songs are never returned; unrelated songs
+  nobody played this week are not recommended, so the list can be shorter than 10.
+- A fixed rule, no model or training. Two queries whatever the catalogue size.
+- `400` for a missing / non-numeric `seed`, a bad `limit`, or a bad or too long
+  `exclude`; `401` when not logged in.
+
 ### Offline event buffer and playback recovery (FR-53, WBS-12.3)
 
 Recovery state is kept **on the device only** (Project Plan v4); there is no
@@ -181,10 +201,10 @@ decide on `error.code`; `error.message` is for people and may change.
 
 | Status | `error.code` | When (this app) |
 |---|---|---|
-| 400 | `validation_error` | Bad event payload, bad `start` / `end` / `interval` or Studio `range`; the message names the field (`position_seconds: …`) |
+| 400 | `validation_error` | Bad event payload, bad `start` / `end` / `interval`, Studio `range` or up-next params; the message names the field (`position_seconds: …`) |
 | 401 | `not_authenticated` | Not logged in (every endpoint) |
 | 403 | `permission_denied` | Statistics or Studio figures for a listener, or another musician's published track |
-| 404 | `not_found` | Unknown track, or another musician's draft |
+| 404 | `not_found` | Unknown track or up-next seed, or another musician's draft |
 | 429 | `throttled` | More events than the event throttle allows |
 
 ## Tests

@@ -9,6 +9,7 @@ from .views import (
     SongStatsView,
     StudioView,
     TrendingView,
+    UpNextView,
 )
 
 app_name = "analytics"
@@ -22,4 +23,5 @@ urlpatterns = [
     path("trending/", TrendingView.as_view(), name="trending"),
     path("history/", ListeningHistoryView.as_view(), name="history"),
     path("browse/", BrowseFeedView.as_view(), name="browse"),
+    path("up-next/", UpNextView.as_view(), name="up-next"),
 ]
