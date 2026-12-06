@@ -216,7 +216,8 @@ def test_register_rejects_bad_display_name(api, display_name):
     response = register(api, display_name=display_name)
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "display_name" in response.data
+    assert response.data["error"]["code"] == "validation_error"
+    assert "display_name:" in response.data["error"]["message"]
 
 
 def test_display_names_are_not_unique(api, elif_user):
