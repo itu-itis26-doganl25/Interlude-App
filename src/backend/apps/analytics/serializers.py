@@ -4,8 +4,9 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.catalogue.models import Song
-from apps.catalogue.serializers import ArtistSerializer
+from apps.catalogue.serializers import AlbumSerializer, ArtistSerializer
 from apps.rooms.models import Room
+from apps.rooms.serializers import RoomSerializer
 
 from .models import ListeningEvent
 from .services import Interval
@@ -154,3 +155,15 @@ class HistoryItemSerializer(serializers.ModelSerializer):
         model = ListeningEvent
         fields = ["id", "played_at", "context", "song"]
         read_only_fields = fields
+
+
+class BrowseFeedSerializer(serializers.Serializer):
+    """
+    The browse feed (WBS-7.3) in one response. Rooms and albums use the shapes of
+    the room list and the album list, so clients can reuse their cards.
+    """
+
+    rooms = RoomSerializer(many=True, read_only=True)
+    trending = DiscoverySongSerializer(many=True, read_only=True)
+    new_songs = DiscoverySongSerializer(many=True, read_only=True)
+    new_albums = AlbumSerializer(many=True, read_only=True)
