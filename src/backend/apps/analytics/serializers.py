@@ -9,7 +9,7 @@ from apps.rooms.models import Room
 from apps.rooms.serializers import RoomSerializer
 
 from .models import ListeningEvent
-from .services import Interval
+from .services import STUDIO_RANGE_DAYS, Interval
 
 # Day-level series are filled with zero buckets, so bound the range to keep
 # responses small and fast (NFR-06).
@@ -121,6 +121,42 @@ class SongStatsSerializer(serializers.Serializer):
     range = RangeSerializer()
     track = TrackStatsSerializer()
     plays_over_time = PlaysPointSerializer(many=True)
+
+
+class StudioQuerySerializer(serializers.Serializer):
+    """Query params for the Studio figures: a rolling range ending today."""
+
+    range = serializers.ChoiceField(choices=list(STUDIO_RANGE_DAYS), default="30d")
+
+
+class StudioRangeSerializer(serializers.Serializer):
+    name = serializers.CharField(help_text="7d, 30d or 90d.")
+    start = serializers.DateField()
+    end = serializers.DateField()
+    previous_start = serializers.DateField()
+    previous_end = serializers.DateField()
+    tz = serializers.CharField(help_text="Time zone the dates are in.")
+
+
+class CountMetricSerializer(serializers.Serializer):
+    value = serializers.IntegerField()
+    previous = serializers.IntegerField(help_text="Same figure for the period before.")
+
+
+class RateMetricSerializer(serializers.Serializer):
+    value = serializers.FloatField(allow_null=True, help_text="0-100; null if no listen started.")
+    previous = serializers.FloatField(allow_null=True)
+
+
+class StudioSerializer(serializers.Serializer):
+    range = StudioRangeSerializer()
+    plays = CountMetricSerializer()
+    unique_listeners = CountMetricSerializer()
+    listening_seconds = CountMetricSerializer()
+    completion_rate = RateMetricSerializer()
+    skip_rate = RateMetricSerializer()
+    room_plays = CountMetricSerializer()
+    solo_plays = CountMetricSerializer()
 
 
 class DiscoverySongSerializer(serializers.ModelSerializer):

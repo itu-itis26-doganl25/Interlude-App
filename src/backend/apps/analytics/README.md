@@ -13,6 +13,7 @@ Requirements: FR-22, FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, N
 | POST | `/api/analytics/events/` | any logged-in user | Record a play / skip / complete event |
 | GET | `/api/analytics/dashboard/` | musician | Statistics for the requester's own tracks |
 | GET | `/api/analytics/songs/<song_id>/` | musician (track owner) | Statistics for one own track |
+| GET | `/api/analytics/studio/` | musician | Studio figures for own tracks, with the previous period |
 | GET | `/api/analytics/recently-played/` | any logged-in user | Own last 10 distinct songs |
 | GET | `/api/analytics/trending/` | any logged-in user | Top 10 songs of the last 7 days |
 | GET | `/api/analytics/history/` | any logged-in user | Own listens, newest first (cursor) |
@@ -79,6 +80,44 @@ GET /api/analytics/dashboard/?start=2026-11-01&end=2026-11-07
 - `401` when not logged in; listeners and other musicians' published tracks get
   `403`; unknown tracks and other musicians' drafts `404` (existence is not revealed). Responses contain only aggregates — no listener identifiers (NFR-14).
 
+### Studio figures (WBS-12.2, mobile Studio screen)
+
+Query param: `range` = `7d` | `30d` | `90d` (default `30d`; the ranges of the mobile
+Studio contract). The range is rolling and ends today (`Europe/Istanbul`); every
+figure also has `previous`, the same figure for the period of the same length just
+before.
+
+```json
+GET /api/analytics/studio/?range=7d
+{
+  "range": {"name": "7d", "start": "2026-11-30", "end": "2026-12-06",
+            "previous_start": "2026-11-23", "previous_end": "2026-11-29", "tz": "Europe/Istanbul"},
+  "plays":             {"value": 2,    "previous": 1},
+  "unique_listeners":  {"value": 2,    "previous": 1},
+  "listening_seconds": {"value": 250,  "previous": 200},
+  "completion_rate":   {"value": 25.0, "previous": 100.0},
+  "skip_rate":         {"value": 50.0, "previous": 0.0},
+  "room_plays":        {"value": 1,    "previous": 0},
+  "solo_plays":        {"value": 1,    "previous": 1}
+}
+```
+
+Definitions (Efe, 6 Dec 2026), all over the requester's own tracks:
+- `plays`: the play rule above; `room_plays` / `solo_plays` split them by whether the
+  listen happened in a room.
+- `unique_listeners`: distinct listeners with a counted play. Listens of deleted
+  accounts still count as plays, not as listeners.
+- `completion_rate` / `skip_rate`: `complete` / `skip` events per listen started
+  (`play` event), in percent with one decimal, at most 100; `null` when no listen
+  started.
+- `listening_seconds`: the track length for each `complete` (the reached position if
+  the length is unknown) plus the reached position for each `skip`. Seeking moves the
+  position, so this is an estimate.
+- Like counts follow once the Like model (WBS-5.2) is merged. New followers come from
+  the follow API (WBS-4.3); listener countries are not collected. Top songs and plays
+  over time: `dashboard/`.
+- `400` for an unknown `range`; `401` / `403` as for the dashboard.
+
 ### Discovery (WBS-7.3, FR-55, FR-56)
 
 Song lists use one card shape (never the audio file; play through the streaming API):
@@ -142,9 +181,9 @@ decide on `error.code`; `error.message` is for people and may change.
 
 | Status | `error.code` | When (this app) |
 |---|---|---|
-| 400 | `validation_error` | Bad event payload or bad `start` / `end` / `interval`; the message names the field (`position_seconds: …`) |
+| 400 | `validation_error` | Bad event payload, bad `start` / `end` / `interval` or Studio `range`; the message names the field (`position_seconds: …`) |
 | 401 | `not_authenticated` | Not logged in (every endpoint) |
-| 403 | `permission_denied` | Statistics for a listener, or another musician's published track |
+| 403 | `permission_denied` | Statistics or Studio figures for a listener, or another musician's published track |
 | 404 | `not_found` | Unknown track, or another musician's draft |
 | 429 | `throttled` | More events than the event throttle allows |
 
