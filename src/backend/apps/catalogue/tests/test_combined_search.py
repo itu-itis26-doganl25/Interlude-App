@@ -2,6 +2,8 @@
 Combined search tests (WBS-7.1): songs, albums, artists, live rooms and users
 in one request, or one section paginated with ?type= (also WBS-4.7 user search).
 """
+import time
+
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -11,7 +13,7 @@ from apps.rooms.models import Room, RoomParticipant
 
 pytestmark = pytest.mark.django_db
 
-SEARCH = "/api/catalogue/search/"
+SEARCH = "/api/search/"
 
 
 def song(artist, title, **kwargs):
@@ -188,29 +190,29 @@ class TestOneSection:
     def test_users_are_paginated(self, api_client):
         for i in range(25):
             User.objects.create_user(username=f"fan{i:02}", email=f"fan{i}@example.com")
-        first = self.page(api_client, "fan", type="users")
+        first = self.page(api_client, "fan", type="user")
         assert set(first) == {"count", "next", "previous", "results"}
         assert first["count"] == 25
         assert len(first["results"]) == 20  # default page size
         assert first["previous"] is None
-        assert "type=users" in first["next"] and "page=2" in first["next"]
+        assert "type=user" in first["next"] and "page=2" in first["next"]
 
-        second = self.page(api_client, "fan", type="users", page=2)
+        second = self.page(api_client, "fan", type="user", page=2)
         assert [u["username"] for u in second["results"]] == [f"fan{i}" for i in range(20, 25)]
         assert second["next"] is None
 
     def test_page_size(self, api_client, musician):
         for i in range(8):
             song(musician, f"Track {i}")
-        body = self.page(api_client, "track", type="songs", page_size=3)
+        body = self.page(api_client, "track", type="song", page_size=3)
         assert body["count"] == 8
         assert len(body["results"]) == 3
 
     def test_same_matching_and_order_as_overview(self, api_client, catalogue):
         overview = search(api_client, "blue")["songs"]["results"]
-        assert self.page(api_client, "blue", type="songs")["results"] == overview
+        assert self.page(api_client, "blue", type="song")["results"] == overview
 
-    @pytest.mark.parametrize("section", ["songs", "albums", "artists", "rooms", "users"])
+    @pytest.mark.parametrize("section", ["song", "album", "artist", "room", "user"])
     def test_every_section_works(self, api_client, catalogue, listener, section):
         room(listener, "Blue room")
         api_client.force_authenticate(listener)
@@ -219,10 +221,19 @@ class TestOneSection:
 
     def test_rooms_need_login(self, api_client, listener):
         room(listener, "Blue room")
-        assert self.page(api_client, "blue", type="rooms")["count"] == 0
+        assert self.page(api_client, "blue", type="room")["count"] == 0
+
+    @pytest.mark.parametrize("plural", ["songs", "users"])
+    def test_type_is_singular(self, api_client, plural):
+        assert api_client.get(SEARCH, {"q": "x", "type": plural}).status_code == 400
+
+    def test_drafts_never_appear(self, api_client, catalogue, listener):
+        api_client.force_authenticate(listener)
+        titles = [s["title"] for s in self.page(api_client, "blue", type="song")["results"]]
+        assert "Blue Draft" not in titles
 
     def test_blank_query_is_an_empty_page(self, api_client, listener):
-        body = self.page(api_client, "", type="users")
+        body = self.page(api_client, "", type="user")
         assert body == {"count": 0, "next": None, "previous": None, "results": []}
 
     def test_unknown_type_is_rejected(self, api_client):
@@ -231,8 +242,40 @@ class TestOneSection:
         assert response.json()["error"]["code"] == "validation_error"
 
     def test_page_past_the_end_is_not_found(self, api_client, listener):
-        response = api_client.get(SEARCH, {"q": "listener", "type": "users", "page": 5})
+        response = api_client.get(SEARCH, {"q": "listener", "type": "user", "page": 5})
         assert response.status_code == 404
+
+
+class TestAlbumVisibility:
+    """An album shows up only when at least one of its songs is visible."""
+
+    @pytest.fixture
+    def draft_album(self, musician):
+        album = Album.objects.create(title="Secret Album", artist=musician)
+        song(musician, "Unreleased", album=album, track_number=1, is_published=False)
+        return album
+
+    def test_album_of_drafts_is_hidden(self, api_client, draft_album, listener):
+        assert search(api_client, "secret")["albums"]["count"] == 0
+        api_client.force_authenticate(listener)
+        assert search(api_client, "secret")["albums"]["count"] == 0
+
+    def test_empty_album_is_hidden(self, api_client, musician):
+        Album.objects.create(title="Empty", artist=musician)
+        assert search(api_client, "empty")["albums"]["count"] == 0
+
+    def test_owner_sees_own_album_of_drafts(self, api_client, draft_album, musician):
+        api_client.force_authenticate(musician)
+        assert names(search(api_client, "secret")["albums"]) == ["Secret Album"]
+
+    def test_admin_sees_every_album(self, api_client, draft_album, platform_admin):
+        Album.objects.create(title="Secret Empty", artist=draft_album.artist)
+        api_client.force_authenticate(platform_admin)
+        assert search(api_client, "secret")["albums"]["count"] == 2
+
+    def test_album_counted_once(self, api_client, catalogue):
+        # Blue Nights has two published songs: one row, not two
+        assert search(api_client, "nights")["albums"]["count"] == 1
 
 
 class TestVisibility:
@@ -252,6 +295,29 @@ class TestRankingAndLimits:
     def test_names_starting_with_the_query_come_first(self, api_client, catalogue):
         # "Deep Blue" contains "blue"; "Blue Hour" starts with it.
         assert names(search(api_client, "blue")["songs"]) == ["Blue Hour", "Deep Blue"]
+
+    def test_exact_match_comes_first(self, api_client, musician):
+        song(musician, "Blue Angel")
+        song(musician, "blue")  # exact (any case); sorts after "Blue Angel" by title alone
+        song(musician, "Deep Blue")
+        assert names(search(api_client, "BLUE")["songs"]) == ["blue", "Blue Angel", "Deep Blue"]
+
+    def test_exact_artist_beats_more_songs(self, api_client, musician):
+        busy = User.objects.create_user("artist10", "a10@example.com", role=User.Role.MUSICIAN)
+        for i in range(3):
+            song(busy, f"Hit {i}")
+        song(musician, "Only one")
+        # artist10 has more songs, but "artist1" is the exact name
+        assert names(search(api_client, "artist1")["artists"], "username") == [
+            "artist1",
+            "artist10",
+        ]
+
+    def test_title_match_beats_artist_name_match(self, api_client, musician):
+        radio = User.objects.create_user("radiohead", "r@example.com", role=User.Role.MUSICIAN)
+        song(radio, "Airbag")  # matches only through the artist name
+        song(musician, "Radio Song")  # title starts with "rad"
+        assert names(search(api_client, "rad")["songs"]) == ["Radio Song", "Airbag"]
 
     def test_limit_caps_results_but_count_is_total(self, api_client, musician):
         for i in range(8):
@@ -307,3 +373,26 @@ def test_query_count_is_fixed(api_client, musician, listener, django_assert_max_
     api_client.force_authenticate(listener)
     with django_assert_max_num_queries(10):  # count + top results, per section
         search(api_client, "long", limit=20)
+
+
+def test_responds_under_500ms_with_demo_sized_data(api_client, listener):
+    """Plan NFR: search responses < 500 ms with demo data."""
+    artists = [
+        User.objects.create_user(f"band{i}", f"band{i}@example.com", role=User.Role.MUSICIAN)
+        for i in range(10)
+    ]
+    for i in range(30):
+        Album.objects.create(title=f"Track album {i}", artist=artists[i % 10])
+    for i in range(300):
+        song(artists[i % 10], f"Track {i}", genre=["pop", "rock", "jazz"][i % 3])
+    for i in range(100):
+        User.objects.create_user(f"trackfan{i}", f"fan{i}@example.com")
+    for i in range(20):
+        room(listener, f"Track room {i}")
+    api_client.force_authenticate(listener)
+
+    start = time.perf_counter()
+    response = api_client.get(SEARCH, {"q": "track", "limit": 20})
+    elapsed = time.perf_counter() - start
+    assert response.status_code == 200
+    assert elapsed < 0.5, f"search took {elapsed:.3f}s"
