@@ -5,14 +5,17 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.catalogue.models import Album, Song
 
+from .media_samples import mp3, wav
+
 pytestmark = pytest.mark.django_db
 
 SONGS = "/api/catalogue/songs/"
 ALBUMS = "/api/catalogue/albums/"
 
 
-def audio(name="track.mp3", size=1024):
-    return SimpleUploadedFile(name, b"\x00" * size, content_type="audio/mpeg")
+def audio(name="track.wav", seconds=1):
+    """Real, parseable audio: uploads are checked by content, not just by name."""
+    return wav(name, seconds)
 
 
 def make_song(artist, **kwargs):
@@ -104,14 +107,17 @@ class TestSongCreate:
 
     def test_musician_creates_song(self, api_client, musician):
         api_client.force_authenticate(musician)
+        upload = audio(seconds=2)
         response = api_client.post(
-            SONGS, {"title": "Intro", "genre": "jazz", "audio_file": audio(size=4096)}
+            SONGS, {"title": "Intro", "genre": "jazz", "audio_file": upload}
         )
         assert response.status_code == 201, response.json()
         body = response.json()
         assert body["artist"]["id"] == musician.id
-        assert body["file_size"] == 4096
-        assert body["mime_type"] == "audio/mpeg"
+        # Metadata is read from the file itself
+        assert body["file_size"] == upload.size
+        assert body["duration_seconds"] == 2
+        assert body["mime_type"] in ("audio/wav", "audio/wave")
         assert body["is_published"] is False
         assert "audio_file" not in body
 
@@ -123,26 +129,41 @@ class TestSongCreate:
         assert response.status_code == 201
         assert Song.objects.get().artist == musician
 
+    def test_mp3_upload_is_accepted(self, api_client, musician):
+        api_client.force_authenticate(musician)
+        response = api_client.post(SONGS, {"title": "MP3", "audio_file": mp3()})
+        assert response.status_code == 201, response.json()
+        assert response.json()["mime_type"] == "audio/mpeg"
+
+    def test_rejects_fake_audio_with_valid_extension(self, api_client, musician):
+        api_client.force_authenticate(musician)
+        fake = SimpleUploadedFile("song.mp3", b"\x00" * 1024, content_type="audio/mpeg")
+        response = api_client.post(SONGS, {"title": "X", "audio_file": fake})
+        assert response.status_code == 400
+        assert "audio_file" + ":" in response.json()["error"]["message"]
+        assert not Song.objects.exists()
+
     def test_audio_file_is_required(self, api_client, musician):
         api_client.force_authenticate(musician)
         response = api_client.post(SONGS, {"title": "No file"})
         assert response.status_code == 400
-        assert "audio_file" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "audio_file" + ":" in response.json()["error"]["message"]
 
     def test_rejects_wrong_file_type(self, api_client, musician):
         api_client.force_authenticate(musician)
         response = api_client.post(SONGS, {"title": "X", "audio_file": audio("evil.exe")})
         assert response.status_code == 400
-        assert "audio_file" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "audio_file" + ":" in response.json()["error"]["message"]
 
     def test_rejects_oversized_file(self, api_client, musician, settings):
-        settings.MAX_AUDIO_UPLOAD_MB = 1
+        settings.MAX_AUDIO_UPLOAD_MB = 0  
         api_client.force_authenticate(musician)
-        response = api_client.post(
-            SONGS, {"title": "X", "audio_file": audio(size=2 * 1024 * 1024)}
-        )
+        response = api_client.post(SONGS, {"title": "X", "audio_file": audio()})
         assert response.status_code == 400
-        assert "audio_file" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "audio_file" + ":" in response.json()["error"]["message"]
 
     def test_cannot_add_song_to_another_artists_album(
         self, api_client, musician, other_musician
@@ -153,7 +174,8 @@ class TestSongCreate:
             SONGS, {"title": "X", "audio_file": audio(), "album": theirs.id}
         )
         assert response.status_code == 400
-        assert "album" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "album" + ":" in response.json()["error"]["message"]
 
     def test_duplicate_track_number_rejected(self, api_client, musician):
         album = Album.objects.create(title="LP", artist=musician)
@@ -164,7 +186,8 @@ class TestSongCreate:
             {"title": "B", "audio_file": audio(), "album": album.id, "track_number": 1},
         )
         assert response.status_code == 400
-        assert "track_number" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "track_number" + ":" in response.json()["error"]["message"]
 
     def test_cannot_publish_without_rights(self, api_client, musician):
         api_client.force_authenticate(musician)
@@ -172,7 +195,8 @@ class TestSongCreate:
             SONGS, {"title": "X", "audio_file": audio(), "is_published": True}
         )
         assert response.status_code == 400
-        assert "rights_confirmed" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "rights_confirmed" + ":" in response.json()["error"]["message"]
 
 
 # --------------------------------------------------------------------------
@@ -218,19 +242,21 @@ class TestSongUpdateDelete:
     def test_replacing_audio_updates_metadata_and_removes_old_file(
         self, api_client, musician, django_capture_on_commit_callbacks
     ):
-        song = make_song(musician, audio_file=audio(size=100))
+        song = make_song(musician, audio_file=audio(seconds=1))
         old_name = song.audio_file.name
+        new_upload = audio("new.wav", seconds=3)
         api_client.force_authenticate(musician)
         with django_capture_on_commit_callbacks(execute=True):
             response = api_client.patch(
                 f"{SONGS}{song.id}/",
-                {"audio_file": audio("new.ogg", size=300)},
+                {"audio_file": new_upload},
                 format="multipart",
             )
         assert response.status_code == 200, response.json()
         song.refresh_from_db()
-        assert song.file_size == 300
-        assert song.audio_file.name.endswith(".ogg")
+        assert song.file_size == new_upload.size
+        assert song.duration_seconds == 3
+        assert song.audio_file.name.endswith(".wav")
         assert not default_storage.exists(old_name)
         assert default_storage.exists(song.audio_file.name)
 
@@ -298,7 +324,8 @@ class TestAlbums:
         cover = SimpleUploadedFile("cover.gif", b"GIF89a", content_type="image/gif")
         response = api_client.post(ALBUMS, {"title": "X", "cover": cover})
         assert response.status_code == 400
-        assert "cover" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "cover" + ":" in response.json()["error"]["message"]
 
     def test_detail_lists_only_visible_songs_in_track_order(
         self, api_client, musician, other_musician

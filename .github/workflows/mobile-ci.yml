@@ -1,3 +1,5 @@
+# Owner: B (Lara Doğan). Mobile continuous integration and automated testing (WBS-1.2, D-07).
+
 name: Mobile CI
 
 on:

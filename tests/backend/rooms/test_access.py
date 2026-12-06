@@ -42,8 +42,8 @@ def make_user(n):
 
 
 def error_code(response):
-    """The stable error code (WBS-1.6 will put it in {"error": {"code": ...}})."""
-    return response.data["detail"].code
+    """Read the stable error code from the API error envelope."""
+    return response.json()["error"]["code"]
 
 
 def create(user, **fields):
@@ -297,3 +297,188 @@ def test_two_people_racing_for_the_last_place(listener):
         results = sorted(pool.map(try_join, racers))
     assert results == ["full", "in"]
     assert Room.objects.get(pk=room.id).participants.count() == 10
+
+
+# WBS-9.5: Invite link regeneration (FR-57).
+
+def invite_endpoint(room_id):
+    return f"/api/rooms/{room_id}/invite-token/"
+
+
+class TestInviteLinks:
+    def test_host_can_rotate_invite_and_old_link_stops_working(self, listener, friend):
+        room = create(listener, is_private=True)
+        old_token = room["invite_token"]
+        host_client = client_for(listener)
+
+        response = host_client.post(invite_endpoint(room["id"]))
+
+        assert response.status_code == 200
+        new_token = response.json()["invite_token"]
+        assert new_token != old_token
+        assert len(new_token) >= 16
+
+        assert host_client.get(detail(room["id"])).json()["invite_token"] == new_token
+
+        guest = client_for(friend)
+
+        assert guest.get(
+            detail(room["id"]), {"invite": old_token}
+        ).status_code == 404
+
+        rejected = guest.post(
+            join(room["id"]), {"invite": old_token}, format="json"
+        )
+        assert rejected.status_code == 404
+        assert error_code(rejected) == "room_private"
+
+        assert guest.get(
+            detail(room["id"]), {"invite": new_token}
+        ).status_code == 200
+
+        accepted = guest.post(
+            join(room["id"]), {"invite": new_token}, format="json"
+        )
+        assert accepted.status_code == 200
+        assert accepted.json()["invite_token"] is None
+
+    def test_rotation_preserves_existing_membership(self, listener, friend):
+        room = create(listener, is_private=True)
+        guest = client_for(friend)
+
+        assert guest.post(
+            join(room["id"]),
+            {"invite": room["invite_token"]},
+            format="json",
+        ).status_code == 200
+
+        assert client_for(listener).post(
+            invite_endpoint(room["id"])
+        ).status_code == 200
+
+        assert guest.get(detail(room["id"])).status_code == 200
+        assert guest.post(join(room["id"])).status_code == 200
+
+        assert RoomParticipant.objects.filter(
+            room_id=room["id"]
+        ).count() == 2
+
+    def test_participant_cannot_rotate_invite(self, listener, friend):
+        room = create(listener, is_private=True)
+        guest = client_for(friend)
+
+        guest.post(
+            join(room["id"]),
+            {"invite": room["invite_token"]},
+            format="json",
+        )
+
+        response = guest.post(invite_endpoint(room["id"]))
+
+        assert response.status_code == 403
+        assert error_code(response) == "not_host"
+        assert Room.objects.get(pk=room["id"]).invite_token == room["invite_token"]
+
+    def test_outsider_cannot_rotate_invite(self, listener, friend):
+        room = create(listener, is_private=True)
+
+        response = client_for(friend).post(invite_endpoint(room["id"]))
+
+        assert response.status_code == 404
+        assert error_code(response) == "room_private"
+
+    def test_public_room_has_no_invite_token(self, listener):
+        room = create(listener)
+
+        response = client_for(listener).post(invite_endpoint(room["id"]))
+
+        assert response.status_code == 409
+        assert error_code(response) == "room_not_private"
+        assert Room.objects.get(pk=room["id"]).invite_token is None
+
+    def test_closed_room_cannot_rotate_invite(self, listener):
+        room = create(listener, is_private=True)
+        services.leave_room(room_id=room["id"], user=listener)
+
+        response = client_for(listener).post(invite_endpoint(room["id"]))
+
+        assert response.status_code == 404
+
+    def test_rotation_preserves_pending_join_requests(self, listener, friend):
+        room = create(listener, is_private=True, auto_approve=False)
+
+        response = client_for(friend).post(
+            join(room["id"]),
+            {"invite": room["invite_token"]},
+            format="json",
+        )
+        assert response.status_code == 202
+        request_id = response.json()["request_id"]
+
+        assert client_for(listener).post(
+            invite_endpoint(room["id"])
+        ).status_code == 200
+
+        assert JoinRequest.objects.filter(pk=request_id).exists()
+
+        services.decide_join_request(
+            room_id=room["id"],
+            request_id=request_id,
+            host=listener,
+            approve=True,
+        )
+
+        assert RoomParticipant.objects.filter(
+            room_id=room["id"], user=friend
+        ).exists()
+
+    def test_new_invite_does_not_bypass_capacity(self, listener, friend):
+        room = create(listener, is_private=True)
+
+        for n in range(9):
+            services.join_room(
+                room_id=room["id"],
+                user=make_user(n),
+                approved=True,
+            )
+
+        response = client_for(listener).post(invite_endpoint(room["id"]))
+        assert response.status_code == 200
+
+        result = client_for(friend).post(
+            join(room["id"]),
+            {"invite": response.json()["invite_token"]},
+            format="json",
+        )
+
+        assert result.status_code == 409
+        assert error_code(result) == "room_full"
+
+    def test_new_host_can_rotate_invite(self, listener, friend):
+        room = create(listener, is_private=True)
+
+        services.join_room(
+            room_id=room["id"], user=friend, approved=True
+        )
+        services.leave_room(room_id=room["id"], user=listener)
+
+        response = client_for(friend).post(invite_endpoint(room["id"]))
+
+        assert response.status_code == 200
+        assert response.json()["invite_token"] != room["invite_token"]
+
+        assert client_for(listener).post(
+            invite_endpoint(room["id"])
+        ).status_code == 404
+
+    def test_invalid_unicode_invite_is_rejected(self, listener, friend):
+        room = create(listener, is_private=True)
+
+        response = client_for(friend).post(
+            join(room["id"]),
+            {"invite": "invalid-é-token"},
+            format="json",
+        )
+
+        assert response.status_code == 404
+        assert error_code(response) == "room_private"

@@ -1,5 +1,7 @@
 # Interlude — Web frontend foundation
 
+**Owner:** B (Lara Doğan). Frontend foundation (WBS-1.5).
+
 **BLG 411E · Nova · WBS-1.5** — React + TypeScript shared layout, client-side routing, and Django REST API client. This is a *foundation*, not the finished catalogue, player, chat, authentication, or analytics implementation.
 
 ## Run locally
@@ -112,3 +114,79 @@ Open a PR with **base = `development`**, **compare = `feature/frontend-foundatio
 By default feature routes redirect to `/login` because no backend session is connected yet. This is intentional: do not ship a fake authenticated user. For local UI inspection only, set the preview role in `.env`, and do not commit that file. The auth owner should replace preview-only state with backend-verified identity and restore the originally requested route after login.
 
 The route table is a proposed URL contract; changes to the Requirements Specification or backend URL design should be reviewed with each feature owner before updating the shared paths.
+
+## Room Access UI (WBS-9.4)
+
+### Features
+
+- Public and invite-only private room creation.
+- Auto-approval configuration for private rooms.
+- Public room search with pagination.
+- Invite token handling for room retrieval and joining.
+- Join request waiting and cancellation.
+- Host approval and decline controls.
+- Room capacity and standardized API error handling.
+- Real-time room and participant updates.
+
+### WebSocket integration
+
+The reusable `useRoomSocket` hook connects to `/ws/rooms/{id}/`
+using same-origin session authentication.
+
+It provides:
+
+- Connection status tracking.
+- Heartbeat messages every 25 seconds.
+- Automatic reconnection with exponential backoff.
+- Terminal close code handling (4401, 4403, 4404).
+- Message validation and connection cleanup.
+- A shared message-sending interface for room actions.
+
+The Vite development proxy forwards `/ws/` to the Django ASGI
+backend. Production uses the existing Nginx WebSocket proxy.
+
+### Join approval workflow
+
+1. The client submits a REST join request.
+2. A 200 response indicates successful membership.
+3. A 202 response indicates pending host approval.
+4. The waiting client receives approval events over WebSocket.
+5. The host approves or declines the request through the room socket.
+6. An approved client receives a room snapshot confirming membership.
+
+### Testing
+
+- 10 new room access integration tests.
+- 6 new WebSocket lifecycle test cases.
+- 26 room tests passing.
+- 79 frontend tests passing.
+- Room statement coverage: 87.83%.
+- WebSocket hook statement coverage: 98.51%.
+
+### Remaining integration
+
+- Invite link creation and sharing: WBS-9.5 (#70).
+- Live authentication, WebSocket and Azure staging validation:
+  WBS-15.3 (#73).
+- Room audio and synchronized playback integration: WBS-11.2.
+- Real-time chat and song request features are separate WBS activities.
+
+## Room Invitation Links (WBS-9.5, FR-57)
+
+- Host-only invitation panel for private rooms.
+- Shareable links using /rooms/{id}?invite={token}.
+- Clipboard integration with manual copy fallback.
+- Invite link regeneration through the Room API.
+- Immediate link update after successful regeneration.
+- Error handling that preserves the current link on failure.
+- Invitation-based access and existing capacity restrictions.
+
+Testing:
+- 6 new frontend integration tests.
+- 32 room tests passing.
+- 85 frontend tests passing.
+- RoomInvitePanel statement coverage: 94.11%.
+- Room API statement coverage: 100%.
+
+Other open host tabs require a refresh after token regeneration.
+Live browser and staging integration validation remains under WBS-15.3.

@@ -2,23 +2,24 @@
 Catalogue API: song and album CRUD (WBS-5.1) with search, filtering, sorting
 and pagination (WBS-7.1). Streaming comes in WBS-8.1.
 """
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Lower
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import serializers, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .filters import AlbumFilter, SongFilter, StableOrderingFilter
-from .models import Album, Song
+from .models import Album, Song, SongLike
 from .pagination import CataloguePagination
 from .permissions import IsMusicianToCreate, IsOwnerOrAdmin
 from .serializers import (
     AlbumDetailSerializer,
     AlbumSerializer,
+    SongLikeStatusSerializer,
     SongSerializer,
     delete_files_on_commit,
 )
@@ -62,6 +63,10 @@ class OwnedMediaViewSet(viewsets.ModelViewSet):
         filters=True,
         responses=SongSerializer(many=True),
     ),
+    liked=extend_schema(
+        summary="Songs you have liked, most recently liked first",
+        responses=SongSerializer(many=True),
+    ),
 )
 @extend_schema(tags=["catalogue"])
 class SongViewSet(OwnedMediaViewSet):
@@ -72,7 +77,66 @@ class SongViewSet(OwnedMediaViewSet):
     ordering_fields = ["created_at", "title"]
 
     def get_queryset(self):
-        return Song.objects.visible_to(self.request.user)
+        user = self.request.user
+        return Song.objects.visible_to(user).with_like_info(user)
+
+    @extend_schema(
+        methods=["POST"],
+        summary="Like a song",
+        request=None,
+        responses={200: SongLikeStatusSerializer, 201: SongLikeStatusSerializer},
+    )
+    @extend_schema(
+        methods=["DELETE"],
+        summary="Remove your like from a song",
+        request=None,
+        responses={200: SongLikeStatusSerializer},
+    )
+    @action(detail=True, methods=["post", "delete"], permission_classes=[IsAuthenticated])
+    def like(self, request, pk=None):
+        """
+        POST likes the song, DELETE removes the like. Both are idempotent:
+        liking twice keeps one like (200 instead of 201), unliking a song
+        you never liked is not an error.
+        """
+        song = self.get_object()  # 404 for songs this user can't see
+        if request.method == "POST":
+            if not song.is_published:
+                return Response(
+                    {"detail": "Only published songs can be liked."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            _, created = SongLike.objects.get_or_create(user=request.user, song=song)
+            code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        else:
+            SongLike.objects.filter(user=request.user, song=song).delete()
+            code = status.HTTP_200_OK
+        body = {
+            "liked": request.method == "POST",
+            "like_count": SongLike.objects.filter(song=song).count(),
+        }
+        return Response(SongLikeStatusSerializer(body).data, status=code)
+
+    @action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[IsAuthenticated],
+        filter_backends=[DjangoFilterBackend, SearchFilter],
+    )
+    def liked(self, request):
+        """The logged-in user's liked songs (their "Liked songs" library page)."""
+        liked_at = SongLike.objects.filter(user=request.user, song=OuterRef("pk")).values(
+            "created_at"
+        )[:1]
+        queryset = (
+            self.filter_queryset(self.get_queryset())
+            .filter(likes__user=request.user)
+            .annotate(liked_at=Subquery(liked_at))
+            .order_by("-liked_at", "-id")
+        )
+        page = self.paginate_queryset(queryset)
+        serializer = self.get_serializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
 
     @extend_schema(
         summary="Genres that have published songs (for browse filters)",
@@ -116,8 +180,11 @@ class AlbumViewSet(OwnedMediaViewSet):
             .order_by("-created_at", "-id")
         )
         if self.action == "retrieve":
-            visible_songs = Song.objects.visible_to(self.request.user).order_by(
-                "track_number", "created_at"
+            user = self.request.user
+            visible_songs = (
+                Song.objects.visible_to(user)
+                .with_like_info(user)
+                .order_by("track_number", "created_at")
             )
             queryset = queryset.prefetch_related(
                 Prefetch("songs", queryset=visible_songs, to_attr="visible_songs")

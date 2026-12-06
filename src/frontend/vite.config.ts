@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Frontend build and test configuration (WBS-1.5).
+
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
@@ -20,6 +22,11 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: env.DEV_API_PROXY_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: true,
+        },
+        '/ws': {
+          target: env.DEV_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+          ws: true,
         },
       },
     },

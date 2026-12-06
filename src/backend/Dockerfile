@@ -1,3 +1,5 @@
+# Owner: B (Lara Doğan). Azure backend container deployment (WBS-1.3).
+
 
 FROM python:3.11-slim
 
