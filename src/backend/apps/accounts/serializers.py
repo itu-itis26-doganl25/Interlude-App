@@ -11,6 +11,14 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import SELF_REGISTRATION_ROLES, Role, User
 
 
+def avatar_url(user, request=None) -> str | None:
+    """Full URL of the user's avatar, or None. Azure storage returns time-limited URLs."""
+    if not user.avatar:
+        return None
+    url = user.avatar.url
+    return request.build_absolute_uri(url) if request is not None else url
+
+
 class UserSerializer(serializers.ModelSerializer):
     """The signed-in user, returned by register, both logins and /me."""
 
@@ -23,8 +31,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_avatar_url(self, user) -> str | None:
-        # Avatars come with profile editing (WBS-4.1); until then nobody has one.
-        return None
+        return avatar_url(user, self.context.get("request"))
 
 
 class RegisterSerializer(serializers.ModelSerializer):

@@ -4,6 +4,8 @@ Registration (WBS-2.x), permissions (WBS-3.1) and profiles (WBS-4.x) build on it
 """
 
 import re
+import uuid
+from pathlib import Path
 
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
@@ -17,6 +19,11 @@ class Role(models.TextChoices):
 
 
 SELF_REGISTRATION_ROLES = (Role.LISTENER, Role.MUSICIAN)
+
+
+def avatar_upload_path(instance, filename: str) -> str:
+    """avatars/<user id>/<random>.jpg: the original file name is never used."""
+    return f"avatars/{instance.pk}/{uuid.uuid4().hex}{Path(filename).suffix.lower()}"
 
 
 class UserManager(DjangoUserManager):
@@ -62,6 +69,11 @@ class User(AbstractUser):
     # The name other people see. Unlike the username it is free text and not unique;
     # it is never empty because save() falls back to the username.
     display_name = models.CharField(max_length=40, blank=True)
+    # Profile fields (WBS-4.1). They live on the user because the avatar is shown
+    # wherever a person appears, and bio/links are too small for a separate table.
+    avatar = models.FileField(upload_to=avatar_upload_path, blank=True)
+    bio = models.CharField(max_length=160, blank=True)
+    links = models.JSONField(default=list, blank=True)  # musicians: [{"label", "url"}]
 
     objects = UserManager()
 
