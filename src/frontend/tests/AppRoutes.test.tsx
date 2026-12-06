@@ -35,7 +35,7 @@ describe('shared layout and routing (FR-01)', () => {
     ['/profile/following', 'Following'],
     ['/users/id', 'User profile'],
     ['/musicians/id/report', 'Report copyright concern'],
-    ['/tracks/abc', 'Track details'],
+    ['/tracks/abc', 'Track not found'],
     ['/albums/abc', 'Album details'],
   ])('listener can navigate to %s', (path, title) => {
     openAt(path);

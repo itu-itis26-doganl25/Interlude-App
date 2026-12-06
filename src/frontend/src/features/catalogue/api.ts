@@ -51,8 +51,10 @@ export type AlbumOrdering = '-created_at' | 'title' | '-release_date';
 
 export interface SongQuery {
   page?: number;
+  pageSize?: number;
   search?: string;
   genre?: string;
+  artist?: number;
   ordering?: SongOrdering;
 }
 
@@ -120,17 +122,27 @@ export interface SearchResponse {
 /** `?type=` asks for one section, paginated like the catalogue lists. */
 export type SearchType = 'song' | 'album' | 'artist' | 'room' | 'user';
 
+/** Answer of like/unlike (WBS-5.2). */
+export interface LikeStatus {
+  liked: boolean;
+  like_count: number;
+}
+
 export const PAGE_SIZE = 20;
 
 const blank = (value?: string) => value?.trim() || undefined;
 
 export const catalogueApi = {
-  songs: ({ page = 1, search, genre, ordering }: SongQuery = {}) =>
+  songs: ({ page = 1, pageSize = PAGE_SIZE, search, genre, artist, ordering }: SongQuery = {}) =>
     api.get<Page<Song>>('catalogue/songs/', {
-      query: { page, page_size: PAGE_SIZE, search: blank(search), genre: blank(genre), ordering },
+      query: { page, page_size: pageSize, search: blank(search), genre: blank(genre), artist, ordering },
     }),
 
   song: (id: string | number) => api.get<Song>(`catalogue/songs/${encodeURIComponent(id)}/`),
+
+  like: (id: number) => api.post<LikeStatus>(`catalogue/songs/${id}/like/`),
+
+  unlike: (id: number) => api.delete<LikeStatus>(`catalogue/songs/${id}/like/`),
 
   albums: ({ page = 1, search, ordering }: AlbumQuery = {}) =>
     api.get<Page<Album>>('catalogue/albums/', {

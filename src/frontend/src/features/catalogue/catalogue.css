@@ -100,3 +100,35 @@
 .cat-person-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }
 .cat-person-main .cat-song-title { font-size: 13px; }
 .cat-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: #29243e; color: #c4a9ff; }
+
+/* Track page */
+.cat-capitalize { text-transform: capitalize; }
+.cat-hero { display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 36px); margin: 8px 0 40px; }
+.cat-hero-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.cat-hero-main .page-eyebrow { margin-bottom: 10px; }
+.cat-hero-title { margin-bottom: 10px; overflow-wrap: anywhere; }
+.cat-hero-meta { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+.cat-hero-meta .cat-artist { font-size: 14px; color: #f1ebff; font-weight: 650; }
+.cat-hero-meta a:hover { color: #d9caff; text-decoration: underline; }
+.cat-draft-tag { margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: #3a2b35; color: #fac0ad; font-size: 11px; font-weight: 700; }
+.cat-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 22px; }
+.cat-facts div { display: flex; flex-direction: column; gap: 3px; }
+.cat-facts dt { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.cat-facts dd { margin: 0; font-size: 13px; font-weight: 600; }
+.cat-like { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; }
+.cat-like-button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px;
+  border: 1px solid #837098; background: transparent; color: #ede5f8; font-size: 12px; font-weight: 760;
+}
+.cat-like-button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.cat-like-button:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
+.cat-like-button:disabled { opacity: .5; cursor: default; }
+.cat-like-on { border-color: #c2a8ff; color: #d9caff; }
+.cat-like-on svg { fill: #c2a8ff; stroke: #c2a8ff; }
+.cat-like-problem { flex-basis: 100%; margin: 0; color: #f3c3c3; }
+.cat-like-problem a { color: #cfbbff; text-decoration: underline; }
+.cat-more { margin-top: 8px; }
+
+@media (max-width: 760px) {
+  .cat-hero { flex-direction: column; align-items: flex-start; }
+}

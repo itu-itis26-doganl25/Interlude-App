@@ -12,7 +12,7 @@ export function Cover({ src, alt = '', icon = 'music', size = 'md' }: {
   src: string | null;
   alt?: string;
   icon?: IconName;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
   return (
     <span className={`cat-cover cat-cover-${size}`}>
