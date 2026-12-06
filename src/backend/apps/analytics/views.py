@@ -17,6 +17,7 @@ from . import discovery, services
 from .models import ListeningEvent
 from .permissions import IsMusician
 from .serializers import (
+    BrowseFeedSerializer,
     DashboardSerializer,
     DiscoverySongSerializer,
     HistoryItemSerializer,
@@ -165,3 +166,21 @@ class ListeningHistoryView(generics.ListAPIView):
         if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation
             return ListeningEvent.objects.none()
         return discovery.history(self.request.user)
+
+
+class BrowseFeedView(APIView):
+    """WBS-7.3: live public rooms, trending this week and new releases in one response."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=BrowseFeedSerializer)
+    def get(self, request: Request) -> Response:
+        feed = {
+            "rooms": discovery.live_public_rooms(),
+            "trending": discovery.trending(),
+            "new_songs": discovery.new_songs(),
+            "new_albums": discovery.new_albums(),
+        }
+        # "user" lets the room serializer show the invite token to a room's host only.
+        context = {"request": request, "user": request.user}
+        return Response(BrowseFeedSerializer(feed, context=context).data)

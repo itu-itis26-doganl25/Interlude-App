@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    BrowseFeedView,
     DashboardView,
     ListeningEventCreateView,
     ListeningHistoryView,
@@ -18,4 +19,5 @@ urlpatterns = [
     path("recently-played/", RecentlyPlayedView.as_view(), name="recently-played"),
     path("trending/", TrendingView.as_view(), name="trending"),
     path("history/", ListeningHistoryView.as_view(), name="history"),
+    path("browse/", BrowseFeedView.as_view(), name="browse"),
 ]
