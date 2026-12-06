@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Shared navigation (WBS-1.5).
+
 import { NavLink } from 'react-router-dom';
 import { useSession } from '../auth/SessionContext';
 import { paths } from '../app/paths';

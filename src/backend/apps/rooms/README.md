@@ -192,3 +192,26 @@ the room tests with:
 ```bash
 pytest -k rooms
 ```
+
+## Invite Token Regeneration (WBS-9.5, FR-57)
+
+POST /api/rooms/{id}/invite-token/
+
+Regenerates the invitation token of an active private room.
+Only the current host can perform this action.
+
+Response:
+{"invite_token": "<new-token>"}
+
+- 200: Token regenerated successfully.
+- 403 (not_host): User is not the current host.
+- 404: Room unavailable or inaccessible.
+- 409 (room_not_private): Public room.
+
+The previous token becomes invalid for new joins.
+Existing participants and pending join requests are preserved.
+Room capacity and approval requirements remain enforced.
+
+Token regeneration uses a database transaction and room-level
+locking to remain consistent with membership operations.
+No database migration is required.

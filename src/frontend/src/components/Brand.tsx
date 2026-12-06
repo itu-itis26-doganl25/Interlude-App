@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Shared branding component (WBS-1.5).
+
 import { Link } from 'react-router-dom';
 import { paths } from '../app/paths';
 

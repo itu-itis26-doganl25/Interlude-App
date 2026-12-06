@@ -127,13 +127,15 @@ class TestSongCreate:
         api_client.force_authenticate(musician)
         response = api_client.post(SONGS, {"title": "No file"})
         assert response.status_code == 400
-        assert "audio_file" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "audio_file" + ":" in response.json()["error"]["message"]
 
     def test_rejects_wrong_file_type(self, api_client, musician):
         api_client.force_authenticate(musician)
         response = api_client.post(SONGS, {"title": "X", "audio_file": audio("evil.exe")})
         assert response.status_code == 400
-        assert "audio_file" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "audio_file" + ":" in response.json()["error"]["message"]
 
     def test_rejects_oversized_file(self, api_client, musician, settings):
         settings.MAX_AUDIO_UPLOAD_MB = 1
@@ -142,7 +144,8 @@ class TestSongCreate:
             SONGS, {"title": "X", "audio_file": audio(size=2 * 1024 * 1024)}
         )
         assert response.status_code == 400
-        assert "audio_file" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "audio_file" + ":" in response.json()["error"]["message"]
 
     def test_cannot_add_song_to_another_artists_album(
         self, api_client, musician, other_musician
@@ -153,7 +156,8 @@ class TestSongCreate:
             SONGS, {"title": "X", "audio_file": audio(), "album": theirs.id}
         )
         assert response.status_code == 400
-        assert "album" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "album" + ":" in response.json()["error"]["message"]
 
     def test_duplicate_track_number_rejected(self, api_client, musician):
         album = Album.objects.create(title="LP", artist=musician)
@@ -164,7 +168,8 @@ class TestSongCreate:
             {"title": "B", "audio_file": audio(), "album": album.id, "track_number": 1},
         )
         assert response.status_code == 400
-        assert "track_number" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "track_number" + ":" in response.json()["error"]["message"]
 
     def test_cannot_publish_without_rights(self, api_client, musician):
         api_client.force_authenticate(musician)
@@ -172,7 +177,8 @@ class TestSongCreate:
             SONGS, {"title": "X", "audio_file": audio(), "is_published": True}
         )
         assert response.status_code == 400
-        assert "rights_confirmed" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "rights_confirmed" + ":" in response.json()["error"]["message"]
 
 
 # --------------------------------------------------------------------------
@@ -298,7 +304,8 @@ class TestAlbums:
         cover = SimpleUploadedFile("cover.gif", b"GIF89a", content_type="image/gif")
         response = api_client.post(ALBUMS, {"title": "X", "cover": cover})
         assert response.status_code == 400
-        assert "cover" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "cover" + ":" in response.json()["error"]["message"]
 
     def test_detail_lists_only_visible_songs_in_track_order(
         self, api_client, musician, other_musician

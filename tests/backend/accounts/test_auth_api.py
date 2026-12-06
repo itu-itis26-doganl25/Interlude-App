@@ -61,7 +61,8 @@ def test_register_cannot_choose_admin_role(api):
     response = register(api, role="admin")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "role" in response.data
+    assert response.data["error"]["code"] == "validation_error"
+    assert "role" + ":" in response.data["error"]["message"]
     assert not User.objects.filter(username="mert").exists()
 
 
@@ -79,7 +80,9 @@ def test_register_rejects_invalid_input(api, elif_user, overrides, bad_field):
     response = register(api, **overrides)
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert bad_field in response.data  # FR-04: the message names the invalid field
+    assert response.data["error"]["code"] == "validation_error"
+    # FR-04: the message names the invalid field
+    assert bad_field + ":" in response.data["error"]["message"]
     assert User.objects.count() == 1  # only elif exists, nothing new was created
 
 
@@ -213,7 +216,8 @@ def test_register_rejects_bad_display_name(api, display_name):
     response = register(api, display_name=display_name)
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "display_name" in response.data
+    assert response.data["error"]["code"] == "validation_error"
+    assert "display_name:" in response.data["error"]["message"]
 
 
 def test_display_names_are_not_unique(api, elif_user):
