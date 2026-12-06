@@ -41,3 +41,10 @@
 .auth-role span { display: flex; flex-direction: column; gap: 2px; }
 .auth-role strong { font-size: 13px; }
 .auth-role small { color: var(--muted); font-size: 11px; }
+
+.nav-account { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.nav-account-name { margin: 0; padding: 6px 13px 0; color: #797589; font-size: 11px; }
+.nav-account-name strong { color: #d9caff; font-weight: 680; }
+.nav-sign-out { width: 100%; border: 0; background: none; text-align: left; }
+.nav-sign-out svg { transform: rotate(180deg); }
+.nav-sign-out:disabled { opacity: .6; cursor: progress; }
