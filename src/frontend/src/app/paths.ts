@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Centralized route definitions (WBS-1.5).
+
 /** Shared URL contract. Keep routes stable as feature teams replace placeholders. */
 export const paths = {
   home: '/',

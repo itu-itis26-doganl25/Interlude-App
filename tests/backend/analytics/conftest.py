@@ -78,9 +78,11 @@ def make_song():
 def make_event():
     """Create an event at a given local date (noon), bypassing auto_now_add."""
 
-    def _make(song, user=None, event_type=ListeningEvent.EventType.PLAY, on=None, room=None):
+    def _make(
+        song, user=None, event_type=ListeningEvent.EventType.PLAY, on=None, room=None, position=0
+    ):
         event = ListeningEvent.objects.create(
-            song=song, user=user, event_type=event_type, room=room
+            song=song, user=user, event_type=event_type, room=room, position_seconds=position
         )
         if on is not None:
             when = datetime.combine(on, time(12), tzinfo=timezone.get_current_timezone())

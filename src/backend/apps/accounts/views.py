@@ -5,11 +5,13 @@ Web clients use the session endpoints; the mobile app uses the token endpoints i
 
 from django.contrib.auth import login, logout
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics, permissions, status
+from rest_framework import generics, mixins, permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from .models import User
+from .permissions import IsPlatformAdmin
+from .serializers import AdminUserSerializer, LoginSerializer, RegisterSerializer, UserSerializer
 
 
 class RegisterView(generics.CreateAPIView):
@@ -53,3 +55,16 @@ class MeView(generics.RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+class UserAdminViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Admin user management: list accounts, change roles, deactivate/reactivate (FR-10, UC-04)."""
+
+    queryset = User.objects.order_by("username")
+    serializer_class = AdminUserSerializer
+    permission_classes = [IsPlatformAdmin]
+    http_method_names = ["get", "patch", "head", "options"]

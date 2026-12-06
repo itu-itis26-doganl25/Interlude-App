@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Application routing (WBS-1.5).
+
 import { Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
 import { AuthLayout } from '../layouts/AuthLayout';
