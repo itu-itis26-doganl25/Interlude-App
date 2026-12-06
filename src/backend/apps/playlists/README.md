@@ -46,6 +46,18 @@ GET /api/playlists/7/
 }
 ```
 
+## Errors
+
+Every non-2xx response uses the shared format from WBS-1.6 (`config/exceptions.py`,
+see the backend README): `{"error": {"code": "...", "message": "..."}}`.
+
+| Status | `error.code` | When (this app) |
+|---|---|---|
+| 400 | `validation_error` | Blank `name`, or adding a song the user cannot play; the message names the field |
+| 401 | `not_authenticated` | Not logged in (every endpoint) |
+| 404 | `not_found` | Unknown playlist, someone else's private playlist, or changing someone else's playlist |
+| 405 | `method_not_allowed` | `PUT` (use `PATCH`) |
+
 ## Tests
 
 Tests live in `tests/backend/playlists/`. From `src/backend`:

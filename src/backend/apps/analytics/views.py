@@ -11,11 +11,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import IsMusician
 from apps.catalogue.models import Song
 
 from . import discovery, services
 from .models import ListeningEvent
-from .permissions import IsMusician
 from .serializers import (
     BrowseFeedSerializer,
     DashboardSerializer,
