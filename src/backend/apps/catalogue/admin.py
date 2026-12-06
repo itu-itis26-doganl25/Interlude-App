@@ -40,3 +40,4 @@ class SongLikeAdmin(admin.ModelAdmin):
     list_display = ("user", "song", "created_at")
     search_fields = ("user__username", "song__title")
     raw_id_fields = ("user", "song")
+    readonly_fields = ("duration_seconds", "file_size", "mime_type", "created_at", "updated_at")

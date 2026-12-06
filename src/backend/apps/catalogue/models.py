@@ -14,8 +14,11 @@ from django.db import models
 from django.db.models.functions import Coalesce
 
 from .validators import (
+    read_audio_info,
+    validate_audio_content,
     validate_audio_extension,
     validate_audio_size,
+    validate_image_content,
     validate_image_extension,
     validate_image_size,
 )
@@ -58,7 +61,7 @@ class Album(TimeStampedModel):
     cover = models.FileField(
         upload_to=cover_upload_path,
         blank=True,
-        validators=[validate_image_extension, validate_image_size],
+        validators=[validate_image_extension, validate_image_size, validate_image_content],
     )
     release_date = models.DateField(null=True, blank=True)
 
@@ -103,7 +106,6 @@ class SongQuerySet(models.QuerySet):
 
 
 class Song(TimeStampedModel):
-    
     title = models.CharField(max_length=200)
     artist = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -124,12 +126,12 @@ class Song(TimeStampedModel):
     # Media — filled in by the upload flow (WBS-6.1)
     audio_file = models.FileField(
         upload_to=audio_upload_path,
-        validators=[validate_audio_extension, validate_audio_size],
+        validators=[validate_audio_extension, validate_audio_size, validate_audio_content],
     )
     cover = models.FileField(
         upload_to=cover_upload_path,
         blank=True,
-        validators=[validate_image_extension, validate_image_size],
+        validators=[validate_image_extension, validate_image_size, validate_image_content],
     )
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     file_size = models.PositiveBigIntegerField(null=True, blank=True)
@@ -167,17 +169,20 @@ class Song(TimeStampedModel):
         return self.title
 
     def save(self, *args, **kwargs):
-        # Keep size/type metadata in sync with the uploaded file.
-        if self.audio_file and not self.file_size:
-            try:
+            # A newly attached audio file (not yet in storage): read its metadata
+            # from the content itself, never from what the client claims.
+            # Covers both the API and the admin.
+            # Validation (validators.py) is the gate; save() only records metadata
+            # and never raises, so scripts/fixtures that skip validation still work.
+            if self.audio_file and not self.audio_file._committed:
                 self.file_size = self.audio_file.size
-            except (FileNotFoundError, ValueError):
-                pass
-        if self.audio_file and not self.mime_type:
-            content_type = getattr(getattr(self.audio_file, "file", None), "content_type", "")
-            if content_type:
-                self.mime_type = content_type
-        super().save(*args, **kwargs)
+                try:
+                    self.duration_seconds, self.mime_type = read_audio_info(self.audio_file)
+                except ValidationError:
+                    # Unreadable file (only possible when validation was skipped,
+                    # e.g. test fixtures): keep whatever values were set explicitly.
+                    pass
+            super().save(*args, **kwargs)
 
     def clean(self) -> None:
         super().clean()
@@ -209,3 +214,4 @@ class SongLike(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} likes {self.song}"
+    
