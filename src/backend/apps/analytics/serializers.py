@@ -4,11 +4,12 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.catalogue.models import Song
-from apps.catalogue.serializers import ArtistSerializer
+from apps.catalogue.serializers import AlbumSerializer, ArtistSerializer
 from apps.rooms.models import Room
+from apps.rooms.serializers import RoomSerializer
 
 from .models import ListeningEvent
-from .services import Interval
+from .services import STUDIO_RANGE_DAYS, Interval
 
 # Day-level series are filled with zero buckets, so bound the range to keep
 # responses small and fast (NFR-06).
@@ -122,6 +123,42 @@ class SongStatsSerializer(serializers.Serializer):
     plays_over_time = PlaysPointSerializer(many=True)
 
 
+class StudioQuerySerializer(serializers.Serializer):
+    """Query params for the Studio figures: a rolling range ending today."""
+
+    range = serializers.ChoiceField(choices=list(STUDIO_RANGE_DAYS), default="30d")
+
+
+class StudioRangeSerializer(serializers.Serializer):
+    name = serializers.CharField(help_text="7d, 30d or 90d.")
+    start = serializers.DateField()
+    end = serializers.DateField()
+    previous_start = serializers.DateField()
+    previous_end = serializers.DateField()
+    tz = serializers.CharField(help_text="Time zone the dates are in.")
+
+
+class CountMetricSerializer(serializers.Serializer):
+    value = serializers.IntegerField()
+    previous = serializers.IntegerField(help_text="Same figure for the period before.")
+
+
+class RateMetricSerializer(serializers.Serializer):
+    value = serializers.FloatField(allow_null=True, help_text="0-100; null if no listen started.")
+    previous = serializers.FloatField(allow_null=True)
+
+
+class StudioSerializer(serializers.Serializer):
+    range = StudioRangeSerializer()
+    plays = CountMetricSerializer()
+    unique_listeners = CountMetricSerializer()
+    listening_seconds = CountMetricSerializer()
+    completion_rate = RateMetricSerializer()
+    skip_rate = RateMetricSerializer()
+    room_plays = CountMetricSerializer()
+    solo_plays = CountMetricSerializer()
+
+
 class DiscoverySongSerializer(serializers.ModelSerializer):
     """Read-only song card for discovery lists (WBS-7.3). Never includes the audio file."""
 
@@ -154,3 +191,15 @@ class HistoryItemSerializer(serializers.ModelSerializer):
         model = ListeningEvent
         fields = ["id", "played_at", "context", "song"]
         read_only_fields = fields
+
+
+class BrowseFeedSerializer(serializers.Serializer):
+    """
+    The browse feed (WBS-7.3) in one response. Rooms and albums use the shapes of
+    the room list and the album list, so clients can reuse their cards.
+    """
+
+    rooms = RoomSerializer(many=True, read_only=True)
+    trending = DiscoverySongSerializer(many=True, read_only=True)
+    new_songs = DiscoverySongSerializer(many=True, read_only=True)
+    new_albums = AlbumSerializer(many=True, read_only=True)
