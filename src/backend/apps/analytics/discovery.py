@@ -1,6 +1,7 @@
 """
 Discovery from listening events (WBS-7.3, FR-55, FR-56): recently played, trending
-this week and the listener's own history.
+this week, the listener's own history and the browse feed (live public rooms,
+trending and new releases in one response).
 
 Recently played and history only ever read the requesting user's own events.
 Trending is an aggregate over everyone's plays and exposes no listener (NFR-14).
@@ -12,7 +13,8 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Count, Max, Q, QuerySet
 from django.utils import timezone
 
-from apps.catalogue.models import Song
+from apps.catalogue.models import Album, Song
+from apps.rooms.models import Room
 
 from .models import ListeningEvent
 from .services import counted_play
@@ -20,6 +22,8 @@ from .services import counted_play
 RECENTLY_PLAYED_LIMIT = 10  # Efe's decision; FR-55 leaves N open
 TRENDING_LIMIT = 10  # Project Plan v4, WBS-7.3: "top 10"
 TRENDING_WINDOW = timedelta(days=7)  # FR-56: "the last 7 days"
+BROWSE_ROOMS_LIMIT = 10  # Efe's decision (6 Dec); Plan v4 WBS-7.3 leaves it open
+NEW_RELEASES_LIMIT = 10  # Efe's decision (6 Dec); FR-22 leaves it open
 
 
 def recently_played(user: AbstractBaseUser, limit: int = RECENTLY_PLAYED_LIMIT) -> list[Song]:
@@ -72,4 +76,36 @@ def history(user: AbstractBaseUser) -> QuerySet[ListeningEvent]:
         )
         .select_related("song__artist", "song__album")
         .order_by("-created_at", "-id")
+    )
+
+
+def live_public_rooms(limit: int = BROWSE_ROOMS_LIMIT) -> list[Room]:
+    """
+    Open public rooms, newest first, as in the room list (FR-27, WBS-9.3). Private
+    rooms are never listed (FR-50). Read-only use of the rooms app's model.
+    """
+    return list(
+        Room.objects.filter(is_active=True, is_private=False)
+        .select_related("host", "current_song")
+        .annotate(participant_count=Count("participants"))
+        .order_by("-created_at", "-id")[:limit]
+    )
+
+
+def new_songs(limit: int = NEW_RELEASES_LIMIT) -> list[Song]:
+    """The newest published songs (FR-22); drafts and removed songs are left out."""
+    return list(
+        Song.objects.filter(is_published=True)
+        .select_related("artist", "album")
+        .order_by("-created_at", "-id")[:limit]
+    )
+
+
+def new_albums(limit: int = NEW_RELEASES_LIMIT) -> list[Album]:
+    """The newest albums with at least one published song (FR-22)."""
+    return list(
+        Album.objects.select_related("artist")
+        .annotate(song_count=Count("songs", filter=Q(songs__is_published=True)))
+        .filter(song_count__gt=0)
+        .order_by("-created_at", "-id")[:limit]
     )

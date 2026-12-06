@@ -2,9 +2,9 @@
 
 Owner: E (Efe Arda Demir). Records listening events from the players (WBS-12.1),
 serves aggregated statistics for the musician dashboard (WBS-12.2), discovery
-lists built from listening events (WBS-7.3) and the web helpers for the offline
+lists and the browse feed (WBS-7.3) and the web helpers for the offline
 event buffer and playback recovery (WBS-12.3).
-Requirements: FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
+Requirements: FR-22, FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
 
 ## Endpoints
 
@@ -16,6 +16,7 @@ Requirements: FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. 
 | GET | `/api/analytics/recently-played/` | any logged-in user | Own last 10 distinct songs |
 | GET | `/api/analytics/trending/` | any logged-in user | Top 10 songs of the last 7 days |
 | GET | `/api/analytics/history/` | any logged-in user | Own listens, newest first (cursor) |
+| GET | `/api/analytics/browse/` | any logged-in user | Live public rooms, trending and new releases in one response |
 
 ### Recording an event (players: web, room, mobile)
 
@@ -99,10 +100,16 @@ Song lists use one card shape (never the audio file; play through the streaming 
 - `history/` — every listen of the requester (one entry per `play` start), newest
   first: `{"id", "played_at", "context", "song"}`. Cursor pagination, 20 per page:
   follow `next` / `previous`; there is no page number or total count.
-- All three: `401` when not logged in. Responses never contain listener identities;
+- `browse/` — the browse feed in one response:
+  `{"rooms": [...], "trending": [...], "new_songs": [...], "new_albums": [...]}`, up to
+  **10** items each (Efe's decision, 6 Dec; the plan and FR-22 leave the count open).
+  `rooms`: open public rooms, newest first, in the room list shape
+  (`GET /api/rooms/`, WBS-9.3) with `participant_count`; private rooms are never
+  listed. `trending`: as `trending/`. `new_songs`: newest published songs (song card).
+  `new_albums`: newest albums with at least one published song, in the album list
+  shape (`GET /api/catalogue/albums/`). Four queries whatever the size (NFR-06).
+- All four: `401` when not logged in. Responses never contain listener identities;
   recently played and history only read the requester's own events.
-- Not built yet: the browse feed (live public rooms + trending + new releases) waits
-  for public/private rooms (WBS-9.3) and live room data (WBS-10.3).
 
 ### Offline event buffer and playback recovery (FR-53, WBS-12.3)
 
