@@ -134,6 +134,20 @@ recovery endpoint. The web helpers live in `src/frontend/src/lib/analytics/`
   `clearAnalyticsStorage(userId)`. Local data is kept per user, so on a shared device
   one account's events or resume point are never sent or shown for another.
 
+## Errors
+
+Every non-2xx response uses the shared format from WBS-1.6 (`config/exceptions.py`,
+see the backend README): `{"error": {"code": "...", "message": "..."}}`. Clients
+decide on `error.code`; `error.message` is for people and may change.
+
+| Status | `error.code` | When (this app) |
+|---|---|---|
+| 400 | `validation_error` | Bad event payload or bad `start` / `end` / `interval`; the message names the field (`position_seconds: …`) |
+| 401 | `not_authenticated` | Not logged in (every endpoint) |
+| 403 | `permission_denied` | Statistics for a listener, or another musician's published track |
+| 404 | `not_found` | Unknown track, or another musician's draft |
+| 429 | `throttled` | More events than the event throttle allows |
+
 ## Tests
 
 Tests live in `tests/backend/analytics/`. From `src/backend`:
