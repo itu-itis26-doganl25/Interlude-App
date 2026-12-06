@@ -1,0 +1,299 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { catalogueRoutes } from '../../src/features/catalogue/routes';
+import type { Album, Song } from '../../src/features/catalogue/api';
+
+const artist = { id: 9, username: 'radiohead' };
+
+function song(id: number, title: string, extra: Partial<Song> = {}): Song {
+  return {
+    id, title, artist, album: null, album_title: null, track_number: null,
+    genre: 'rock', cover: null, duration_seconds: 245, is_published: true,
+    like_count: 0, is_liked: false, created_at: '2026-12-01T10:00:00Z', ...extra,
+  };
+}
+
+const album: Album = {
+  id: 3, title: 'OK Computer', artist, description: '', cover: null,
+  release_date: '1997-05-21', song_count: 12, created_at: '2026-12-01T10:00:00Z',
+};
+
+function page<T>(results: T[], { count = results.length, next = null, previous = null }:
+  { count?: number; next?: string | null; previous?: string | null } = {}) {
+  return { count, next, previous, results };
+}
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status, headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+/** Answers the genre list itself; `songs`/`albums` answer the list requests. */
+function mockApi({ songs, albums, genres = ['jazz', 'rock'] }: {
+  songs?: (url: URL) => Response;
+  albums?: (url: URL) => Response;
+  genres?: string[];
+}) {
+  const mock = vi.fn(async (input: string) => {
+    const url = new URL(input, 'http://test');
+    if (url.pathname === '/api/catalogue/songs/genres/') return json(genres);
+    if (url.pathname === '/api/catalogue/songs/' && songs) return songs(url);
+    if (url.pathname === '/api/catalogue/albums/' && albums) return albums(url);
+    return json({ error: { code: 'not_found', message: 'Not found.' } }, 404);
+  });
+  vi.stubGlobal('fetch', mock);
+  return mock;
+}
+
+/** The query string of every list request, e.g. "page=1&page_size=20&ordering=title". */
+function listCalls(mock: ReturnType<typeof mockApi>, path: string) {
+  return mock.mock.calls
+    .map(([input]) => new URL(input, 'http://test'))
+    .filter((url) => url.pathname === path);
+}
+
+function Location() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
+function openAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>{catalogueRoutes}</Routes>
+      <Routes><Route path="*" element={<Location />} /></Routes>
+    </MemoryRouter>,
+  );
+}
+
+const location = () => screen.getByTestId('location').textContent;
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Catalogue page (WBS-7.2)', () => {
+  it('lists songs with artist, album, genre and duration', async () => {
+    mockApi({ songs: () => json(page([
+      song(1, 'Airbag', { album: 3, album_title: 'OK Computer' }),
+      song(2, 'Creep', { duration_seconds: 59 }),
+    ])) });
+
+    openAt('/catalogue');
+
+    expect(screen.getByRole('heading', { name: 'Music catalogue', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading songs');
+
+    const list = await screen.findByRole('list', { name: 'Songs' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByRole('link', { name: 'Airbag' })).toHaveAttribute('href', '/tracks/1');
+    expect(within(rows[0]).getByRole('link', { name: 'radiohead' })).toHaveAttribute('href', '/musicians/9');
+    expect(within(rows[0]).getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/albums/3');
+    expect(within(rows[0]).getByText('4:05')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Single')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('0:59')).toBeInTheDocument();
+    expect(screen.getByText('2 songs')).toBeInTheDocument();
+  });
+
+  it('asks for page 1 of 20 newest songs by default', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    const [call] = listCalls(mock, '/api/catalogue/songs/');
+    expect(call.searchParams.get('page')).toBe('1');
+    expect(call.searchParams.get('page_size')).toBe('20');
+    expect(call.searchParams.get('ordering')).toBe('-created_at');
+    expect(call.searchParams.has('search')).toBe(false);
+    expect(call.searchParams.has('genre')).toBe(false);
+  });
+
+  it('filters by text, genre and sort, keeping them in the URL', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue?page=2');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    // Typing filters by itself after a short pause, and goes back to page 1.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter songs' }), { target: { value: '  air ' } });
+    await waitFor(() => expect(location()).toBe('/catalogue?filter=air'));
+    await screen.findByRole('list', { name: 'Songs' });
+
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Genre' }), { target: { value: 'jazz' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'title' } });
+    await screen.findByRole('list', { name: 'Songs' });
+    expect(location()).toBe('/catalogue?filter=air&genre=jazz&sort=title');
+
+    const last = listCalls(mock, '/api/catalogue/songs/').at(-1)!;
+    expect(last.searchParams.get('search')).toBe('air');
+    expect(last.searchParams.get('genre')).toBe('jazz');
+    expect(last.searchParams.get('ordering')).toBe('title');
+    expect(last.searchParams.get('page')).toBe('1');
+  });
+
+  it('applies the filter at once on Enter and removes it when the box is cleared', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue');
+    await screen.findByRole('list', { name: 'Songs' });
+    const box = screen.getByRole('searchbox', { name: 'Filter songs' });
+
+    fireEvent.change(box, { target: { value: 'reck' } });
+    fireEvent.submit(box.closest('form')!);
+    expect(location()).toBe('/catalogue?filter=reck');
+
+    fireEvent.change(box, { target: { value: '' } });
+    await waitFor(() => expect(location()).toBe('/catalogue'));
+    await screen.findByRole('list', { name: 'Songs' });
+    expect(listCalls(mock, '/api/catalogue/songs/').map((u) => u.searchParams.get('search')))
+      .toEqual([null, 'reck', null]);
+  });
+
+  it('waits for a pause before filtering, so each keystroke is not a request', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue');
+    await screen.findByRole('list', { name: 'Songs' });
+    const box = screen.getByRole('searchbox', { name: 'Filter songs' });
+
+    for (const value of ['r', 're', 'rec', 'reck']) fireEvent.change(box, { target: { value } });
+    await waitFor(() => expect(location()).toBe('/catalogue?filter=reck'));
+    await screen.findByRole('list', { name: 'Songs' });
+    expect(listCalls(mock, '/api/catalogue/songs/').map((u) => u.searchParams.get('search')))
+      .toEqual([null, 'reck']);
+  });
+
+  it('reads the filters from the URL when opened from a link', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue?filter=air&genre=jazz&sort=title&page=3');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    expect(screen.getByRole('searchbox', { name: 'Filter songs' })).toHaveValue('air');
+    expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('title');
+    const [call] = listCalls(mock, '/api/catalogue/songs/');
+    expect(Object.fromEntries(call.searchParams)).toMatchObject({
+      search: 'air', genre: 'jazz', ordering: 'title', page: '3',
+    });
+  });
+
+  it('ignores an unknown sort or a broken page number', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue?sort=password&page=-4');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    const [call] = listCalls(mock, '/api/catalogue/songs/');
+    expect(call.searchParams.get('ordering')).toBe('-created_at');
+    expect(call.searchParams.get('page')).toBe('1');
+  });
+
+  it('pages through the results', async () => {
+    const mock = mockApi({ songs: (url) => {
+      const n = Number(url.searchParams.get('page'));
+      return json(page([song(n, `Song on page ${n}`)], {
+        count: 45, next: n < 3 ? 'next' : null, previous: n > 1 ? 'prev' : null,
+      }));
+    } });
+    openAt('/catalogue');
+
+    expect(await screen.findByText('Song on page 1')).toBeInTheDocument();
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Song on page 2')).toBeInTheDocument();
+    expect(location()).toBe('/catalogue?page=2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Song on page 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(listCalls(mock, '/api/catalogue/songs/').map((u) => u.searchParams.get('page')))
+      .toEqual(['1', '2', '3']);
+  });
+
+  it('hides the pager when everything fits on one page', async () => {
+    mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue');
+    await screen.findByRole('list', { name: 'Songs' });
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
+  });
+
+  it('switches to albums and clears the song-only filters', async () => {
+    const mock = mockApi({
+      songs: () => json(page([song(1, 'Airbag')])),
+      albums: () => json(page([album])),
+    });
+    openAt('/catalogue?genre=jazz&sort=title&page=2');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Albums' }));
+
+    const card = (await screen.findByRole('link', { name: 'OK Computer' })).closest('article')!;
+    expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/albums/3');
+    expect(card).toHaveTextContent('radiohead · 1997 · 12 songs');
+    expect(screen.getByRole('tab', { name: 'Albums' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('combobox', { name: 'Genre' })).not.toBeInTheDocument();
+    expect(location()).toBe('/catalogue?view=albums');
+
+    const [call] = listCalls(mock, '/api/catalogue/albums/');
+    expect(call.searchParams.get('ordering')).toBe('-created_at');
+    expect(call.searchParams.has('genre')).toBe(false);
+  });
+
+  it('offers release date sorting for albums', async () => {
+    const mock = mockApi({ albums: () => json(page([album])) });
+    openAt('/catalogue?view=albums');
+    await screen.findByRole('link', { name: 'OK Computer' });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: '-release_date' } });
+    await screen.findByRole('link', { name: 'OK Computer' });
+    expect(listCalls(mock, '/api/catalogue/albums/').at(-1)!.searchParams.get('ordering')).toBe('-release_date');
+  });
+
+  it('shows an empty state, worded for filters', async () => {
+    mockApi({ songs: () => json(page([])) });
+    openAt('/catalogue');
+    expect(await screen.findByText('No songs have been published yet.')).toBeInTheDocument();
+    cleanup();
+
+    openAt('/catalogue?filter=zzz');
+    expect(await screen.findByText('No songs match these filters.')).toBeInTheDocument();
+  });
+
+  it('shows an error with a retry that loads again', async () => {
+    let fail = true;
+    mockApi({ songs: () => (fail
+      ? json({ error: { code: 'server_error', message: 'Boom' } }, 500)
+      : json(page([song(1, 'Airbag')]))) });
+    openAt('/catalogue');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load the songs.");
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
+  });
+
+  it('sends people on a page that no longer exists back to page 1', async () => {
+    mockApi({ songs: (url) => (url.searchParams.get('page') === '9'
+      ? json({ error: { code: 'not_found', message: 'Invalid page.' } }, 404)
+      : json(page([song(1, 'Airbag')]))) });
+    openAt('/catalogue?page=9');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("That page doesn't exist.");
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 1' }));
+    expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
+    expect(location()).toBe('/catalogue');
+  });
+
+  it('still works when the genre list cannot be loaded', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => (input.includes('genres')
+      ? json({ error: { code: 'server_error', message: 'Boom' } }, 500)
+      : json(page([song(1, 'Airbag')])))));
+    openAt('/catalogue');
+
+    expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Genre' })).not.toBeInTheDocument();
+  });
+});

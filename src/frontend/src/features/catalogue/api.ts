@@ -1,0 +1,150 @@
+// Owner: A (Şevval). Catalogue API integration (WBS-7.2).
+// Backend: /api/catalogue/ (WBS-5.1 songs and albums) and /api/search/ (WBS-7.1).
+
+import { api } from '../../lib/api/client';
+
+export interface Artist {
+  id: number;
+  username: string;
+}
+
+export interface Song {
+  id: number;
+  title: string;
+  artist: Artist;
+  album: number | null;
+  album_title: string | null;
+  track_number: number | null;
+  genre: string;
+  cover: string | null;
+  duration_seconds: number | null;
+  is_published: boolean;
+  like_count: number;
+  is_liked: boolean;
+  created_at: string;
+}
+
+export interface Album {
+  id: number;
+  title: string;
+  artist: Artist;
+  description: string;
+  cover: string | null;
+  release_date: string | null;
+  song_count: number;
+  created_at: string;
+}
+
+export interface AlbumDetail extends Album {
+  songs: Song[];
+}
+
+export interface Page<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export type SongOrdering = '-created_at' | 'title';
+export type AlbumOrdering = '-created_at' | 'title' | '-release_date';
+
+export interface SongQuery {
+  page?: number;
+  search?: string;
+  genre?: string;
+  ordering?: SongOrdering;
+}
+
+export interface AlbumQuery {
+  page?: number;
+  search?: string;
+  ordering?: AlbumOrdering;
+}
+
+// Combined search (WBS-7.1): compact rows, top `limit` per section plus the total count.
+export interface SongResult {
+  id: number;
+  title: string;
+  artist: Artist;
+  album: number | null;
+  album_title: string | null;
+  genre: string;
+  cover: string | null;
+  duration_seconds: number | null;
+}
+
+export interface AlbumResult {
+  id: number;
+  title: string;
+  artist: Artist;
+  cover: string | null;
+  release_date: string | null;
+  song_count: number;
+}
+
+export interface ArtistResult {
+  id: number;
+  username: string;
+  song_count: number;
+}
+
+export interface RoomResult {
+  id: number;
+  name: string;
+  host: Artist;
+  participant_count: number;
+  capacity: number;
+  current_song: { id: number; title: string } | null;
+}
+
+export interface UserResult {
+  id: number;
+  username: string;
+}
+
+export interface Section<T> {
+  count: number;
+  results: T[];
+}
+
+export interface SearchResponse {
+  query: string;
+  songs: Section<SongResult>;
+  albums: Section<AlbumResult>;
+  artists: Section<ArtistResult>;
+  rooms: Section<RoomResult>;
+  users: Section<UserResult>;
+}
+
+/** `?type=` asks for one section, paginated like the catalogue lists. */
+export type SearchType = 'song' | 'album' | 'artist' | 'room' | 'user';
+
+export const PAGE_SIZE = 20;
+
+const blank = (value?: string) => value?.trim() || undefined;
+
+export const catalogueApi = {
+  songs: ({ page = 1, search, genre, ordering }: SongQuery = {}) =>
+    api.get<Page<Song>>('catalogue/songs/', {
+      query: { page, page_size: PAGE_SIZE, search: blank(search), genre: blank(genre), ordering },
+    }),
+
+  song: (id: string | number) => api.get<Song>(`catalogue/songs/${encodeURIComponent(id)}/`),
+
+  albums: ({ page = 1, search, ordering }: AlbumQuery = {}) =>
+    api.get<Page<Album>>('catalogue/albums/', {
+      query: { page, page_size: PAGE_SIZE, search: blank(search), ordering },
+    }),
+
+  album: (id: string | number) =>
+    api.get<AlbumDetail>(`catalogue/albums/${encodeURIComponent(id)}/`),
+
+  genres: () => api.get<string[]>('catalogue/songs/genres/'),
+
+  search: (q: string, limit = 5) =>
+    api.get<SearchResponse>('search/', { query: { q: q.trim(), limit } }),
+
+  searchType: <T>(q: string, type: SearchType, page = 1) =>
+    api.get<Page<T>>('search/', { query: { q: q.trim(), type, page, page_size: PAGE_SIZE } }),
+};

@@ -1,6 +1,7 @@
 import { Route, useSearchParams } from 'react-router-dom';
 import { paths } from '../../app/paths';
 import { FeaturePlaceholder } from '../../components/FeaturePlaceholder';
+import { CataloguePage } from './CataloguePage';
 
 function SearchPlaceholder() {
   const [params] = useSearchParams();
@@ -14,11 +15,7 @@ function SearchPlaceholder() {
 
 // Ownership: catalogue/streaming developer. Replace temporary page elements here.
 export const catalogueRoutes = [
-  <Route key="catalogue" path={paths.catalogue} element={
-    <FeaturePlaceholder label="DISCOVER" title="Music catalogue" icon="music"
-      description="Browse music from independent artists."
-      detail="Catalogue listing, sorting, filters and pagination will be implemented by the catalogue team." />
-  } />,
+  <Route key="catalogue" path={paths.catalogue} element={<CataloguePage />} />,
   <Route key="search" path={paths.search} element={<SearchPlaceholder />} />,
   <Route key="track" path={paths.track} element={
     <FeaturePlaceholder label="NOW PLAYING" title="Track details" icon="headphones"

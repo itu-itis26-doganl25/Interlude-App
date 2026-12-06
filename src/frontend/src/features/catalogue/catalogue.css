@@ -1,0 +1,81 @@
+/* Owner: A (Şevval). Catalogue pages (WBS-7.2). Colours follow styles/global.css. */
+
+.cat-page { display: flex; flex-direction: column; }
+.cat-muted { color: var(--muted); }
+
+/* Tabs */
+.cat-tabs { display: flex; gap: 6px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+.cat-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  color: #9692a9; font-size: 13px; font-weight: 700; padding: 10px 14px;
+}
+.cat-tab:hover { color: #f1ebff; }
+.cat-tab-active { color: #d9caff; border-bottom-color: var(--accent); }
+
+/* Filters */
+.cat-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 22px; }
+.cat-filter-form { display: flex; gap: 8px; flex: 1 1 280px; max-width: 470px; }
+.cat-filter-form input,
+.cat-select select {
+  height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(226, 212, 255, .12);
+  background: #1a1828; color: #eee9fb; font-size: 12px;
+}
+.cat-filter-form input { flex: 1; min-width: 0; }
+.cat-filter-form input:focus,
+.cat-select select:focus { border-color: #9b87d8; outline: none; }
+.cat-filter-form .button { padding: 0 16px; }
+.cat-select { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.cat-select select { min-width: 150px; text-transform: none; letter-spacing: 0; }
+
+/* States */
+.cat-count { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+.cat-state { padding: 28px 0; font-size: 13px; margin: 0; }
+.cat-state-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: #f3c3c3; }
+.cat-state-error p { margin: 0; }
+
+/* Covers */
+.cat-cover {
+  display: grid; place-items: center; flex: none; overflow: hidden;
+  background: linear-gradient(150deg, #2c2442, #1a1828); color: #b8a0fa;
+}
+.cat-cover img { width: 100%; height: 100%; object-fit: cover; }
+.cat-cover-sm { width: 42px; height: 42px; border-radius: 8px; }
+.cat-cover-sm svg { width: 18px; height: 18px; }
+.cat-cover-md { width: 64px; height: 64px; border-radius: 12px; }
+.cat-cover-lg { width: 100%; aspect-ratio: 1; border-radius: 14px; }
+.cat-cover-lg svg { width: 40%; height: 40%; }
+.cat-cover-xl { width: clamp(160px, 22vw, 230px); aspect-ratio: 1; border-radius: 18px; }
+.cat-cover-xl svg { width: 40%; height: 40%; }
+
+/* Song list */
+.cat-song-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.cat-song-row {
+  display: grid; grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 52px;
+  align-items: center; gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--border); font-size: 13px;
+}
+.cat-song-row:hover { background: rgba(176, 149, 246, .06); }
+.cat-song-index { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cat-song-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cat-song-title { font-weight: 650; color: #f4f2fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-song-title:hover, .cat-artist:hover, .cat-song-album a:hover { color: #d9caff; text-decoration: underline; }
+.cat-artist { color: var(--muted); font-size: 12px; }
+.cat-song-album, .cat-song-genre { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-song-genre { text-transform: capitalize; }
+.cat-song-duration { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Album grid */
+.cat-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 22px; }
+.cat-album-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 12px; }
+.cat-album-card .cat-cover { margin-bottom: 6px; }
+.cat-album-title { font-size: 14px; font-weight: 700; color: #f4f2fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-album-title:hover { color: #d9caff; text-decoration: underline; }
+
+/* Pager */
+.cat-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 26px; color: var(--muted); font-size: 12px; }
+.cat-pager .button { padding: 10px 16px; }
+.cat-pager .button:disabled { opacity: .4; cursor: default; }
+
+@media (max-width: 760px) {
+  .cat-song-row { grid-template-columns: 42px minmax(0, 1fr) 46px; }
+  .cat-song-album, .cat-song-genre { display: none; }
+}
