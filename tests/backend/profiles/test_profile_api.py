@@ -19,6 +19,13 @@ def profile_url(user):
 ME = "profiles:me"
 
 
+def assert_field_error(response, field):
+    """The shared error format (WBS-1.6) names the invalid field in the message."""
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["error"]["code"] == "validation_error"
+    assert f"{field}:" in response.data["error"]["message"]
+
+
 # --- viewing ---
 
 
@@ -121,7 +128,7 @@ def test_edit_rejects_invalid_text(api_client, listener, payload, field):
     response = api_client.patch(reverse(ME), payload, format="json")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert field in response.data
+    assert_field_error(response, field)
 
 
 def test_musician_saves_links(api_client, musician):
@@ -171,7 +178,7 @@ def test_invalid_links_are_rejected(api_client, musician, links):
     response = api_client.patch(reverse(ME), {"links": links}, format="json")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "links" in response.data
+    assert_field_error(response, "links")
 
 
 def test_listeners_cannot_add_links(api_client, listener):
@@ -206,7 +213,7 @@ def test_avatar_must_really_be_an_image(api_client, listener, png_file):
     response = api_client.patch(reverse(ME), {"avatar": fake}, format="multipart")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "avatar" in response.data
+    assert_field_error(response, "avatar")
 
 
 def test_avatar_too_large(api_client, listener, png_file, settings):
