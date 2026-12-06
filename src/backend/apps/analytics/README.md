@@ -133,9 +133,9 @@ Song lists use one card shape (never the audio file; play through the streaming 
   service `discovery.recently_played(user)` is also meant for the listener profile
   (WBS-4.1).
 - `trending/` — **top 10** published songs by plays in the **last 7 days** (rolling),
-  using the play rule above; songs without a play are not listed. Ties: oldest song
-  first for now — Project Plan v4 breaks ties by likes, added once the Like model
-  (WBS-5.2) is merged. Removed content (WBS-3.3) is excluded through `is_published`.
+  using the play rule above; songs without a play are not listed. Ties: more likes
+  first (the song's current like count, WBS-5.2, Project Plan v4), then the oldest
+  song. Removed content (WBS-3.3) is excluded through `is_published`.
 - `history/` — every listen of the requester (one entry per `play` start), newest
   first: `{"id", "played_at", "context", "song"}`. Cursor pagination, 20 per page:
   follow `next` / `previous`; there is no page number or total count.

@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.analytics.models import ListeningEvent
+from apps.catalogue.models import SongLike
 
 pytestmark = pytest.mark.django_db
 
@@ -145,6 +146,57 @@ def test_trending_is_limited_to_top_10(api_client, listener, musician, make_song
     api_client.force_authenticate(listener)
 
     assert titles(api_client.get(TRENDING)) == [f"T{i:02}" for i in range(11, 1, -1)]
+
+
+def like(song, *users) -> None:
+    SongLike.objects.bulk_create(SongLike(song=song, user=user) for user in users)
+
+
+def test_trending_breaks_play_ties_by_likes(
+    api_client, listener, musician, other_musician, make_song, make_event
+):
+    older, newer, liked_most = (make_song(musician, t) for t in ("Older", "Newer", "Liked"))
+    for song in (older, newer, liked_most):
+        make_event(song, listener, COMPLETE, on=days_ago(1))
+    like(newer, listener)
+    like(liked_most, listener, other_musician)
+    api_client.force_authenticate(listener)
+
+    # Same plays: more likes first; equal likes (Older has none) fall back to oldest.
+    assert titles(api_client.get(TRENDING)) == ["Liked", "Newer", "Older"]
+
+
+def test_trending_likes_never_outrank_plays(
+    api_client, listener, musician, other_musician, make_song, make_event
+):
+    played, liked = make_song(musician, "Played"), make_song(musician, "Liked")
+    for _ in range(2):
+        make_event(played, listener, COMPLETE, on=days_ago(1))
+    make_event(liked, listener, COMPLETE, on=days_ago(1))
+    like(liked, listener, musician, other_musician)
+    api_client.force_authenticate(listener)
+
+    # Likes only break ties and must not multiply the counted plays.
+    assert titles(api_client.get(TRENDING)) == ["Played", "Liked"]
+
+
+def test_trending_query_count_does_not_grow_with_likes(
+    api_client,
+    listener,
+    musician,
+    other_musician,
+    make_song,
+    make_event,
+    django_assert_max_num_queries,
+):
+    for i in range(5):
+        song = make_song(musician, f"S{i}")
+        make_event(song, listener, COMPLETE, on=days_ago(1))
+        like(song, listener, other_musician)
+    api_client.force_authenticate(listener)
+
+    with django_assert_max_num_queries(3):  # session user + trending
+        assert api_client.get(TRENDING).status_code == 200
 
 
 def test_trending_reveals_no_listeners(api_client, listener, week):

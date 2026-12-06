@@ -10,10 +10,11 @@ Trending is an aggregate over everyone's plays and exposes no listener (NFR-14).
 from datetime import timedelta
 
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.db.models import Count, Max, Q, QuerySet
+from django.db.models import Count, IntegerField, Max, OuterRef, Q, QuerySet, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from apps.catalogue.models import Album, Song
+from apps.catalogue.models import Album, Song, SongLike
 from apps.rooms.models import Room
 
 from .models import ListeningEvent
@@ -47,7 +48,8 @@ def recently_played(user: AbstractBaseUser, limit: int = RECENTLY_PLAYED_LIMIT) 
 def trending(limit: int = TRENDING_LIMIT) -> list[Song]:
     """
     The most played published songs of the last 7 days (FR-56) under the FR-36 play
-    rule. Songs without a play in the window are not listed.
+    rule. Songs without a play in the window are not listed. Ties are broken by the
+    song's current like count (Project Plan v4, WBS-7.3), then the oldest song first.
     """
     since = timezone.now() - TRENDING_WINDOW
     in_window = Q(listening_events__created_at__gte=since)
@@ -57,13 +59,27 @@ def trending(limit: int = TRENDING_LIMIT) -> list[Song]:
         .annotate(
             weekly_plays=Count(
                 "listening_events", filter=in_window & counted_play("listening_events__")
-            )
+            ),
+            like_total=_like_total(),
         )
         .filter(weekly_plays__gt=0)
-        # Plan v4 breaks ties by like count; until the Like model (WBS-5.2) is
-        # merged, ties fall back to the oldest song first.
-        .order_by("-weekly_plays", "id")[:limit]
+        .order_by("-weekly_plays", "-like_total", "id")[:limit]
     )
+
+
+def _like_total() -> Coalesce:
+    """
+    A song's current like count (WBS-5.2) as a subquery: joining the likes next to
+    the listening events would multiply the rows and inflate the play count.
+    """
+    likes = (
+        SongLike.objects.filter(song=OuterRef("pk"))
+        .order_by()
+        .values("song")
+        .annotate(total=Count("id"))
+        .values("total")
+    )
+    return Coalesce(Subquery(likes, output_field=IntegerField()), 0)
 
 
 def history(user: AbstractBaseUser) -> QuerySet[ListeningEvent]:
