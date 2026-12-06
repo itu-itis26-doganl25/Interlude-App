@@ -1,12 +1,21 @@
 """
-Combined search (WBS-7.1): one request that returns the best matching songs,
-albums, artists and users for the search page.
+Combined search (WBS-7.1): one endpoint for the whole search page.
+
+Overview: the best matches of every section in one request.
 
     GET /api/catalogue/search/?q=blue&limit=5
 
-Each section holds the top `limit` matches plus the total `count`. The
-"See all" links use the paginated list endpoints with the same text, e.g.
-/api/catalogue/songs/?search=blue.
+    Sections: songs, albums, artists (musicians), rooms (live public rooms)
+    and users (listener profiles). Each holds the top `limit` matches plus the
+    total `count`.
+
+One section, paginated: the "See all" pages and the user search screens.
+
+    GET /api/catalogue/search/?q=blue&type=users&page=2&page_size=20
+
+    Returns the usual page-number shape {count, next, previous, results}.
+    User search (WBS-4.7, web and mobile) uses type=users; follow state is
+    added to user results once the Follow API (WBS-4.3) exists.
 
 Matching works like the list endpoints' ?search=: every word must appear
 (case-insensitive) in at least one of the section's fields. Matches whose
@@ -15,6 +24,7 @@ name starts with the query come first.
 from functools import reduce
 from operator import and_, or_
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -23,7 +33,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.rooms.models import Room
+from apps.rooms.serializers import RoomSongSerializer, RoomUserSerializer
+
 from .models import Album, Song
+from .pagination import CataloguePagination
 from .serializers import ArtistSerializer
 
 User = get_user_model()
@@ -100,6 +114,23 @@ class UserResultSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class RoomResultSerializer(serializers.ModelSerializer):
+    """A row in the "Live rooms" section; same fields as the room list, minus access settings."""
+
+    host = RoomUserSerializer(read_only=True)
+    current_song = RoomSongSerializer(read_only=True, allow_null=True)
+    participant_count = serializers.IntegerField(read_only=True)
+    capacity = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Room
+        fields = ["id", "name", "host", "participant_count", "capacity", "current_song"]
+        read_only_fields = fields
+
+    def get_capacity(self, room) -> int:
+        return settings.ROOM_CAPACITY
+
+
 class SongSection(serializers.Serializer):
     count = serializers.IntegerField()
     results = SongResultSerializer(many=True)
@@ -115,6 +146,11 @@ class ArtistSection(serializers.Serializer):
     results = ArtistResultSerializer(many=True)
 
 
+class RoomSection(serializers.Serializer):
+    count = serializers.IntegerField()
+    results = RoomResultSerializer(many=True)
+
+
 class UserSection(serializers.Serializer):
     count = serializers.IntegerField()
     results = UserResultSerializer(many=True)
@@ -125,7 +161,85 @@ class CombinedSearchResponse(serializers.Serializer):
     songs = SongSection()
     albums = AlbumSection()
     artists = ArtistSection()
+    rooms = RoomSection()
     users = UserSection()
+
+
+# --------------------------------------------------------------------------
+# Sections: one query per section, shared by the overview and type=<section>
+# --------------------------------------------------------------------------
+def search_songs(query, user):
+    return (
+        Song.objects.visible_to(user)
+        .filter(matches(query, ["title", "artist__username", "album__title", "genre"]))
+        .annotate(rank=starts_first("title", query))
+        .order_by("rank", "title", "id")
+    )
+
+
+def search_albums(query, user):
+    return (
+        Album.objects.select_related("artist")
+        .filter(matches(query, ["title", "artist__username"]))
+        .annotate(
+            song_count=Count("songs", filter=Q(songs__is_published=True)),
+            rank=starts_first("title", query),
+        )
+        .order_by("rank", "title", "id")
+    )
+
+
+def search_artists(query, user):
+    return (
+        User.objects.musicians()
+        .filter(is_active=True)
+        .filter(matches(query, ["username"]))
+        .annotate(
+            song_count=Count("songs", filter=Q(songs__is_published=True)),
+            rank=starts_first("username", query),
+        )
+        .order_by("rank", "-song_count", "username", "id")
+    )
+
+
+def search_rooms(query, user):
+    """
+    Live public rooms only: private rooms never show up in lists or search
+    (FR-50). Like the room list, rooms are for logged-in users only.
+    """
+    if not user.is_authenticated:
+        return Room.objects.none()
+    return (
+        Room.objects.filter(is_active=True, is_private=False)
+        .filter(matches(query, ["name"]))
+        .select_related("host", "current_song")
+        .annotate(
+            participant_count=Count("participants"),
+            rank=starts_first("name", query),
+        )
+        .order_by("rank", "-participant_count", "-created_at", "-id")
+    )
+
+
+def search_users(query, user):
+    """Listener profiles (musicians are in "artists"; admins and deactivated accounts hidden)."""
+    return (
+        User.objects.listeners()
+        .filter(is_active=True)
+        .filter(matches(query, ["username"]))
+        .annotate(rank=starts_first("username", query))
+        .order_by("rank", "username", "id")
+    )
+
+
+# Response key -> (query, row serializer). Dict order is the response order.
+SECTIONS = {
+    "songs": (search_songs, SongResultSerializer),
+    "albums": (search_albums, AlbumResultSerializer),
+    "artists": (search_artists, ArtistResultSerializer),
+    "rooms": (search_rooms, RoomResultSerializer),
+    "users": (search_users, UserResultSerializer),
+}
 
 
 class CombinedSearchParams(serializers.Serializer):
@@ -136,6 +250,7 @@ class CombinedSearchParams(serializers.Serializer):
     limit = serializers.IntegerField(
         required=False, default=DEFAULT_LIMIT, min_value=1, max_value=MAX_LIMIT
     )
+    type = serializers.ChoiceField(choices=list(SECTIONS), required=False)
 
 
 # --------------------------------------------------------------------------
@@ -143,15 +258,28 @@ class CombinedSearchParams(serializers.Serializer):
 # --------------------------------------------------------------------------
 class CombinedSearchView(APIView):
     permission_classes = [AllowAny]
+    pagination_class = CataloguePagination
 
     @extend_schema(
         tags=["catalogue"],
-        summary="Search songs, albums, artists and users at once (search page)",
+        summary="Search songs, albums, artists, live rooms and users (search page)",
+        description=(
+            "Without `type`: the top `limit` matches of every section. With `type`: "
+            "only that section, paginated ({count, next, previous, results})."
+        ),
         parameters=[
             OpenApiParameter("q", str, description="Search text. Empty returns no results."),
             OpenApiParameter(
                 "limit", int, description=f"Results per section, 1–{MAX_LIMIT} "
-                f"(default {DEFAULT_LIMIT})."
+                f"(default {DEFAULT_LIMIT}). Ignored with `type`."
+            ),
+            OpenApiParameter(
+                "type", str, enum=list(SECTIONS),
+                description="Return only this section, paginated.",
+            ),
+            OpenApiParameter("page", int, description="Page number (with `type`)."),
+            OpenApiParameter(
+                "page_size", int, description="Results per page (with `type`), up to 100."
             ),
         ],
         responses=CombinedSearchResponse,
@@ -159,63 +287,28 @@ class CombinedSearchView(APIView):
     def get(self, request):
         params = CombinedSearchParams(data=request.query_params)
         params.is_valid(raise_exception=True)
-        query, limit = params.validated_data["q"], params.validated_data["limit"]
-
-        if not query:
-            empty = {"count": 0, "results": []}
-            return Response(
-                {"query": "", "songs": empty, "albums": empty, "artists": empty, "users": empty}
-            )
-
-        songs = (
-            Song.objects.visible_to(request.user)
-            .filter(matches(query, ["title", "artist__username", "album__title", "genre"]))
-            .annotate(rank=starts_first("title", query))
-            .order_by("rank", "title", "id")
-        )
-        albums = (
-            Album.objects.select_related("artist")
-            .filter(matches(query, ["title", "artist__username"]))
-            .annotate(
-                song_count=Count("songs", filter=Q(songs__is_published=True)),
-                rank=starts_first("title", query),
-            )
-            .order_by("rank", "title", "id")
-        )
-        artists = (
-            User.objects.musicians()
-            .filter(is_active=True)
-            .filter(matches(query, ["username"]))
-            .annotate(
-                song_count=Count("songs", filter=Q(songs__is_published=True)),
-                rank=starts_first("username", query),
-            )
-            .order_by("rank", "-song_count", "username", "id")
-        )
-
-        # Listener profiles (musicians are already in "artists"; admins are hidden).
-        users = (
-            User.objects.listeners()
-            .filter(is_active=True)
-            .filter(matches(query, ["username"]))
-            .annotate(rank=starts_first("username", query))
-            .order_by("rank", "username", "id")
-        )
-
+        query = params.validated_data["q"]
+        section = params.validated_data.get("type")
         context = {"request": request}
-        return Response(
-            {
-                "query": query,
-                "songs": self._section(songs, limit, SongResultSerializer, context),
-                "albums": self._section(albums, limit, AlbumResultSerializer, context),
-                "artists": self._section(artists, limit, ArtistResultSerializer, context),
-                "users": self._section(users, limit, UserResultSerializer, context),
-            }
-        )
 
-    @staticmethod
-    def _section(queryset, limit, serializer_class, context):
-        return {
-            "count": queryset.count(),
-            "results": serializer_class(queryset[:limit], many=True, context=context).data,
-        }
+        if section:
+            build, serializer_class = SECTIONS[section]
+            # An empty search gives an empty page, like the overview.
+            queryset = build(query, request.user) if query else []
+            paginator = self.pagination_class()
+            page = paginator.paginate_queryset(queryset, request, view=self)
+            data = serializer_class(page, many=True, context=context).data
+            return paginator.get_paginated_response(data)
+
+        limit = params.validated_data["limit"]
+        body = {"query": query}
+        for key, (build, serializer_class) in SECTIONS.items():
+            if not query:
+                body[key] = {"count": 0, "results": []}
+                continue
+            queryset = build(query, request.user)
+            body[key] = {
+                "count": queryset.count(),
+                "results": serializer_class(queryset[:limit], many=True, context=context).data,
+            }
+        return Response(body)
