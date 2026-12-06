@@ -11,10 +11,14 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Coalesce
 
 from .validators import (
+    read_audio_info,
+    validate_audio_content,
     validate_audio_extension,
     validate_audio_size,
+    validate_image_content,
     validate_image_extension,
     validate_image_size,
 )
@@ -57,7 +61,7 @@ class Album(TimeStampedModel):
     cover = models.FileField(
         upload_to=cover_upload_path,
         blank=True,
-        validators=[validate_image_extension, validate_image_size],
+        validators=[validate_image_extension, validate_image_size, validate_image_content],
     )
     release_date = models.DateField(null=True, blank=True)
 
@@ -81,9 +85,27 @@ class SongQuerySet(models.QuerySet):
             return qs
         return qs.filter(models.Q(is_published=True) | models.Q(artist=user))
 
+    def with_like_info(self, user):
+        """
+        Adds `like_count` and `is_liked` (for this user) as subqueries, so a
+        page of songs costs no extra queries and no GROUP BY.
+        """
+        likes = SongLike.objects.filter(song=models.OuterRef("pk"))
+        count = (
+            likes.order_by()
+            .values("song")
+            .annotate(c=models.Count("*"))
+            .values("c")
+        )
+        qs = self.annotate(
+            like_count=Coalesce(models.Subquery(count, output_field=models.IntegerField()), 0)
+        )
+        if user.is_authenticated:
+            return qs.annotate(is_liked=models.Exists(likes.filter(user=user)))
+        return qs.annotate(is_liked=models.Value(False, output_field=models.BooleanField()))
+
 
 class Song(TimeStampedModel):
-    
     title = models.CharField(max_length=200)
     artist = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -104,12 +126,12 @@ class Song(TimeStampedModel):
     # Media — filled in by the upload flow (WBS-6.1)
     audio_file = models.FileField(
         upload_to=audio_upload_path,
-        validators=[validate_audio_extension, validate_audio_size],
+        validators=[validate_audio_extension, validate_audio_size, validate_audio_content],
     )
     cover = models.FileField(
         upload_to=cover_upload_path,
         blank=True,
-        validators=[validate_image_extension, validate_image_size],
+        validators=[validate_image_extension, validate_image_size, validate_image_content],
     )
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     file_size = models.PositiveBigIntegerField(null=True, blank=True)
@@ -147,17 +169,20 @@ class Song(TimeStampedModel):
         return self.title
 
     def save(self, *args, **kwargs):
-        # Keep size/type metadata in sync with the uploaded file.
-        if self.audio_file and not self.file_size:
-            try:
+            # A newly attached audio file (not yet in storage): read its metadata
+            # from the content itself, never from what the client claims.
+            # Covers both the API and the admin.
+            # Validation (validators.py) is the gate; save() only records metadata
+            # and never raises, so scripts/fixtures that skip validation still work.
+            if self.audio_file and not self.audio_file._committed:
                 self.file_size = self.audio_file.size
-            except (FileNotFoundError, ValueError):
-                pass
-        if self.audio_file and not self.mime_type:
-            content_type = getattr(getattr(self.audio_file, "file", None), "content_type", "")
-            if content_type:
-                self.mime_type = content_type
-        super().save(*args, **kwargs)
+                try:
+                    self.duration_seconds, self.mime_type = read_audio_info(self.audio_file)
+                except ValidationError:
+                    # Unreadable file (only possible when validation was skipped,
+                    # e.g. test fixtures): keep whatever values were set explicitly.
+                    pass
+            super().save(*args, **kwargs)
 
     def clean(self) -> None:
         super().clean()
@@ -168,3 +193,25 @@ class Song(TimeStampedModel):
                 {"rights_confirmed": "Confirm you hold the rights before publishing."}
             )
 
+
+class SongLike(models.Model):
+    """A listener's like on a song (social features). One like per user per song."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="song_likes",
+    )
+    song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="likes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "song"], name="unique_like_per_user_song"),
+        ]
+        indexes = [models.Index(fields=["user", "-created_at"], name="songlike_user_recent_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.user} likes {self.song}"
+    
