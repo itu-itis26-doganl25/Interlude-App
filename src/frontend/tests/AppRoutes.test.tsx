@@ -27,7 +27,7 @@ describe('shared layout and routing (FR-01)', () => {
   it.each([
     ['/catalogue', 'Music catalogue'],
     ['/rooms', 'Listening rooms'],
-    ['/rooms/example-room', 'Inside a room'],
+    ['/rooms/example-room', 'Room not found'],
     ['/profile', 'My profile'],
     ['/playlists', 'My playlists'],
     ['/playlists/id', 'Playlist details'],

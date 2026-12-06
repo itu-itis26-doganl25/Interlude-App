@@ -1,6 +1,13 @@
 from django.urls import path
 
-from .views import DashboardView, ListeningEventCreateView, SongStatsView
+from .views import (
+    DashboardView,
+    ListeningEventCreateView,
+    ListeningHistoryView,
+    RecentlyPlayedView,
+    SongStatsView,
+    TrendingView,
+)
 
 app_name = "analytics"
 
@@ -8,4 +15,7 @@ urlpatterns = [
     path("events/", ListeningEventCreateView.as_view(), name="event-create"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("songs/<int:song_id>/", SongStatsView.as_view(), name="song-stats"),
+    path("recently-played/", RecentlyPlayedView.as_view(), name="recently-played"),
+    path("trending/", TrendingView.as_view(), name="trending"),
+    path("history/", ListeningHistoryView.as_view(), name="history"),
 ]

@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Shared application layout (WBS-1.5).
+
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';

@@ -1,3 +1,5 @@
+// Owner: B (Lara Doğan). Authentication layout (WBS-1.5).
+
 import { Link, Outlet } from 'react-router-dom';
 import { paths } from '../app/paths';
 import { Brand } from '../components/Brand';

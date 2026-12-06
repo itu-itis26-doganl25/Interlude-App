@@ -2,8 +2,9 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import status
+from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.pagination import CursorPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -12,11 +13,13 @@ from rest_framework.views import APIView
 
 from apps.catalogue.models import Song
 
-from . import services
+from . import discovery, services
 from .models import ListeningEvent
 from .permissions import IsMusician
 from .serializers import (
     DashboardSerializer,
+    DiscoverySongSerializer,
+    HistoryItemSerializer,
     ListeningEventSerializer,
     SongStatsSerializer,
     StatsQuerySerializer,
@@ -124,3 +127,41 @@ class SongStatsView(APIView):
             "plays_over_time": services.plays_over_time(songs, start, end, interval),
         }
         return Response(SongStatsSerializer(payload).data)
+
+
+class RecentlyPlayedView(APIView):
+    """FR-55: the requester's last 10 distinct playable songs, last played first."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=DiscoverySongSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        songs = discovery.recently_played(request.user)
+        return Response(DiscoverySongSerializer(songs, many=True).data)
+
+
+class TrendingView(APIView):
+    """FR-56: "Trending this week" — top 10 published songs by plays in the last 7 days."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=DiscoverySongSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        return Response(DiscoverySongSerializer(discovery.trending(), many=True).data)
+
+
+class HistoryPagination(CursorPagination):
+    ordering = ("-created_at", "-id")
+
+
+class ListeningHistoryView(generics.ListAPIView):
+    """WBS-7.3: every listen of the requester, newest first, cursor-paginated."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = HistoryItemSerializer
+    pagination_class = HistoryPagination
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation
+            return ListeningEvent.objects.none()
+        return discovery.history(self.request.user)
