@@ -3,6 +3,9 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '../../app/paths';
 import { useSession } from '../../auth/SessionContext';
+import { usePlayer } from '../player/PlayerContext';
+import { playlistToTracks } from '../player/queue';
+
 import {
   playlistApi,
   playlistErrorMessage,
@@ -35,6 +38,7 @@ export function PlaylistDetailPage() {
 function PlaylistDetails({ id }: { id: number }) {
   const navigate = useNavigate();
   const { session } = useSession();
+  const player = usePlayer();
 
   const [playlist, setPlaylist] = useState<PlaylistDetail | null>(null);
   const [name, setName] = useState('');
@@ -175,6 +179,7 @@ function PlaylistDetails({ id }: { id: number }) {
   }
 
   const playableIds = getPlayableSongIds(playlist.items);
+  const playableTracks = playlistToTracks(playlist.items);
 
   const orderedItems = [...playlist.items].sort(
     (a, b) => a.position - b.position,
@@ -199,8 +204,8 @@ function PlaylistDetails({ id }: { id: number }) {
       <div className="playlist-form-row">
         <button
           className="playlist-button"
-          disabled
-          title="Playback will be enabled with the music player."
+          disabled={playableTracks.length === 0}
+          onClick={() => player.playTracks(playableTracks)}
         >
           Play playlist
         </button>
@@ -213,7 +218,9 @@ function PlaylistDetails({ id }: { id: number }) {
         </button>
       </div>
 
-      <p>Playlist playback will be available with the music player.</p>
+      {playableTracks.length === 0 && (
+        <p>No playable songs in this playlist.</p>
+      )}
 
       {isOwner && (
         <div className="playlist-panel">
