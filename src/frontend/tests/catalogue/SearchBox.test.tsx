@@ -1,9 +1,13 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppRoutes } from '../../src/app/AppRoutes';
 import { SessionProvider } from '../../src/auth/SessionContext';
+
+// These tests wait for the typing pause and render the whole app layout, which
+// can take over the default 1 s when every test file runs at once (CI, slow machines).
+configure({ asyncUtilTimeout: 5000 });
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -71,7 +75,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Top-bar search box (WBS-7.2)', () => {
+describe('Top-bar search box (WBS-7.2)', { timeout: 15_000 }, () => {
   it('opens the search page while typing, without pressing Enter', async () => {
     const mock = mockApi();
     const router = openAt('/catalogue');

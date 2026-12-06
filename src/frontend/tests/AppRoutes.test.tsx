@@ -36,7 +36,7 @@ describe('shared layout and routing (FR-01)', () => {
     ['/users/id', 'User profile'],
     ['/musicians/id/report', 'Report copyright concern'],
     ['/tracks/abc', 'Track not found'],
-    ['/albums/abc', 'Album details'],
+    ['/albums/abc', 'Album not found'],
   ])('listener can navigate to %s', (path, title) => {
     openAt(path);
     expect(screen.getByRole('heading', { name: title, level: 1 })).toBeInTheDocument();

@@ -1,5 +1,6 @@
 // Owner: A (Şevval). Building blocks shared by the catalogue pages (WBS-7.2).
 
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
@@ -14,9 +15,14 @@ export function Cover({ src, alt = '', icon = 'music', size = 'md' }: {
   icon?: IconName;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
+  // A cover that can't be loaded (expired link, storage down) falls back to the icon.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = src && src !== failedSrc;
   return (
     <span className={`cat-cover cat-cover-${size}`}>
-      {src ? <img src={src} alt={alt} loading="lazy" /> : <Icon name={icon} aria-hidden="true" />}
+      {showImage
+        ? <img src={src} alt={alt} loading="lazy" onError={() => setFailedSrc(src)} />
+        : <Icon name={icon} aria-hidden="true" />}
     </span>
   );
 }
@@ -35,6 +41,8 @@ export interface SongRowData {
   cover: string | null;
   duration_seconds: number | null;
   track_number?: number | null;
+  /** Only full song objects have it; false marks the owner's draft. */
+  is_published?: boolean;
 }
 
 /** One song in a list. `index` shows a number (album track or position) instead of the cover. */
@@ -49,7 +57,10 @@ export function SongRow({ song, index, showAlbum = true }: {
         ? <span className="cat-song-index">{index}</span>
         : <Cover src={song.cover} size="sm" />}
       <div className="cat-song-main">
-        <Link className="cat-song-title" to={links.track(String(song.id))}>{song.title}</Link>
+        <span className="cat-song-title-line">
+          <Link className="cat-song-title" to={links.track(String(song.id))}>{song.title}</Link>
+          {song.is_published === false && <span className="cat-draft-tag cat-draft-tag-sm">Draft</span>}
+        </span>
         <ArtistLink artist={song.artist} />
       </div>
       {showAlbum && (
