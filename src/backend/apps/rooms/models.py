@@ -1,7 +1,9 @@
 """
 Owner: D (Kağan). Listening rooms — WBS-9.1 (create, list, join, leave).
 
-Capacity, private rooms and search (WBS-9.3), presence over WebSocket
+Access and capacity (WBS-9.3): public rooms are listed and open to anyone;
+private rooms are invite-only (invite_token) and, with auto_approve off, each
+joiner waits for the host's approval (JoinRequest). Presence over WebSocket
 (WBS-10.1) and synchronized playback (WBS-11.2) build on these models.
 """
 from django.conf import settings
@@ -16,6 +18,12 @@ class Room(models.Model):
     current_song = models.ForeignKey(
         "catalogue.Song", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # Private rooms never appear in the room list; the invite token is the
+    # only way in (FR-50, FR-57). Public rooms have no token.
+    is_private = models.BooleanField(default=False)
+    invite_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    # Private rooms only: off means the host approves each joiner (FR-65).
+    auto_approve = models.BooleanField(default=True)
     # Closed rooms are kept (not deleted) so listening events can still point at them.
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -46,3 +54,43 @@ class RoomParticipant(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} in {self.room}"
+
+
+class RoomConnection(models.Model):
+    """
+    One open WebSocket to a room (WBS-10.1). A participant is "online" while
+    they have at least one; a user can have several (web tab and phone).
+    Rows are removed when the socket closes.
+    """
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="connections")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_connections"
+    )
+    channel_name = models.CharField(max_length=255, unique=True)
+    connected_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.user} connected to {self.room}"
+
+
+class JoinRequest(models.Model):
+    """
+    Someone with the invite asking to join a private room whose host approves
+    each joiner (WBS-9.3, FR-65). Deleted once decided or cancelled.
+    """
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="join_requests")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_join_requests"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["room", "user"], name="rooms_unique_join_request"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} asks to join {self.room}"

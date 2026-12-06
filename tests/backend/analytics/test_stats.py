@@ -11,6 +11,7 @@ from apps.catalogue.models import Song
 
 pytestmark = pytest.mark.django_db
 DASHBOARD = "/api/analytics/dashboard/"
+PLAY = ListeningEvent.EventType.PLAY
 SKIP = ListeningEvent.EventType.SKIP
 COMPLETE = ListeningEvent.EventType.COMPLETE
 
@@ -24,20 +25,26 @@ def song_url(song_id: int) -> str:
 
 @pytest.fixture
 def catalogue(musician, other_musician, listener, make_song, make_event):
-    """Known dataset: A=3 plays, B=1 play, C=0 plays; plus noise that must not count."""
+    """
+    Known dataset (FR-36: a play = `complete`, or `skip` at >= 30 s):
+    A = 3 plays (2 on D1, 1 on D3), B = 1 play (D2), C = 0; plus noise that must not count.
+    """
     a = make_song(musician, "Alpha")
     b = make_song(musician, "Beta")
     c = make_song(musician, "Gamma")
     foreign = make_song(other_musician, "Foreign")
 
     for day in (D1, D1, D3):
-        make_event(a, listener, on=day)
-    make_event(a, listener, SKIP, on=D1)
+        make_event(a, listener, PLAY, on=day)  # starts are never counted
+    make_event(a, listener, COMPLETE, on=D1)
+    make_event(a, listener, SKIP, on=D1, position=45)
+    make_event(a, listener, SKIP, on=D1, position=10)  # under 30 s
     make_event(a, listener, COMPLETE, on=D3)
-    make_event(b, listener, on=D2)
-    make_event(b, listener, SKIP, on=D2)
-    make_event(foreign, listener, on=D1)  # other musician's track
-    make_event(a, listener, on=date(2026, 10, 15))  # outside range
+    make_event(b, listener, SKIP, on=D2, position=30)  # exactly 30 s counts
+    make_event(b, listener, SKIP, on=D2, position=29)
+    make_event(c, listener, PLAY, on=D2)
+    make_event(foreign, listener, COMPLETE, on=D1)  # other musician's track
+    make_event(a, listener, COMPLETE, on=date(2026, 10, 15))  # outside range
     return {"a": a, "b": b, "c": c, "foreign": foreign}
 
 
@@ -49,8 +56,8 @@ def test_dashboard_counts_and_ranking_match_known_dataset(api_client, musician, 
     assert data["range"] == {**RANGE, "interval": "day", "tz": "Europe/Istanbul"}
     assert data["total_plays"] == 4
     assert [(t["title"], t["plays"], t["skips"], t["completions"]) for t in data["tracks"]] == [
-        ("Alpha", 3, 1, 1),
-        ("Beta", 1, 1, 0),
+        ("Alpha", 3, 2, 2),
+        ("Beta", 1, 2, 0),
         ("Gamma", 0, 0, 0),
     ]
     assert [t["title"] for t in data["top_tracks"]] == ["Alpha", "Beta"]
@@ -158,8 +165,8 @@ def test_song_stats_for_own_track(api_client, musician, catalogue):
         "song_id": catalogue["a"].id,
         "title": "Alpha",
         "plays": 3,
-        "skips": 1,
-        "completions": 1,
+        "skips": 2,
+        "completions": 2,
     }
     assert sum(p["plays"] for p in data["plays_over_time"]) == 3
 
@@ -187,7 +194,7 @@ def test_dashboard_query_count_does_not_grow_with_tracks(
     api_client, musician, listener, make_song, make_event, django_assert_max_num_queries
 ):
     for i in range(10):
-        make_event(make_song(musician, f"Song {i}"), listener, on=D1)
+        make_event(make_song(musician, f"Song {i}"), listener, COMPLETE, on=D1)
     api_client.force_authenticate(musician)
 
     with django_assert_max_num_queries(4):
@@ -217,7 +224,7 @@ def test_days_are_bucketed_in_local_time(api_client, musician, listener, make_so
         datetime.combine(D2, time(23, 30), tzinfo=tz),  # last minutes of Nov 3
         datetime.combine(D3, time(0, 30), tzinfo=tz),  # first minutes of Nov 4
     ):
-        event = make_event(song, listener)
+        event = make_event(song, listener, COMPLETE)
         ListeningEvent.objects.filter(pk=event.pk).update(created_at=local)
     api_client.force_authenticate(musician)
 
@@ -228,3 +235,27 @@ def test_days_are_bucketed_in_local_time(api_client, musician, listener, make_so
         {"period": "2026-11-04", "plays": 1},
     ]
     assert data["total_plays"] == 2
+
+
+@pytest.mark.parametrize(
+    ("event_type", "position", "counted"),
+    [
+        (PLAY, 0, False),  # a start alone is not a play
+        (PLAY, 120, False),
+        (SKIP, 29, False),
+        (SKIP, 30, True),
+        (COMPLETE, 0, True),  # tracks shorter than 30 s still count when completed
+    ],
+)
+def test_a_play_counts_only_after_30_seconds_or_completion(
+    api_client, musician, listener, make_song, make_event, event_type, position, counted
+):
+    """FR-36 / Project Plan v4: "a play counts only once a listen reaches 30 s or completes"."""
+    song = make_song(musician)
+    make_event(song, listener, event_type, on=D1, position=position)
+    api_client.force_authenticate(musician)
+
+    data = api_client.get(song_url(song.id), RANGE).json()
+
+    assert data["track"]["plays"] == int(counted)
+    assert sum(p["plays"] for p in data["plays_over_time"]) == int(counted)

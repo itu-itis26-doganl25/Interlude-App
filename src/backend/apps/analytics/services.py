@@ -1,8 +1,12 @@
 """
 Aggregation of listening events into musician statistics (FR-36, FR-37, FR-38).
 
+A play counts only once a listen completes or reaches 30 seconds (FR-36, Project
+Plan v4): a `complete` event, or a `skip` event at `position_seconds >= 30`. A
+`play` event only marks the start of a listen and is never counted on its own.
+
 Everything returned here is an aggregate: no function exposes which user listened
-(NFR-18, FR-39). Callers are responsible for restricting `songs` to the requesting
+(NFR-14, FR-39). Callers are responsible for restricting `songs` to the requesting
 musician's own tracks.
 """
 
@@ -20,6 +24,17 @@ from .models import ListeningEvent
 
 EventType = ListeningEvent.EventType
 TOP_TRACKS_LIMIT = 5
+MIN_PLAY_SECONDS = 30  # FR-36
+
+
+def counted_play(prefix: str = "") -> Q:
+    """Events that count as a play; `prefix` is the lookup path from the queried model."""
+    return Q(**{f"{prefix}event_type": EventType.COMPLETE}) | Q(
+        **{
+            f"{prefix}event_type": EventType.SKIP,
+            f"{prefix}position_seconds__gte": MIN_PLAY_SECONDS,
+        }
+    )
 
 
 class Interval(str, Enum):
@@ -56,16 +71,17 @@ def track_stats(songs: QuerySet[Song], start: date, end: date) -> list[TrackStat
     lower, upper = _bounds(start, end)
     in_range = Q(listening_events__created_at__gte=lower, listening_events__created_at__lt=upper)
 
-    def count(event_type: str) -> Count:
-        return Count(
-            "listening_events", filter=in_range & Q(listening_events__event_type=event_type)
-        )
+    def count(condition: Q) -> Count:
+        return Count("listening_events", filter=in_range & condition)
+
+    def of_type(event_type: str) -> Q:
+        return Q(listening_events__event_type=event_type)
 
     rows = (
         songs.annotate(
-            plays=count(EventType.PLAY),
-            skips=count(EventType.SKIP),
-            completions=count(EventType.COMPLETE),
+            plays=count(counted_play("listening_events__")),
+            skips=count(of_type(EventType.SKIP)),
+            completions=count(of_type(EventType.COMPLETE)),
         )
         .order_by("-plays", "title", "id")
         .values_list("id", "title", "plays", "skips", "completions")
@@ -100,7 +116,7 @@ def plays_over_time(
     """Play counts per period, with empty periods filled in so charts stay continuous."""
     counts = dict(
         events_between(start, end)
-        .filter(song__in=songs, event_type=EventType.PLAY)
+        .filter(counted_play(), song__in=songs)
         .annotate(
             period=Trunc(
                 "created_at",

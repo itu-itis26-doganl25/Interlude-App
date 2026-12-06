@@ -74,13 +74,15 @@ class TestCreate:
     def test_blank_name_is_rejected(self, listener, name):
         response = client_for(listener).post(ROOMS, {"name": name}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert "name" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "name" + ":" in response.json()["error"]["message"]
         assert not Room.objects.exists()
 
     def test_too_long_name_is_rejected(self, listener):
         response = client_for(listener).post(ROOMS, {"name": "x" * 101}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert "name" in response.json()
+        assert response.json()["error"]["code"] == "validation_error"
+        assert "name" + ":" in response.json()["error"]["message"]
 
 
 # --------------------------------------------------------------------------
@@ -129,7 +131,7 @@ class TestListAndJoin:
         client_for(listener).post(leave(room["id"]))
         response = client_for(musician).post(join(room["id"]))
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert "no longer available" in response.json()["detail"]
+        assert "no longer available" in response.json()["error"]["message"]
 
     def test_room_page_lists_participants_in_join_order(self, listener, musician, friend):
         room = create_room(listener)

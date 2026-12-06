@@ -129,7 +129,8 @@ def test_position_beyond_track_end_is_rejected(api_client, listener, musician, m
     api_client.force_authenticate(listener)
     response = api_client.post(URL, payload(song, position_seconds=181), format="json")
     assert response.status_code == 400
-    assert "position_seconds" in response.data
+    assert response.data["error"]["code"] == "validation_error"
+    assert "position_seconds" + ":" in response.data["error"]["message"]
 
 
 def test_event_spam_is_throttled(api_client, listener, musician, make_song, monkeypatch):
