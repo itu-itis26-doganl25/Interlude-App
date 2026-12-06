@@ -1,22 +1,13 @@
-import { Route, useSearchParams } from 'react-router-dom';
+import { Route } from 'react-router-dom';
 import { paths } from '../../app/paths';
 import { FeaturePlaceholder } from '../../components/FeaturePlaceholder';
 import { CataloguePage } from './CataloguePage';
-
-function SearchPlaceholder() {
-  const [params] = useSearchParams();
-  const query = params.get('q')?.trim();
-  return (
-    <FeaturePlaceholder label="DISCOVER" title="Search music" icon="search"
-      description={query ? `Searching for “${query}”` : 'Discover songs, albums and artists.'}
-      detail="The catalogue owner will connect this route to the search API, with result, empty and loading states." />
-  );
-}
+import { SearchPage } from './SearchPage';
 
 // Ownership: catalogue/streaming developer. Replace temporary page elements here.
 export const catalogueRoutes = [
   <Route key="catalogue" path={paths.catalogue} element={<CataloguePage />} />,
-  <Route key="search" path={paths.search} element={<SearchPlaceholder />} />,
+  <Route key="search" path={paths.search} element={<SearchPage />} />,
   <Route key="track" path={paths.track} element={
     <FeaturePlaceholder label="NOW PLAYING" title="Track details" icon="headphones"
       description="Track metadata and playback live here."

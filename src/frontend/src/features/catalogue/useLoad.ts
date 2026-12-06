@@ -6,11 +6,15 @@ import { ApiError } from '../../lib/api/client';
 export type Loadable<T> =
   | { status: 'loading' }
   | { status: 'error'; message: string; notFound: boolean }
-  | { status: 'ready'; data: T };
+  /** `refreshing`: a newer request is on its way; `data` is the previous answer. */
+  | { status: 'ready'; data: T; refreshing: boolean };
 
 /**
  * Runs `load` whenever `key` changes and ignores answers that arrive after a
  * newer request started (fast typing, quick paging).
+ *
+ * While a new request runs, the previous results stay on screen (marked
+ * `refreshing`) instead of flashing a loading message on every keystroke.
  */
 export function useLoad<T>(load: () => Promise<T>, key: string): [Loadable<T>, () => void] {
   const [state, setState] = useState<Loadable<T>>({ status: 'loading' });
@@ -18,9 +22,11 @@ export function useLoad<T>(load: () => Promise<T>, key: string): [Loadable<T>, (
 
   useEffect(() => {
     let active = true;
-    setState({ status: 'loading' });
+    setState((current) => (current.status === 'ready'
+      ? { ...current, refreshing: true }
+      : { status: 'loading' }));
     load()
-      .then((data) => { if (active) setState({ status: 'ready', data }); })
+      .then((data) => { if (active) setState({ status: 'ready', data, refreshing: false }); })
       .catch((err: unknown) => {
         if (!active) return;
         setState({

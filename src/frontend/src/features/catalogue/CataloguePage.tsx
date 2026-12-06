@@ -177,13 +177,13 @@ function SongResults({ filter, genre, sort, page, onPage }: {
     return <EmptyState>{filter || genre ? 'No songs match these filters.' : 'No songs have been published yet.'}</EmptyState>;
   }
   return (
-    <>
+    <div className="cat-results" aria-busy={state.refreshing}>
       <p className="cat-count">{count} {count === 1 ? 'song' : 'songs'}</p>
       <SongList label="Songs">
         {results.map((song) => <SongRow key={song.id} song={song} />)}
       </SongList>
       <Pager page={page} total={totalPages(count)} hasPrevious={!!previous} hasNext={!!next} onPage={onPage} />
-    </>
+    </div>
   );
 }
 
@@ -206,12 +206,12 @@ function AlbumResults({ filter, sort, page, onPage }: {
     return <EmptyState>{filter ? 'No albums match this filter.' : 'No albums have been released yet.'}</EmptyState>;
   }
   return (
-    <>
+    <div className="cat-results" aria-busy={state.refreshing}>
       <p className="cat-count">{count} {count === 1 ? 'album' : 'albums'}</p>
       <div className="cat-album-grid">
         {results.map((album) => <AlbumCard key={album.id} album={album} />)}
       </div>
       <Pager page={page} total={totalPages(count)} hasPrevious={!!previous} hasNext={!!next} onPage={onPage} />
-    </>
+    </div>
   );
 }

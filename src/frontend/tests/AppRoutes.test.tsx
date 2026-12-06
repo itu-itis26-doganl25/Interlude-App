@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../src/app/AppRoutes';
 import { SessionProvider } from '../src/auth/SessionContext';
 import type { AccountRole, Session } from '../src/auth/SessionContext';
@@ -43,8 +43,13 @@ describe('shared layout and routing (FR-01)', () => {
   });
 
   it('preserves search parameters', () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
     openAt('/search?q=indie%20rock');
-    expect(screen.getByText(/Searching for “indie rock”/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Search music', level: 1 })).toBeInTheDocument();
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(new URL(url, 'http://test').searchParams.get('q')).toBe('indie rock');
+    vi.unstubAllGlobals();
   });
 
   it('hides musician dashboard from listener navigation and redirects direct access', () => {

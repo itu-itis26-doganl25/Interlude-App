@@ -28,6 +28,10 @@
 .cat-select select { min-width: 150px; text-transform: none; letter-spacing: 0; }
 
 /* States */
+/* Old results stay visible, dimmed, while new ones load (no flashing). */
+.cat-results, .cat-search-sections { transition: opacity .15s; }
+[aria-busy="true"].cat-results,
+[aria-busy="true"].cat-search-sections { opacity: .55; pointer-events: none; }
 .cat-count { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
 .cat-state { padding: 28px 0; font-size: 13px; margin: 0; }
 .cat-state-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: #f3c3c3; }
@@ -79,3 +83,20 @@
   .cat-song-row { grid-template-columns: 42px minmax(0, 1fr) 46px; }
   .cat-song-album, .cat-song-genre { display: none; }
 }
+
+/* Search page */
+.cat-visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.cat-search-sections { display: flex; flex-direction: column; gap: 34px; }
+.cat-search-section h2 { font-size: 18px; letter-spacing: -.02em; margin: 0 0 12px; }
+.cat-section-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.cat-section-header .text-link { margin-top: 0; }
+.cat-back { margin: 0 0 14px; }
+.cat-person-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.cat-person { display: flex; align-items: center; gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.cat-person:hover { background: rgba(176, 149, 246, .06); }
+.cat-person-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }
+.cat-person-main .cat-song-title { font-size: 13px; }
+.cat-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: #29243e; color: #c4a9ff; }

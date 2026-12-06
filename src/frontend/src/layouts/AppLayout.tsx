@@ -1,26 +1,18 @@
 // Owner: B (Lara Doğan). Shared application layout (WBS-1.5).
 
 import { useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { paths, links } from '../app/paths';
+import { Link, Outlet } from 'react-router-dom';
+import { paths } from '../app/paths';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
 import { PlayerBar } from '../components/PlayerBar';
+import { useSearchBox } from '../features/catalogue/useSearchBox';
 
 export function AppLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const navigate = useNavigate();
-
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const query = searchQuery.trim();
-    if (query) navigate(links.search(query));
-    else navigate(paths.search);
-    setMobileNavOpen(false);
-  }
+  // Search as you type (WBS-7.2, owner A); Enter still searches straight away.
+  const searchBox = useSearchBox(() => setMobileNavOpen(false));
 
   return (
     <div className="app-shell">
@@ -55,13 +47,13 @@ export function AppLayout() {
           >
             <Icon name={mobileNavOpen ? 'close' : 'menu'} />
           </button>
-          <form className="search-form" role="search" onSubmit={handleSearch}>
+          <form className="search-form" role="search" onSubmit={searchBox.onSubmit}>
             <Icon name="search" />
             <input
               aria-label="Search music"
               placeholder="Search for music, artists, albums..."
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              value={searchBox.text}
+              onChange={(event) => searchBox.onChange(event.target.value)}
             />
             <button className="search-submit" type="submit">Search</button>
           </form>
