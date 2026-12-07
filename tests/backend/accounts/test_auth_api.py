@@ -176,3 +176,80 @@ def test_token_logout_blacklists_refresh_token(api, elif_user):
     assert response.status_code == status.HTTP_200_OK
     reused = api.post(reverse("auth:token-refresh"), {"refresh": tokens["refresh"]}, format="json")
     assert reused.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+# --- mobile contract (WBS-2.1 v4, WBS-14.3): display names, e-mail token login ---
+
+
+def test_register_with_display_name_only_generates_username(api):
+    response = api.post(
+        reverse("auth:register"),
+        {"display_name": "Melis Şahin", "email": "Melis.Sahin@example.com",
+         "password": PW, "role": "listener"},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.data["username"] == "melis.sahin"
+    assert response.data["display_name"] == "Melis Şahin"
+    assert "access" not in response.data  # the app calls token/ next
+
+
+def test_generated_username_skips_taken_names(api, elif_user):
+    response = api.post(
+        reverse("auth:register"),
+        {"email": "elif@other.com", "password": PW, "role": "listener"},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.data["username"] == "elif2"  # "elif" belongs to elif_user
+
+
+def test_display_name_is_optional_and_defaults_to_username(api):
+    response = register(api)
+
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.data["display_name"] == "mert"
+
+
+@pytest.mark.parametrize("display_name", ["M", "x" * 41, ""])
+def test_register_rejects_bad_display_name(api, display_name):
+    response = register(api, display_name=display_name)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["error"]["code"] == "validation_error"
+    assert "display_name:" in response.data["error"]["message"]
+
+
+def test_display_names_are_not_unique(api, elif_user):
+    elif_user.display_name = "Mert"
+    elif_user.save()
+
+    assert register(api, display_name="Mert").status_code == status.HTTP_201_CREATED
+
+
+def test_token_login_with_email_returns_tokens_and_user(api, elif_user):
+    response = get_tokens(api, username="ELIF@example.com")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert {"access", "refresh", "user"} <= response.data.keys()
+    assert response.data["user"]["username"] == "elif"
+
+
+def test_me_has_the_fields_the_mobile_app_shows(api, elif_user):
+    api.force_authenticate(elif_user)
+
+    data = api.get(reverse("auth:me")).data
+
+    assert data["display_name"] == "elif"
+    assert data["avatar_url"] is None
+    assert data["created_at"]
+
+
+def test_refresh_token_lasts_30_days(api, elif_user):
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    token = RefreshToken(get_tokens(api).data["refresh"])
+
+    assert token["exp"] - token["iat"] == 30 * 24 * 60 * 60
