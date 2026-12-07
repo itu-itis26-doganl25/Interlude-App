@@ -13,10 +13,11 @@ One section, paginated: the "See all" pages and the user search screens.
 
     GET /api/search/?q=blue&type=user&page=2&page_size=20
 
-    type is one of song, album, artist, room, user. Returns the usual
+    type is one of song, album, artist, room, user, person. Returns the usual
     page-number shape {count, next, previous, results}. User search (WBS-4.7,
-    web and mobile) uses type=user; follow state is added to user results once
-    the Follow API (WBS-4.3) exists.
+    web and mobile) uses type=person (listeners and musicians, optional
+    role=listener|musician); the caller is left out of user and person results.
+    Artist, user and person rows carry is_following for the logged-in caller.
 
 Matching works like the list endpoints' ?search=: every word must appear
 (case-insensitive) in at least one of the section's fields. Exact name
@@ -25,6 +26,18 @@ matches come first, then names starting with the query, then the rest.
 Visibility: songs go through Song.objects.visible_to (published, plus your
 own drafts; admins see all). Albums follow the same rule through their songs.
 """
+
+# --- UI ve mobil entegrasyon notları (kullanıcı arama: WBS-4.7, WBS-14.3) ---
+# Kullanıcı arama ekranı: GET /api/search/?q=<metin>&type=person[&role=listener|musician]
+#   - Sonuç sayfalı; satır alanları: id, username, display_name, avatar_url, role,
+#     is_following. E-posta hiç dönmez. Mobil userService.searchUsers bunu User[]'a çevirir.
+#   - Arayan kişi sonuçtan çıkarılır; Follow düğmesi için ayrıca istek gerekmez,
+#     is_following ile başlangıç durumu hazırdır (düğme follow/ uç noktasını kullanır).
+#   - Boş q boş sayfa döner (hata değil): ekranda "yazmaya başla" durumu göster.
+#     q en çok 100 karakter; yazarken istek yağmaması için ~300 ms debounce öner.
+#   - Genel arama sayfası için type vermeden çağır; users ve artists bölümleri de
+#     is_following taşır. type=person yalnızca "Find people" ekranı içindir.
+#   - Sıralama: tam eşleşme, önek eşleşmesi, kalanlar (kullanıcı adına göre).
 from functools import reduce
 from operator import and_, or_
 
@@ -37,6 +50,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import Role
+from apps.accounts.serializers import avatar_url
+from apps.profiles.services import follow_state
 from apps.rooms.models import Room
 from apps.rooms.serializers import RoomSongSerializer, RoomUserSerializer
 
@@ -101,22 +117,34 @@ class AlbumResultSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ArtistResultSerializer(serializers.ModelSerializer):
+class PersonResultSerializer(serializers.ModelSerializer):
+    """
+    A person row: public fields only, never the e-mail. `is_following` is whether the
+    caller follows them (always false when not logged in); the query annotates it.
+    """
+
+    avatar_url = serializers.SerializerMethodField()
+    is_following = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "display_name", "avatar_url", "role", "is_following"]
+        read_only_fields = fields
+
+    def get_avatar_url(self, user) -> str | None:
+        return avatar_url(user, self.context.get("request"))
+
+
+class ArtistResultSerializer(PersonResultSerializer):
     song_count = serializers.IntegerField(read_only=True)
 
-    class Meta:
-        model = User
-        fields = ["id", "username", "song_count"]
+    class Meta(PersonResultSerializer.Meta):
+        fields = [*PersonResultSerializer.Meta.fields, "song_count"]
         read_only_fields = fields
 
 
-class UserResultSerializer(serializers.ModelSerializer):
-    """Public fields only: never email, names or anything else from the account."""
-
-    class Meta:
-        model = User
-        fields = ["id", "username"]
-        read_only_fields = fields
+class UserResultSerializer(PersonResultSerializer):
+    pass
 
 
 class RoomResultSerializer(serializers.ModelSerializer):
@@ -215,6 +243,7 @@ def search_artists(query, user):
         .annotate(
             song_count=Count("songs", filter=Q(songs__is_published=True)),
             rank=match_rank("username", query),
+            is_following=follow_state(user),
         )
         .order_by("rank", "-song_count", "username", "id")
     )
@@ -239,13 +268,34 @@ def search_rooms(query, user):
     )
 
 
+def without_caller(users, user):
+    """Nobody searches for themselves (they cannot follow themselves either)."""
+    return users.exclude(pk=user.pk) if user.is_authenticated else users
+
+
 def search_users(query, user):
-    """Listener profiles (musicians are in "artists"; admins and deactivated accounts hidden)."""
+    """
+    Listener profiles (musicians are in "artists"; admins and deactivated accounts hidden),
+    without the caller.
+    """
     return (
-        User.objects.listeners()
-        .filter(is_active=True)
+        without_caller(User.objects.listeners().filter(is_active=True), user)
         .filter(matches(query, ["username"]))
-        .annotate(rank=match_rank("username", query))
+        .annotate(rank=match_rank("username", query), is_following=follow_state(user))
+        .order_by("rank", "username", "id")
+    )
+
+
+def search_people(query, user, role=None):
+    """
+    Listeners and musicians together, for the app's user search (WBS-4.7). `role` narrows
+    it to one of them. Matches the username or the display name; without the caller.
+    """
+    roles = [role] if role else [Role.LISTENER, Role.MUSICIAN]
+    return (
+        without_caller(User.objects.filter(is_active=True, role__in=roles), user)
+        .filter(matches(query, ["username", "display_name"]))
+        .annotate(rank=match_rank("username", query), is_following=follow_state(user))
         .order_by("rank", "username", "id")
     )
 
@@ -259,6 +309,9 @@ SECTIONS = {
     "users": (search_users, UserResultSerializer),
 }
 
+# Only with ?type=person (never in the overview): listeners and musicians in one list.
+PEOPLE = (search_people, PersonResultSerializer)
+
 # ?type= value -> section (singular in the query, plural as response keys)
 TYPES = {
     "song": "songs",
@@ -266,6 +319,7 @@ TYPES = {
     "artist": "artists",
     "room": "rooms",
     "user": "users",
+    "person": "people",
 }
 
 
@@ -278,6 +332,7 @@ class CombinedSearchParams(serializers.Serializer):
         required=False, default=DEFAULT_LIMIT, min_value=1, max_value=MAX_LIMIT
     )
     type = serializers.ChoiceField(choices=list(TYPES), required=False)
+    role = serializers.ChoiceField(choices=[Role.LISTENER, Role.MUSICIAN], required=False)
 
 
 # --------------------------------------------------------------------------
@@ -302,7 +357,12 @@ class CombinedSearchView(APIView):
             ),
             OpenApiParameter(
                 "type", str, enum=list(TYPES),
-                description="Return only this section, paginated.",
+                description="Return only this section, paginated. `person` lists listeners "
+                "and musicians together (the app's user search).",
+            ),
+            OpenApiParameter(
+                "role", str, enum=["listener", "musician"],
+                description="With `type=person`: only listeners or only musicians.",
             ),
             OpenApiParameter("page", int, description="Page number (with `type`)."),
             OpenApiParameter(
@@ -319,9 +379,10 @@ class CombinedSearchView(APIView):
         context = {"request": request}
 
         if section:
-            build, serializer_class = SECTIONS[section]
+            build, serializer_class = SECTIONS.get(section) or PEOPLE
+            options = {"role": params.validated_data.get("role")} if section == "people" else {}
             # An empty search gives an empty page, like the overview.
-            queryset = build(query, request.user) if query else []
+            queryset = build(query, request.user, **options) if query else []
             paginator = self.pagination_class()
             page = paginator.paginate_queryset(queryset, request, view=self)
             data = serializer_class(page, many=True, context=context).data

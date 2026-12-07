@@ -40,6 +40,39 @@ class PersonSerializer(serializers.ModelSerializer):
         return avatar_url(user, self.context.get("request"))
 
 
+class PersonCardSerializer(PersonSerializer):
+    """A person in a list: the public card plus whether the caller follows them (WBS-4.3)."""
+
+    is_following = serializers.BooleanField(read_only=True)
+
+    class Meta(PersonSerializer.Meta):
+        fields = (*PersonSerializer.Meta.fields, "is_following")
+        read_only_fields = fields
+
+
+def person_card(user, is_following, request) -> dict:
+    """The card of the person a follow row points to."""
+    return {
+        **PersonSerializer(user, context={"request": request}).data,
+        "is_following": bool(is_following),
+    }
+
+
+class FollowStateSerializer(serializers.Serializer):
+    is_following = serializers.BooleanField()
+    follower_count = serializers.IntegerField()
+
+
+class FriendSerializer(PersonCardSerializer):
+    """A friend: a person card plus what they are playing (always null for now)."""
+
+    now_playing = serializers.JSONField(allow_null=True, read_only=True)
+
+    class Meta(PersonCardSerializer.Meta):
+        fields = (*PersonCardSerializer.Meta.fields, "now_playing")
+        read_only_fields = fields
+
+
 def _file_url(field, request):
     if not field:
         return None
@@ -80,8 +113,9 @@ class AlbumCardSerializer(serializers.Serializer):
 
 class ProfileSerializer(serializers.Serializer):
     """
-    GET /api/profiles/{id}/. Every role gets user, bio, links and is_me;
-    listeners add recently_played, musicians add popular_songs and albums.
+    GET /api/profiles/{id}/. Every role gets user, bio, links, is_me and the follow
+    fields (follower_count, following_count, is_following); listeners add recently_played
+    and followed_artists, musicians add popular_songs and albums.
     """
 
     user = serializers.SerializerMethodField()
@@ -98,6 +132,10 @@ class ProfileSerializer(serializers.Serializer):
     def to_representation(self, user):
         data = super().to_representation(user)
         ctx = self.context
+        viewer = ctx["request"].user
+        data["follower_count"] = services.follower_count(user)
+        data["following_count"] = services.following_count(user)
+        data["is_following"] = services.is_following(viewer, user)
         if user.role == Role.MUSICIAN:
             data["popular_songs"] = PopularSongSerializer(
                 services.popular_songs(user), many=True, context=ctx
@@ -109,6 +147,10 @@ class ProfileSerializer(serializers.Serializer):
             data["recently_played"] = SongCardSerializer(
                 services.recently_played_songs(user), many=True, context=ctx
             ).data
+            data["followed_artists"] = [
+                person_card(artist, following, ctx["request"])
+                for artist, following in services.followed_artists(user, viewer)
+            ]
         return data
 
 
