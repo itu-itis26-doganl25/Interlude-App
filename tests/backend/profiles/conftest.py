@@ -51,6 +51,33 @@ def listener(db):
 
 
 @pytest.fixture
+def other_listener(db):
+    return _user("listener2")
+
+
+@pytest.fixture
+def third_listener(db):
+    return _user("listener3")
+
+
+@pytest.fixture
+def other_musician(db):
+    return _user("artist2", User.Role.MUSICIAN)
+
+
+@pytest.fixture
+def follow():
+    """`follow(a, b)`: a follows b. Imported lazily so the other profile tests still collect."""
+
+    def _follow(follower, followee):
+        from apps.profiles.models import Follow
+
+        return Follow.objects.create(follower=follower, followee=followee)
+
+    return _follow
+
+
+@pytest.fixture
 def api_client():
     return APIClient()
 
