@@ -2,16 +2,26 @@
 Fixtures for profile tests. The shared fixtures in src/backend/conftest.py do
 not reach tests/backend/, so they are declared here (same as analytics/).
 """
+from io import BytesIO
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.analytics.models import ListeningEvent
 from apps.catalogue.models import Album, Song
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+def _real_png() -> bytes:
+    """A real 8x8 PNG; the avatar validator opens the file, so fake bytes are rejected."""
+    buffer = BytesIO()
+    Image.new("RGB", (8, 8), "purple").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+PNG = _real_png()
 
 
 @pytest.fixture(autouse=True)

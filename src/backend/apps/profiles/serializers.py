@@ -5,7 +5,6 @@ Owner: Sudenaz. Profile view and edit (WBS-4.1, Mobile–Backend Contract "Profi
 import json
 from urllib.parse import urlsplit
 
-from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
@@ -13,22 +12,15 @@ from rest_framework import serializers
 
 from apps.accounts.models import Role, User
 from apps.accounts.serializers import UserSerializer, avatar_url
-from apps.catalogue.validators import validate_image_extension
+from apps.catalogue.validators import (
+    validate_image_content,
+    validate_image_extension,
+    validate_image_size,
+)
 
 from . import services
 
 MAX_LINKS = 5
-
-# The first bytes of each allowed image type. The extension alone can be faked,
-# so the file's content is checked too (contract: "check the real file type").
-IMAGE_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
-
-
-def looks_like_image(file) -> bool:
-    head = file.read(12)
-    file.seek(0)
-    is_webp = head[:4] == b"RIFF" and head[8:12] == b"WEBP"
-    return is_webp or head.startswith(IMAGE_SIGNATURES)
 
 
 # ---------- read side: small cards used inside a profile ----------
@@ -192,12 +184,8 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
     def validate_avatar(self, file):
         validate_image_extension(file)
-        if file.size > settings.MAX_IMAGE_UPLOAD_MB * 1024 * 1024:
-            raise serializers.ValidationError(
-                f"The image is too large (max {settings.MAX_IMAGE_UPLOAD_MB} MB)."
-            )
-        if not looks_like_image(file):
-            raise serializers.ValidationError("Upload a JPEG, PNG or WebP image.")
+        validate_image_size(file)
+        validate_image_content(file)
         return file
 
     def validate(self, attrs):
