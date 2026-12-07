@@ -3,7 +3,7 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Album, Song
+from .models import Album, Song, SongLike
 
 _UNSET = object()
 
@@ -47,6 +47,8 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
         queryset=Album.objects.all(), required=False, allow_null=True
     )
     album_title = serializers.CharField(source="album.title", read_only=True)
+    like_count = serializers.SerializerMethodField()
+    is_liked = serializers.SerializerMethodField()
 
     class Meta:
         model = Song
@@ -65,10 +67,18 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
             "mime_type",
             "rights_confirmed",
             "is_published",
+            "like_count",
+            "is_liked",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["file_size", "mime_type", "created_at", "updated_at"]
+        read_only_fields = [
+            "duration_seconds",
+            "file_size",
+            "mime_type",
+            "created_at",
+            "updated_at",
+        ]
         # The raw audio URL is never returned; playback goes through the
         # streaming endpoint (WBS-8.1), which issues time-limited URLs.
         extra_kwargs = {"audio_file": {"write_only": True}}
@@ -81,6 +91,26 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
         if isinstance(self.instance, Song):
             # Editing metadata must not require re-uploading the audio.
             self.fields["audio_file"].required = False
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_like_count(self, song) -> int:
+        """Annotated by Song.objects.with_like_info(); counted directly otherwise."""
+        annotated = getattr(song, "like_count", _UNSET)
+        if annotated is not _UNSET:
+            return annotated
+        return song.likes.count()
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_liked(self, song) -> bool:
+        """Whether the logged-in user likes this song (false when logged out)."""
+        annotated = getattr(song, "is_liked", _UNSET)
+        if annotated is not _UNSET:
+            return annotated
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not user.is_authenticated:
+            return False
+        return SongLike.objects.filter(song=song, user=user).exists()
 
     def _value(self, attrs, name):
         """The value after this request: the new one if sent, else the stored one."""
@@ -109,13 +139,6 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
-
-    def update(self, instance, validated_data):
-        if "audio_file" in validated_data:
-            # Recomputed from the new file in Song.save()
-            instance.file_size = None
-            instance.mime_type = ""
-        return super().update(instance, validated_data)
 
 
 class AlbumSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
@@ -153,3 +176,10 @@ class AlbumDetailSerializer(AlbumSerializer):
 
     class Meta(AlbumSerializer.Meta):
         fields = AlbumSerializer.Meta.fields + ["songs"]
+
+
+class SongLikeStatusSerializer(serializers.Serializer):
+    """Returned by like/unlike so the client can update the heart and the count."""
+
+    liked = serializers.BooleanField()
+    like_count = serializers.IntegerField()

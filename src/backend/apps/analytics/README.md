@@ -1,10 +1,10 @@
 # Analytics
 
 Owner: E (Efe Arda Demir). Records listening events from the players (WBS-12.1),
-serves aggregated statistics for the musician dashboard (WBS-12.2), discovery
-lists built from listening events (WBS-7.3) and the web helpers for the offline
+serves aggregated statistics for the musician dashboard and Studio (WBS-12.2), discovery
+lists and the browse feed (WBS-7.3), up-next recommendations (WBS-7.6) and the web helpers for the offline
 event buffer and playback recovery (WBS-12.3).
-Requirements: FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
+Requirements: FR-22, FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. Full schema: `/api/docs/` (tag `analytics`).
 
 ## Endpoints
 
@@ -13,9 +13,12 @@ Requirements: FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, NFR-14. 
 | POST | `/api/analytics/events/` | any logged-in user | Record a play / skip / complete event |
 | GET | `/api/analytics/dashboard/` | musician | Statistics for the requester's own tracks |
 | GET | `/api/analytics/songs/<song_id>/` | musician (track owner) | Statistics for one own track |
+| GET | `/api/analytics/studio/` | musician | Studio figures for own tracks, with the previous period |
 | GET | `/api/analytics/recently-played/` | any logged-in user | Own last 10 distinct songs |
 | GET | `/api/analytics/trending/` | any logged-in user | Top 10 songs of the last 7 days |
 | GET | `/api/analytics/history/` | any logged-in user | Own listens, newest first (cursor) |
+| GET | `/api/analytics/browse/` | any logged-in user | Live public rooms, trending and new releases in one response |
+| GET | `/api/analytics/up-next/` | any logged-in user | Up to 10 songs to play after a seed song |
 
 ### Recording an event (players: web, room, mobile)
 
@@ -78,6 +81,44 @@ GET /api/analytics/dashboard/?start=2026-11-01&end=2026-11-07
 - `401` when not logged in; listeners and other musicians' published tracks get
   `403`; unknown tracks and other musicians' drafts `404` (existence is not revealed). Responses contain only aggregates — no listener identifiers (NFR-14).
 
+### Studio figures (WBS-12.2, mobile Studio screen)
+
+Query param: `range` = `7d` | `30d` | `90d` (default `30d`; the ranges of the mobile
+Studio contract). The range is rolling and ends today (`Europe/Istanbul`); every
+figure also has `previous`, the same figure for the period of the same length just
+before.
+
+```json
+GET /api/analytics/studio/?range=7d
+{
+  "range": {"name": "7d", "start": "2026-11-30", "end": "2026-12-06",
+            "previous_start": "2026-11-23", "previous_end": "2026-11-29", "tz": "Europe/Istanbul"},
+  "plays":             {"value": 2,    "previous": 1},
+  "unique_listeners":  {"value": 2,    "previous": 1},
+  "listening_seconds": {"value": 250,  "previous": 200},
+  "completion_rate":   {"value": 25.0, "previous": 100.0},
+  "skip_rate":         {"value": 50.0, "previous": 0.0},
+  "room_plays":        {"value": 1,    "previous": 0},
+  "solo_plays":        {"value": 1,    "previous": 1}
+}
+```
+
+Definitions (Efe, 6 Dec 2026), all over the requester's own tracks:
+- `plays`: the play rule above; `room_plays` / `solo_plays` split them by whether the
+  listen happened in a room.
+- `unique_listeners`: distinct listeners with a counted play. Listens of deleted
+  accounts still count as plays, not as listeners.
+- `completion_rate` / `skip_rate`: `complete` / `skip` events per listen started
+  (`play` event), in percent with one decimal, at most 100; `null` when no listen
+  started.
+- `listening_seconds`: the track length for each `complete` (the reached position if
+  the length is unknown) plus the reached position for each `skip`. Seeking moves the
+  position, so this is an estimate.
+- Like counts follow once the Like model (WBS-5.2) is merged. New followers come from
+  the follow API (WBS-4.3); listener countries are not collected. Top songs and plays
+  over time: `dashboard/`.
+- `400` for an unknown `range`; `401` / `403` as for the dashboard.
+
 ### Discovery (WBS-7.3, FR-55, FR-56)
 
 Song lists use one card shape (never the audio file; play through the streaming API):
@@ -99,10 +140,35 @@ Song lists use one card shape (never the audio file; play through the streaming 
 - `history/` — every listen of the requester (one entry per `play` start), newest
   first: `{"id", "played_at", "context", "song"}`. Cursor pagination, 20 per page:
   follow `next` / `previous`; there is no page number or total count.
-- All three: `401` when not logged in. Responses never contain listener identities;
+- `browse/` — the browse feed in one response:
+  `{"rooms": [...], "trending": [...], "new_songs": [...], "new_albums": [...]}`, up to
+  **10** items each (Efe's decision, 6 Dec; the plan and FR-22 leave the count open).
+  `rooms`: open public rooms, newest first, in the room list shape
+  (`GET /api/rooms/`, WBS-9.3) with `participant_count`; private rooms are never
+  listed. `trending`: as `trending/`. `new_songs`: newest published songs (song card).
+  `new_albums`: newest albums with at least one published song, in the album list
+  shape (`GET /api/catalogue/albums/`). Four queries whatever the size (NFR-06).
+- All four: `401` when not logged in. Responses never contain listener identities;
   recently played and history only read the requester's own events.
-- Not built yet: the browse feed (live public rooms + trending + new releases) waits
-  for public/private rooms (WBS-9.3) and live room data (WBS-10.3).
+
+### Up-next recommendations (WBS-7.6)
+
+```
+GET /api/analytics/up-next/?seed=12&exclude=14,15,21&limit=10
+```
+
+- `seed` (required): the song playing now; `404` if the user cannot play it.
+  `exclude`: comma-separated ids already in the queue, at most **100** (Efe's
+  decision, 6 Dec). `limit`: 1–10, default 10 (Project Plan v4: "up to 10").
+- Returns up to `limit` published songs in the discovery card shape, best first:
+  same artist and same genre, then same artist, then same genre (genre compared
+  ignoring case; a blank genre matches nothing), then any other song played in the
+  last 7 days. Inside each group: more plays this week (play rule above) first, then
+  the oldest song. The seed and excluded songs are never returned; unrelated songs
+  nobody played this week are not recommended, so the list can be shorter than 10.
+- A fixed rule, no model or training. Two queries whatever the catalogue size.
+- `400` for a missing / non-numeric `seed`, a bad `limit`, or a bad or too long
+  `exclude`; `401` when not logged in.
 
 ### Offline event buffer and playback recovery (FR-53, WBS-12.3)
 
@@ -126,6 +192,20 @@ recovery endpoint. The web helpers live in `src/frontend/src/lib/analytics/`
 - **Logout:** `await queue.flush()` while still logged in, then `stop()` and
   `clearAnalyticsStorage(userId)`. Local data is kept per user, so on a shared device
   one account's events or resume point are never sent or shown for another.
+
+## Errors
+
+Every non-2xx response uses the shared format from WBS-1.6 (`config/exceptions.py`,
+see the backend README): `{"error": {"code": "...", "message": "..."}}`. Clients
+decide on `error.code`; `error.message` is for people and may change.
+
+| Status | `error.code` | When (this app) |
+|---|---|---|
+| 400 | `validation_error` | Bad event payload, bad `start` / `end` / `interval`, Studio `range` or up-next params; the message names the field (`position_seconds: …`) |
+| 401 | `not_authenticated` | Not logged in (every endpoint) |
+| 403 | `permission_denied` | Statistics or Studio figures for a listener, or another musician's published track |
+| 404 | `not_found` | Unknown track or up-next seed, or another musician's draft |
+| 429 | `throttled` | More events than the event throttle allows |
 
 ## Tests
 

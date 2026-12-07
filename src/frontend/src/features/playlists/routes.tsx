@@ -1,17 +1,18 @@
 import { Route } from 'react-router-dom';
 import { paths } from '../../app/paths';
-import { FeaturePlaceholder } from '../../components/FeaturePlaceholder';
+import { PlaylistListPage } from './PlaylistListPage';
+import { PlaylistDetailPage } from './PlaylistDetailPage';
 
-// FR-47/48: route shells only. Playlist features belong to player and profiles owners.
+// WBS-8.4: Playlist management UI (FR-47, FR-48).
 export const playlistRoutes = [
-  <Route key="playlists" path={paths.playlists} element={
-    <FeaturePlaceholder label="YOUR LIBRARY" title="My playlists" icon="music"
-      description="Organize your favourite tracks."
-      detail="The playlist owner will add creation, ordering, visibility and playback here." />
-  } />,
-  <Route key="playlist" path={paths.playlist} element={
-    <FeaturePlaceholder label="YOUR LIBRARY" title="Playlist details" icon="music"
-      description="A playlist's songs and controls will appear here."
-      detail="The player team will integrate playlist tracks and queue behavior." />
-  } />,
+  <Route
+    key="playlists"
+    path={paths.playlists}
+    element={<PlaylistListPage />}
+  />,
+  <Route
+    key="playlist"
+    path={paths.playlist}
+    element={<PlaylistDetailPage />}
+  />,
 ];
