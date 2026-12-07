@@ -83,6 +83,8 @@ def test_register_rejects_invalid_input(api, elif_user, overrides, bad_field):
     assert response.data["error"]["code"] == "validation_error"
     # FR-04: the message names the invalid field
     assert bad_field + ":" in response.data["error"]["message"]
+    # FR-04: the field is also reported on its own, so forms can show it under the input
+    assert bad_field in response.data["error"]["fields"]
     assert User.objects.count() == 1  # only elif exists, nothing new was created
 
 
