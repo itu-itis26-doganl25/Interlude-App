@@ -1,7 +1,7 @@
 // Owner: C (Sudenaz). Profile pages for listeners and musicians (WBS-4.2, FR-12, FR-13).
 
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
 import { PublicPlaylists } from '../playlists/PublicPlaylists';
 import { getMyProfile, getProfile, isMusicianProfile } from './api';
@@ -29,12 +29,14 @@ function formatDuration(seconds: number | null): string {
 /** /profile shows the signed-in user; /users/:userId and /musicians/:musicianId show anyone. */
 export function ProfilePage() {
   const { userId, musicianId } = useParams();
+  const location = useLocation();
+  const saved = Boolean((location.state as { saved?: boolean } | null)?.saved);
   const id = userId ?? musicianId;
   // A new key starts a fresh ProfileView when the URL moves to another person.
-  return <ProfileView key={id ?? 'me'} id={id} />;
+  return <ProfileView key={id ?? 'me'} id={id} saved={saved} />;
 }
 
-function ProfileView({ id }: { id: string | undefined }) {
+function ProfileView({ id, saved }: { id: string | undefined; saved: boolean }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   useEffect(() => {
@@ -71,6 +73,9 @@ function ProfileView({ id }: { id: string | undefined }) {
   const { profile } = state;
   return (
     <section className="page-container profile" aria-labelledby="profile-name">
+      {saved && profile.is_me && (
+        <p className="auth-banner auth-banner-success" role="status">Your profile was saved.</p>
+      )}
       <ProfileHeader profile={profile} />
       {isMusicianProfile(profile)
         ? <MusicianSections profile={profile} />

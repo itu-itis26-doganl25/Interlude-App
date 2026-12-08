@@ -53,3 +53,45 @@
   .profile-song { grid-template-columns: 40px 1fr auto; }
   .profile-song-index, .profile-song-plays { display: none; }
 }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.profile-edit-form { display: flex; flex-direction: column; gap: 22px; max-width: 560px; }
+.profile-edit-form fieldset { margin: 0; padding: 0; border: 0; }
+.profile-edit-form legend { margin-bottom: 10px; padding: 0; font-size: 12px; font-weight: 650; color: #d8d0ea; }
+.profile-edit-form textarea {
+  padding: 12px 14px; border: 1px solid #3a3352; border-radius: 10px;
+  background: #100f1b; color: inherit; font: inherit; resize: vertical;
+}
+.profile-edit-form textarea:focus { border-color: var(--accent); }
+.profile-edit-form textarea[aria-invalid='true'] { border-color: #f2afbe; }
+.profile-edit-count { align-self: flex-end; color: var(--muted); font-size: 11px; }
+
+.profile-edit-avatar { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.profile-edit-avatar-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.profile-edit-avatar-actions small { color: var(--muted); font-size: 11px; }
+.profile-edit-avatar label { cursor: pointer; }
+.profile-edit-avatar label:focus-within { outline: 2px solid #d1baff; outline-offset: 4px; }
+
+.profile-edit-links { display: flex; flex-direction: column; gap: 10px; }
+.profile-edit-link { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; }
+.profile-edit-link input {
+  padding: 10px 12px; border: 1px solid #3a3352; border-radius: 10px;
+  background: #100f1b; color: inherit; min-width: 0;
+}
+.profile-edit-link-button {
+  align-self: flex-start; padding: 0; border: 0; background: none;
+  color: #cfbbff; font-size: 12px; font-weight: 720; cursor: pointer;
+}
+.profile-edit-link-button:hover { color: #fff; }
+
+.profile-edit-actions { display: flex; gap: 12px; }
+.profile-edit-actions .button { border: 0; }
+.profile-edit-actions .button-ghost { border: 1px solid #837098; }
+
+@media (max-width: 640px) {
+  .profile-edit-link { grid-template-columns: 1fr; }
+}

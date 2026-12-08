@@ -1,4 +1,5 @@
 import { ProfilePage } from './ProfilePage';
+import { EditProfilePage } from './EditProfilePage';
 import './profiles.css';
 import { Route } from 'react-router-dom';
 import { paths } from '../../app/paths';
@@ -7,11 +8,7 @@ import { FeaturePlaceholder } from '../../components/FeaturePlaceholder';
 // Ownership: auth and profiles developer. Layout and authorization guards are shared.
 export const profileRoutes = [
   <Route key="profile" path={paths.profile} element={<ProfilePage />} />,
-  <Route key="edit-profile" path={paths.editProfile} element={
-    <FeaturePlaceholder label="YOUR SPACE" title="Edit profile" icon="user"
-      description="Make your profile your own."
-      detail="The profiles owner will add editable fields and persistence." />
-  } />,
+  <Route key="edit-profile" path={paths.editProfile} element={<EditProfilePage />} />,
   <Route key="followers" path={paths.followers} element={
     <FeaturePlaceholder label="YOUR SPACE" title="Followers" icon="user"
       description="See who follows you."
