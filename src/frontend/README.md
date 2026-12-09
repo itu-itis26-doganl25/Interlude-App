@@ -190,3 +190,25 @@ Testing:
 
 Other open host tabs require a refresh after token regeneration.
 Live browser and staging integration validation remains under WBS-15.3.
+
+## Music Player (WBS-8.2)
+
+Owner: B (Lara Doğan)
+
+- Global playback provider integrated with AppLayout.
+- Playback controls and ordered queue management.
+- Playlist playback and add-to-playlist integration.
+- Streaming API adapter and bounded stream recovery.
+- Listening analytics and persistent playback restoration.
+- Reusable TrackActions for catalogue integration.
+
+See `src/features/player/README.md` for architecture,
+integration instructions and remaining dependencies.
+
+Validation:
+- 62/62 player tests passed.
+- 165/165 frontend tests passed.
+- Player statement coverage: 93.71%.
+- Frontend statement coverage: 91.32%.
+
+Live streaming validation remains dependent on WBS-8.1.

@@ -3,6 +3,11 @@ import { MemoryRouter, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SessionProvider } from '../../src/auth/SessionContext';
+
+import { PlayerProvider } from '../../src/features/player/PlayerProvider';
+import { usePlayer } from '../../src/features/player/PlayerContext';
+import type { StreamResolver } from '../../src/features/player/types';
+
 import { playlistRoutes } from '../../src/features/playlists/routes';
 import { AddToPlaylist } from '../../src/features/playlists/AddToPlaylist';
 import { PublicPlaylists } from '../../src/features/playlists/PublicPlaylists';
@@ -84,6 +89,28 @@ function mockFetch(
   return mock;
 }
 
+const testStreamResolver = vi.fn<StreamResolver>(
+  async (id) => `https://example.test/audio/${id}`,
+);
+
+function PlayerProbe() {
+  const player = usePlayer();
+
+  return (
+    <div hidden>
+      <span data-testid="queue-ids">
+        {player.queue.tracks.map((track) => track.id).join(',')}
+      </span>
+      <span data-testid="current-track">
+        {player.track?.id ?? ''}
+      </span>
+      <span data-testid="playback-status">
+        {player.status}
+      </span>
+    </div>
+  );
+}
+
 function openAt(path: string, userId = '7') {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -94,7 +121,10 @@ function openAt(path: string, userId = '7') {
           userId,
         }}
       >
-        <Routes>{playlistRoutes}</Routes>
+        <PlayerProvider resolveStream={testStreamResolver}>
+          <Routes>{playlistRoutes}</Routes>
+          <PlayerProbe />
+        </PlayerProvider>
       </SessionProvider>
     </MemoryRouter>,
   );
@@ -104,6 +134,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  testStreamResolver.mockClear();
 });
 
 describe('Playlist integration (FR-47, FR-48)', () => {
@@ -513,5 +544,130 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     ).toBeInTheDocument();
 
     expect(mock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Playlist-to-player integration (WBS-8.2 / WBS-8.4)', () => {
+  class MockPlaylistAudio extends EventTarget {
+    src = '';
+    preload = '';
+    currentTime = 0;
+    duration = 185;
+    volume = 1;
+    muted = false;
+    ended = false;
+
+    async play() {
+      this.dispatchEvent(new Event('playing'));
+    }
+
+    pause() {
+      this.dispatchEvent(new Event('pause'));
+    }
+
+    load() {}
+
+    removeAttribute(attribute: string) {
+      if (attribute === 'src') this.src = '';
+    }
+  }
+
+  it('loads playable playlist songs in queue order', async () => {
+    vi.stubGlobal('Audio', MockPlaylistAudio);
+
+    mockFetch(() => json({
+      ...detail,
+      item_count: 4,
+      items: [
+        { ...songItem, id: 104, position: 3 },
+        unavailableItem,
+        songItem,
+        {
+          ...songItem,
+          id: 103,
+          position: 2,
+          song: {
+            ...songItem.song!,
+            id: 12,
+            title: 'Evening light',
+          },
+        },
+      ],
+    }));
+
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Play playlist',
+    }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('playback-status'))
+        .toHaveTextContent('playing'),
+    );
+
+    expect(screen.getByTestId('queue-ids'))
+      .toHaveTextContent('11,12,11');
+
+    expect(screen.getByTestId('current-track'))
+      .toHaveTextContent('11');
+
+    expect(testStreamResolver).toHaveBeenCalledWith(
+      11,
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('disables playback when no songs are playable', async () => {
+    mockFetch(() => json({
+      ...detail,
+      items: [unavailableItem],
+      item_count: 1,
+    }));
+
+    openAt('/playlists/42');
+
+    expect(await screen.findByRole('button', {
+      name: 'Play playlist',
+    })).toBeDisabled();
+
+    expect(testStreamResolver).not.toHaveBeenCalled();
+  });
+
+  it('preserves playback when navigating away from a playlist', async () => {
+    vi.stubGlobal('Audio', MockPlaylistAudio);
+
+    mockFetch((url) =>
+      url.includes('/playlists/42/')
+        ? json(detail)
+        : json(pageOf([playlist])),
+    );
+
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Play playlist',
+    }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('playback-status'))
+        .toHaveTextContent('playing'),
+    );
+
+    fireEvent.click(screen.getByRole('link', {
+      name: 'Back to playlists',
+    }));
+
+    await screen.findByRole('heading', {
+      name: 'My playlists',
+    });
+
+    expect(screen.getByTestId('current-track'))
+      .toHaveTextContent('11');
+
+    expect(screen.getByTestId('playback-status'))
+      .toHaveTextContent('playing');
+
+    expect(testStreamResolver).toHaveBeenCalledTimes(1);
   });
 });
