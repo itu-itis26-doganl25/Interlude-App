@@ -60,9 +60,10 @@ GET /api/analytics/dashboard/?start=2026-11-01&end=2026-11-07
 {
   "range": {"start": "2026-11-01", "end": "2026-11-07", "interval": "day", "tz": "Europe/Istanbul"},
   "total_plays": 4,
+  "total_likes": 3,
   "tracks": [
-    {"song_id": 1, "title": "Alpha", "plays": 3, "skips": 2, "completions": 2},
-    {"song_id": 2, "title": "Beta",  "plays": 1, "skips": 2, "completions": 0}
+    {"song_id": 1, "title": "Alpha", "plays": 3, "skips": 2, "completions": 2, "likes": 2},
+    {"song_id": 2, "title": "Beta",  "plays": 1, "skips": 2, "completions": 0, "likes": 1}
   ],
   "top_tracks": [ /* top 5 of `tracks` with plays > 0 */ ],
   "plays_over_time": [{"period": "2026-11-01", "plays": 0}, ...]
@@ -77,6 +78,9 @@ GET /api/analytics/dashboard/?start=2026-11-01&end=2026-11-07
   zero-play tracks included), most played first. `plays_over_time` has one entry per
   period with empty periods as `0`; `period` is the first day of the day / week
   (Monday) / month, in local time.
+- **Likes (FR-37, WBS-5.2):** `likes` per track and `total_likes` count the likes given
+  in the range that still stand; a removed like, or a like of a deleted account, no
+  longer counts. Likers are never shown.
 - `songs/<id>/` returns `range`, `track` (one `tracks` entry) and `plays_over_time`.
 - `401` when not logged in; listeners and other musicians' published tracks get
   `403`; unknown tracks and other musicians' drafts `404` (existence is not revealed). Responses contain only aggregates — no listener identifiers (NFR-14).
@@ -99,7 +103,8 @@ GET /api/analytics/studio/?range=7d
   "completion_rate":   {"value": 25.0, "previous": 100.0},
   "skip_rate":         {"value": 50.0, "previous": 0.0},
   "room_plays":        {"value": 1,    "previous": 0},
-  "solo_plays":        {"value": 1,    "previous": 1}
+  "solo_plays":        {"value": 1,    "previous": 1},
+  "likes":             {"value": 3,    "previous": 1}
 }
 ```
 
@@ -114,8 +119,9 @@ Definitions (Efe, 6 Dec 2026), all over the requester's own tracks:
 - `listening_seconds`: the track length for each `complete` (the reached position if
   the length is unknown) plus the reached position for each `skip`. Seeking moves the
   position, so this is an estimate.
-- Like counts follow once the Like model (WBS-5.2) is merged. New followers come from
-  the follow API (WBS-4.3); listener countries are not collected. Top songs and plays
+- `likes`: likes given to the tracks in the period that still stand, as on the
+  dashboard (the mobile contract's `totalLikes`). New followers come from the follow
+  API (WBS-4.3); listener countries are not collected. Top songs and plays
   over time: `dashboard/`.
 - `400` for an unknown `range`; `401` / `403` as for the dashboard.
 
