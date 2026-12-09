@@ -1,9 +1,8 @@
 // Owner: B (Lara Doğan). Shared application layout (WBS-1.5).
 
 import { useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { paths, links } from '../app/paths';
+import { Link, Outlet } from 'react-router-dom';
+import { paths } from '../app/paths';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
