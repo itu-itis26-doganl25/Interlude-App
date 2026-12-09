@@ -13,10 +13,8 @@ import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { AlbumDetail, Song } from '../../src/features/catalogue/api';
 import { totalLength } from '../../src/features/catalogue/format';
 
-import {
-  CatalogueTestPlayer,
-  mockCatalogueAudio,
-} from './CatalogueTestPlayer';
+import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+import { mockCatalogueAudio } from './mockCatalogueAudio';
 
 const radiohead = { id: 5, username: 'radiohead' };
 

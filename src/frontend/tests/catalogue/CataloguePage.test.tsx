@@ -5,10 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { Album, Song } from '../../src/features/catalogue/api';
 
-import {
-  CatalogueTestPlayer,
-  mockCatalogueAudio,
-} from './CatalogueTestPlayer';
+import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+import { mockCatalogueAudio } from './mockCatalogueAudio';
 
 const artist = { id: 9, username: 'radiohead' };
 
