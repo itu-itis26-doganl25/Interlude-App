@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { Song } from '../../src/features/catalogue/api';
 
-import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+import {
+  CatalogueTestPlayer,
+  mockCatalogueAudio,
+} from './CatalogueTestPlayer';
 
 const radiohead = { id: 5, username: 'radiohead' };
 
@@ -212,5 +215,52 @@ describe('Track page (WBS-7.2)', () => {
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Reckoner', level: 1 })).toBeInTheDocument();
+  });
+});
+describe('Track detail playback integration (WBS-8.2)', () => {
+  it('plays a song directly from its detail page', async () => {
+    mockCatalogueAudio();
+
+    mockApi(song(3, 'Reckoner'));
+
+    openAt('/tracks/3');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Play Reckoner',
+    }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('playback-status'))
+        .toHaveTextContent('playing'),
+    );
+
+    expect(screen.getByTestId('queue-ids').textContent)
+      .toBe('3');
+
+    expect(screen.getByTestId('current-track').textContent)
+      .toBe('3');
+  });
+
+  it('disables playback and playlist actions for a draft', async () => {
+    mockApi(song(3, 'Draft track', {
+      is_published: false,
+    }));
+
+    openAt('/tracks/3');
+
+    expect(await screen.findByRole('button', {
+      name: 'Play Draft track',
+    })).toBeDisabled();
+
+    expect(screen.getByRole('button', {
+      name: 'Add Draft track to queue',
+    })).toBeDisabled();
+
+    expect(screen.getByRole('button', {
+      name: 'Add to playlist',
+    })).toBeDisabled();
+
+    expect(screen.getByTestId('queue-ids'))
+      .toBeEmptyDOMElement();
   });
 });
