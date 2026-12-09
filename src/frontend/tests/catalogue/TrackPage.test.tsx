@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { Song } from '../../src/features/catalogue/api';
 
+import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+
 const radiohead = { id: 5, username: 'radiohead' };
 
 function song(id: number, title: string, extra: Partial<Song> = {}): Song {
@@ -46,8 +48,10 @@ const requests = (mock: ReturnType<typeof mockApi>) => mock.mock.calls.map(([inp
 function openAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>{catalogueRoutes}</Routes>
-    </MemoryRouter>,
+      <CatalogueTestPlayer>
+        <Routes>{catalogueRoutes}</Routes>
+      </CatalogueTestPlayer>
+    </MemoryRouter>
   );
 }
 

@@ -6,6 +6,8 @@ import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { AlbumDetail, Song } from '../../src/features/catalogue/api';
 import { totalLength } from '../../src/features/catalogue/format';
 
+import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+
 const radiohead = { id: 5, username: 'radiohead' };
 
 function song(id: number, title: string, extra: Partial<Song> = {}): Song {
@@ -42,8 +44,10 @@ function mockAlbum(data: AlbumDetail) {
 function openAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>{catalogueRoutes}</Routes>
-    </MemoryRouter>,
+      <CatalogueTestPlayer>
+        <Routes>{catalogueRoutes}</Routes>
+      </CatalogueTestPlayer>
+    </MemoryRouter>
   );
 }
 

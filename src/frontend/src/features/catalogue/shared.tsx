@@ -1,4 +1,5 @@
 // Owner: A (Şevval). Building blocks shared by the catalogue pages (WBS-7.2).
+// Contributor: B (Lara Doğan). Player and playlist integration (WBS-8.2, WBS-8.4).
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -8,6 +9,7 @@ import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/Icon';
 import type { Artist } from './api';
 import { formatDuration, releaseYear } from './format';
+import { TrackActions } from '../player/TrackActions';
 
 export function Cover({ src, alt = '', icon = 'music', size = 'md' }: {
   src: string | null;
@@ -56,22 +58,46 @@ export function SongRow({ song, index, showAlbum = true }: {
       {index !== undefined
         ? <span className="cat-song-index">{index}</span>
         : <Cover src={song.cover} size="sm" />}
+
       <div className="cat-song-main">
         <span className="cat-song-title-line">
-          <Link className="cat-song-title" to={links.track(String(song.id))}>{song.title}</Link>
-          {song.is_published === false && <span className="cat-draft-tag cat-draft-tag-sm">Draft</span>}
+          <Link
+            className="cat-song-title"
+            to={links.track(String(song.id))}
+          >
+            {song.title}
+          </Link>
+
+          {song.is_published === false && (
+            <span className="cat-draft-tag cat-draft-tag-sm">
+              Draft
+            </span>
+          )}
         </span>
+
         <ArtistLink artist={song.artist} />
       </div>
+
       {showAlbum && (
         <span className="cat-song-album">
           {song.album && song.album_title
-            ? <Link to={links.album(String(song.album))}>{song.album_title}</Link>
+            ? <Link to={links.album(String(song.album))}>
+                {song.album_title}
+              </Link>
             : <span className="cat-muted">Single</span>}
         </span>
       )}
+
       <span className="cat-song-genre">{song.genre}</span>
-      <span className="cat-song-duration">{formatDuration(song.duration_seconds)}</span>
+
+      <span className="cat-song-duration">
+        {formatDuration(song.duration_seconds)}
+      </span>
+
+      <TrackActions
+        track={song}
+        disabled={song.is_published === false}
+      />
     </li>
   );
 }
