@@ -1,0 +1,169 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { catalogueRoutes } from '../../src/features/catalogue/routes';
+import type { AlbumDetail, Song } from '../../src/features/catalogue/api';
+import { totalLength } from '../../src/features/catalogue/format';
+
+const radiohead = { id: 5, username: 'radiohead' };
+
+function song(id: number, title: string, extra: Partial<Song> = {}): Song {
+  return {
+    id, title, artist: radiohead, album: 2, album_title: 'In Rainbows', track_number: id,
+    genre: 'electronic', cover: null, duration_seconds: 240, is_published: true,
+    like_count: 0, is_liked: false, created_at: '2026-11-28T17:40:12+03:00', ...extra,
+  };
+}
+
+function album(extra: Partial<AlbumDetail> = {}): AlbumDetail {
+  return {
+    id: 2, title: 'In Rainbows', artist: radiohead, description: 'Seventh studio album.',
+    cover: null, release_date: '2007-10-10', song_count: 3, created_at: '2026-11-28T17:00:00Z',
+    songs: [song(1, '15 Step', { duration_seconds: 237 }), song(2, 'Bodysnatchers'), song(3, 'Nude', { duration_seconds: 255 })],
+    ...extra,
+  };
+}
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status, headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function mockAlbum(data: AlbumDetail) {
+  const mock = vi.fn(async (input: string) => (new URL(input, 'http://test').pathname === `/api/catalogue/albums/${data.id}/`
+    ? json(data)
+    : json({ error: { code: 'not_found', message: 'Not found.' } }, 404)));
+  vi.stubGlobal('fetch', mock);
+  return mock;
+}
+
+function openAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>{catalogueRoutes}</Routes>
+    </MemoryRouter>,
+  );
+}
+
+/** The line under the album title: artist · year · songs · length. */
+const meta = () => document.querySelector<HTMLElement>('.cat-hero-meta')!;
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Album page (WBS-7.2)', () => {
+  it('shows the album details', async () => {
+    mockAlbum(album());
+    openAt('/albums/2');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading album');
+    expect(await screen.findByRole('heading', { name: 'In Rainbows', level: 1 })).toBeInTheDocument();
+    expect(within(meta()).getByRole('link', { name: 'radiohead' })).toHaveAttribute('href', '/musicians/5');
+    // 237 + 240 + 255 seconds = 12.2 minutes
+    expect(meta()).toHaveTextContent('radiohead · 2007 · 3 songs · 12 min');
+    expect(screen.getByText('Seventh studio album.')).toBeInTheDocument();
+  });
+
+  it('shows the cover, and the disc icon instead when the image cannot be loaded', async () => {
+    mockAlbum(album({ cover: 'http://storage.test/covers/2.jpg' }));
+    openAt('/albums/2');
+
+    const cover = await screen.findByRole('img', { name: 'Cover of In Rainbows' });
+    expect(cover).toHaveAttribute('src', 'http://storage.test/covers/2.jpg');
+    fireEvent.error(cover);
+    expect(screen.queryByRole('img', { name: 'Cover of In Rainbows' })).not.toBeInTheDocument();
+    expect(document.querySelector('.cat-hero .cat-cover svg')).not.toBeNull();
+  });
+
+  it('lists the tracks in order with their numbers and links', async () => {
+    mockAlbum(album());
+    openAt('/albums/2');
+
+    const list = await screen.findByRole('list', { name: 'Tracks' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => within(row).getAllByRole('link')[0].textContent)).toEqual(['15 Step', 'Bodysnatchers', 'Nude']);
+    expect(rows.map((row) => row.querySelector('.cat-song-index')?.textContent)).toEqual(['1', '2', '3']);
+    expect(within(rows[0]).getByRole('link', { name: '15 Step' })).toHaveAttribute('href', '/tracks/1');
+    expect(within(rows[0]).getByText('3:57')).toBeInTheDocument();
+    // The album name is the page itself, so rows don't repeat it.
+    expect(within(list).queryByText('In Rainbows')).not.toBeInTheDocument();
+  });
+
+  it('numbers tracks by position when they have no track number', async () => {
+    mockAlbum(album({ songs: [song(7, 'Intro', { track_number: null }), song(8, 'Outro', { track_number: null })] }));
+    openAt('/albums/2');
+
+    const rows = within(await screen.findByRole('list', { name: 'Tracks' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('.cat-song-index')?.textContent)).toEqual(['1', '2']);
+  });
+
+  it('marks the owner’s drafts in the track list', async () => {
+    mockAlbum(album({ songs: [song(1, '15 Step'), song(2, 'Bodysnatchers', { is_published: false })] }));
+    openAt('/albums/2');
+
+    const rows = within(await screen.findByRole('list', { name: 'Tracks' })).getAllByRole('listitem');
+    expect(within(rows[0]).queryByText('Draft')).not.toBeInTheDocument();
+    expect(within(rows[1]).getByText('Draft')).toBeInTheDocument();
+  });
+
+  it('leaves out what the album does not have', async () => {
+    mockAlbum(album({ description: '', release_date: null, songs: [song(1, 'Only song', { duration_seconds: null })] }));
+    openAt('/albums/2');
+
+    await screen.findByRole('heading', { name: 'In Rainbows' });
+    expect(meta()).toHaveTextContent(/^radiohead · 1 song$/);
+    expect(screen.queryByText('Seventh studio album.')).not.toBeInTheDocument();
+  });
+
+  it('says when an album has no published songs yet', async () => {
+    mockAlbum(album({ songs: [], song_count: 0 }));
+    openAt('/albums/2');
+
+    expect(await screen.findByText('This album has no published songs yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Tracks' })).not.toBeInTheDocument();
+  });
+
+  it('says the album is not found for unknown ids, without asking about impossible ones', async () => {
+    const mock = mockAlbum(album());
+    openAt('/albums/999');
+    expect(await screen.findByRole('heading', { name: 'Album not found', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse albums' })).toHaveAttribute('href', '/catalogue?view=albums');
+    cleanup();
+    mock.mockClear();
+
+    openAt('/albums/abc');
+    expect(screen.getByRole('heading', { name: 'Album not found' })).toBeInTheDocument();
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it('shows an error with a retry when loading fails', async () => {
+    let fail = true;
+    vi.stubGlobal('fetch', vi.fn(async () => (fail
+      ? json({ error: { code: 'server_error', message: 'Boom' } }, 500)
+      : json(album()))));
+    openAt('/albums/2');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load this album.");
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'In Rainbows', level: 1 })).toBeInTheDocument();
+  });
+});
+
+describe('totalLength', () => {
+  it.each([
+    [[237, 240, 255], '12 min'],
+    [[20], '1 min'],
+    [[3600, 300], '1 h 5 min'],
+    [[null, 120], '2 min'],
+    [[null], null],
+    [[], null],
+  ])('%j seconds is %s', (seconds, expected) => {
+    expect(totalLength(seconds)).toBe(expected);
+  });
+});

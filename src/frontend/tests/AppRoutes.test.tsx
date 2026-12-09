@@ -43,8 +43,8 @@ describe('shared layout and routing (FR-01)', () => {
     ['/profile/following', 'Following'],
     //['/users/id', 'User profile'],
     ['/musicians/id/report', 'Report copyright concern'],
-    ['/tracks/abc', 'Track details'],
-    ['/albums/abc', 'Album details'],
+    ['/tracks/abc', 'Track not found'],
+    ['/albums/abc', 'Album not found'],
   ])('listener can navigate to %s', (path, title) => {
     openAt(path);
     expect(screen.getByRole('heading', { name: title, level: 1 })).toBeInTheDocument();
@@ -56,8 +56,13 @@ describe('shared layout and routing (FR-01)', () => {
   });
 
   it('preserves search parameters', () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
     openAt('/search?q=indie%20rock');
-    expect(screen.getByText(/Searching for “indie rock”/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Search music', level: 1 })).toBeInTheDocument();
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(new URL(url, 'http://test').searchParams.get('q')).toBe('indie rock');
+    vi.unstubAllGlobals();
   });
 
   it('hides musician dashboard from listener navigation and redirects direct access', () => {
