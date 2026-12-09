@@ -101,6 +101,7 @@ class DashboardView(APIView):
         payload = {
             "range": _range_payload(query),
             "total_plays": sum(s.plays for s in stats),
+            "total_likes": sum(s.likes for s in stats),
             "tracks": stats,
             "top_tracks": services.top_tracks(stats),
             "plays_over_time": services.plays_over_time(songs, start, end, interval),
@@ -138,8 +139,8 @@ class SongStatsView(APIView):
 class StudioView(APIView):
     """
     WBS-12.2 Studio figures (mobile Studio screen): plays, unique listeners,
-    listening time, completion and skip rate, room vs solo plays for the
-    requester's own tracks, each with the previous period of the same length.
+    listening time, completion and skip rate, room vs solo plays and likes for
+    the requester's own tracks, each with the previous period of the same length.
     """
 
     permission_classes = [IsMusician]

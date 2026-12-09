@@ -45,10 +45,13 @@ def api_exception_handler(exc, context):
 
     data = response.data
     code = STATUS_CODES.get(response.status_code, "request_error")
+    fields = None
 
     if isinstance(exc, ValidationError):
         code = "validation_error"
         message = "; ".join(flatten_errors(data))
+        if isinstance(data, dict):
+            fields = data
     elif isinstance(data, dict):
         detail = data.get("detail")
         explicit_code = data.get("code")
@@ -72,6 +75,9 @@ def api_exception_handler(exc, context):
             "code": code,
             "message": message or "Request failed.",
         }
+
     }
+    if fields is not None:
+        response.data["error"]["fields"] = fields
 
     return response

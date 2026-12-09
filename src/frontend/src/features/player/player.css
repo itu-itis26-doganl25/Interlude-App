@@ -1,0 +1,186 @@
+/* Music Player — WBS-8.2 */
+
+.player-controls {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(220px, 2fr) minmax(130px, 1fr);
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.player-track-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.player-track-info .player-message {
+  min-width: 0;
+}
+
+.player-track-info strong,
+.player-track-info .player-message span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-transport {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.player-transport-buttons,
+.player-extras,
+.player-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.player-transport-buttons {
+  justify-content: center;
+}
+
+.player-control-button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.player-control-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.player-play-button {
+  background: #d0b5ff;
+  color: #20162f;
+  font-weight: 600;
+}
+
+.player-progress {
+  color: #928ba9;
+  font-size: 11px;
+}
+
+.player-progress input,
+.player-extras input {
+  accent-color: #d0b5ff;
+  min-width: 0;
+}
+
+.player-progress input {
+  flex: 1;
+  width: 100%;
+}
+
+.player-extras {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.player-extras input {
+  width: 75px;
+}
+
+.player-feedback {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #f0aebe;
+  font-size: 13px;
+}
+
+.player-queue {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+.player-queue summary {
+  cursor: pointer;
+  color: #d0b5ff;
+}
+
+.player-queue ol {
+  max-height: 220px;
+  overflow-y: auto;
+  padding-left: 24px;
+}
+
+.player-queue li {
+  padding: 8px;
+}
+
+.player-queue li button {
+  margin-left: 12px;
+}
+
+.player-queue li[aria-current="true"] {
+  color: #d0b5ff;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .player-controls {
+    grid-template-columns: 1fr 2fr;
+  }
+
+  .player-extras {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 620px) {
+  .player-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+.track-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.player-resume {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.player-resume > span {
+  color: #cfc7df;
+}
+
+.player-resume-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 620px) {
+  .player-bar:has(.player-resume) {
+    flex-wrap: wrap;
+  }
+
+  .player-resume {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}

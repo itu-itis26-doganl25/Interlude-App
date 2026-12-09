@@ -1,0 +1,84 @@
+// Owner: B (Lara Doğan). Playback queue (WBS-8.2, WBS-8.4).
+
+import type { PlaylistItem } from '../playlists/api';
+import type { PlaybackQueue, PlayerTrack } from './types';
+
+export function createQueue(
+  tracks: readonly PlayerTrack[],
+  startIndex = 0,
+): PlaybackQueue {
+  if (tracks.length === 0) {
+    return { tracks: [], index: -1 };
+  }
+
+  const index = Number.isInteger(startIndex)
+    ? Math.min(Math.max(startIndex, 0), tracks.length - 1)
+    : 0;
+
+  return { tracks: tracks.map((track) => ({ ...track })), index };
+}
+
+export function currentTrack(
+  queue: PlaybackQueue,
+): PlayerTrack | null {
+  return queue.tracks[queue.index] ?? null;
+}
+
+export function moveQueue(
+  queue: PlaybackQueue,
+  direction: -1 | 1,
+): PlaybackQueue {
+  const index = queue.index + direction;
+
+  if (index < 0 || index >= queue.tracks.length) {
+    return queue;
+  }
+
+  return { ...queue, index };
+}
+
+export function appendTracks(
+  queue: PlaybackQueue,
+  tracks: readonly PlayerTrack[],
+): PlaybackQueue {
+  if (tracks.length === 0) return queue;
+  if (queue.tracks.length === 0) return createQueue(tracks);
+
+  return {
+    ...queue,
+    tracks: [...queue.tracks, ...tracks.map((track) => ({ ...track }))],
+  };
+}
+
+export function removeTrack(
+  queue: PlaybackQueue,
+  index: number,
+): PlaybackQueue {
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= queue.tracks.length ||
+    index === queue.index
+  ) {
+    return queue;
+  }
+
+  return {
+    tracks: queue.tracks.filter((_, i) => i !== index),
+    index: index < queue.index
+      ? queue.index - 1
+      : queue.index,
+  };
+}
+
+export function playlistToTracks(
+  items: readonly PlaylistItem[],
+): PlayerTrack[] {
+  return [...items]
+    .sort((a, b) => a.position - b.position)
+    .flatMap((item) =>
+      item.is_playable && item.song
+        ? [item.song]
+        : [],
+    );
+}

@@ -3,6 +3,10 @@ Owner: C (Sudenaz). Custom user with exactly one role (WBS-1.4).
 Registration (WBS-2.x), permissions (WBS-3.1) and profiles (WBS-4.x) build on it.
 """
 
+import re
+import uuid
+from pathlib import Path
+
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
@@ -17,6 +21,11 @@ class Role(models.TextChoices):
 SELF_REGISTRATION_ROLES = (Role.LISTENER, Role.MUSICIAN)
 
 
+def avatar_upload_path(instance, filename: str) -> str:
+    """avatars/<user id>/<random>.jpg: the original file name is never used."""
+    return f"avatars/{instance.pk}/{uuid.uuid4().hex}{Path(filename).suffix.lower()}"
+
+
 class UserManager(DjangoUserManager):
     def create_user(self, username, email=None, password=None, **extra_fields):
         extra_fields.setdefault("role", Role.LISTENER)
@@ -27,6 +36,18 @@ class UserManager(DjangoUserManager):
         if extra_fields["role"] != Role.ADMIN:
             raise ValueError("Superuser must have role=admin.")
         return super().create_superuser(username, email, password, **extra_fields)
+
+    def generate_username(self, email: str) -> str:
+        """Pick a free username from the e-mail's local part.
+
+        Used when someone signs up with a display name only (the mobile app, WBS-2.1).
+        """
+        base = re.sub(r"[^\w.+-]", "", email.split("@")[0].lower())[:30] or "user"
+        candidate, number = base, 1
+        while self.filter(username__iexact=candidate).exists():
+            number += 1
+            candidate = f"{base}{number}"
+        return candidate
 
     def listeners(self):
         return self.filter(role=Role.LISTENER)
@@ -45,6 +66,14 @@ class User(AbstractUser):
     role = models.CharField(
         max_length=16, choices=Role.choices, default=Role.LISTENER, db_index=True
     )
+    # The name other people see. Unlike the username it is free text and not unique;
+    # it is never empty because save() falls back to the username.
+    display_name = models.CharField(max_length=40, blank=True)
+    # Profile fields (WBS-4.1). They live on the user because the avatar is shown
+    # wherever a person appears, and bio/links are too small for a separate table.
+    avatar = models.FileField(upload_to=avatar_upload_path, blank=True)
+    bio = models.CharField(max_length=160, blank=True)
+    links = models.JSONField(default=list, blank=True)  # musicians: [{"label", "url"}]
 
     objects = UserManager()
 
@@ -62,6 +91,8 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         if self.email:
             self.email = self.email.strip().lower()
+        if not self.display_name:
+            self.display_name = self.username[:40]
         # The role is the single source of truth: superusers are always admins,
         # and only admins can open the Django admin site.
         if self.is_superuser:

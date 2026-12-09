@@ -7,6 +7,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.catalogue.search import CombinedSearchView
 from apps.catalogue.streaming import StreamUrlsView
+from apps.profiles.views import FriendsView
 
 
 def health(request):
@@ -20,6 +21,8 @@ urlpatterns = [
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path("api/auth/", include("apps.accounts.urls")),  # WBS-2.1
+    path("api/profiles/", include("apps.profiles.urls")),  # WBS-4.1
+    path("api/me/friends/", FriendsView.as_view(), name="me-friends"),  # WBS-4.3
     path("api/playlists/", include("apps.playlists.urls")),  # WBS-8.3
     # Each app adds its own routes here as it is built, e.g.
     path("api/catalogue/", include("apps.catalogue.urls")),   # WBS-5.1
