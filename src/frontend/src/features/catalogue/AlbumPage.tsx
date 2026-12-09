@@ -1,4 +1,5 @@
 // Owner: A (Şevval). Album page (WBS-7.2, FR-20): album details and its track list.
+// Contributor: B (Lara Doğan). Album playback integration (WBS-8.2).
 
 import { Link, useParams } from 'react-router-dom';
 import { paths } from '../../app/paths';
@@ -10,6 +11,9 @@ import {
 } from './shared';
 import { useLoad } from './useLoad';
 import './catalogue.css';
+
+import { usePlayer } from '../player/PlayerContext';
+import '../player/player.css';
 
 export function AlbumPage() {
   const { albumId = '' } = useParams();
@@ -49,10 +53,16 @@ function AlbumNotFound() {
 }
 
 function Album({ album }: { album: AlbumDetail }) {
+  const player = usePlayer();
   const year = releaseYear(album.release_date);
   const songs = album.songs;
-  const length = totalLength(songs.map((song) => song.duration_seconds));
+  const length = totalLength(
+    songs.map((song) => song.duration_seconds)
+  );
 
+  const playableSongs = songs.filter(
+    (song) => song.is_published
+  );
   return (
     <section className="page-container cat-page" aria-label={album.title}>
       <div className="cat-hero">
@@ -71,6 +81,25 @@ function Album({ album }: { album: AlbumDetail }) {
             ))}
           </p>
           {album.description && <p className="cat-description">{album.description}</p>}
+          <div className="cat-hero-actions">
+            <button
+              type="button"
+              className="player-control-button player-play-button"
+              disabled={playableSongs.length === 0}
+              onClick={() => player.playTracks(playableSongs)}
+            >
+              Play album
+            </button>
+
+            <button
+              type="button"
+              className="player-control-button"
+              disabled={playableSongs.length === 0}
+              onClick={() => player.enqueue(playableSongs)}
+            >
+              Add album to queue
+            </button>
+          </div>
         </div>
       </div>
 
