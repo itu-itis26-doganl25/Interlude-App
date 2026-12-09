@@ -1,0 +1,911 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
+
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+import { PlayerProvider } from '../../src/features/player/PlayerProvider';
+import { usePlayer } from '../../src/features/player/PlayerContext';
+import {
+  loadResumePoint,
+  clearResumePoint,
+  saveResumePoint,
+} from '../../src/lib/analytics/playbackRecovery';
+
+import { PlayerControls } from '../../src/features/player/PlayerControls';
+import { TrackActions } from '../../src/features/player/TrackActions';
+
+import type {
+  EventQueue,
+  ListeningEventInput,
+} from '../../src/lib/analytics/eventQueue';
+
+import type {
+  PlayerTrack,
+  StreamResolver,
+} from '../../src/features/player/types';
+
+class MockAudio extends EventTarget {
+  static instances: MockAudio[] = [];
+
+  src = '';
+  preload = '';
+  currentTime = 0;
+  duration = 180;
+  volume = 1;
+  muted = false;
+  ended = false;
+  error: { code: number } | null = null;
+
+  constructor() {
+    super();
+    MockAudio.instances.push(this);
+  }
+
+  play = vi.fn(async () => {
+    this.dispatchEvent(new Event('playing'));
+  });
+
+  pause = vi.fn(() => {
+    this.dispatchEvent(new Event('pause'));
+  });
+
+  load = vi.fn();
+
+  removeAttribute = vi.fn((attribute: string) => {
+    if (attribute === 'src') this.src = '';
+  });
+}
+
+const first: PlayerTrack = {
+  id: 1,
+  title: 'First track',
+  artist: { id: 10, username: 'artist' },
+  duration_seconds: 180,
+};
+
+const second: PlayerTrack = {
+  ...first,
+  id: 2,
+  title: 'Second track',
+};
+
+const resolveStream = vi.fn<StreamResolver>(
+  async (id) => `https://example.test/audio/${id}`,
+);
+
+function Wrapper({ children }: { children: ReactNode }) {
+  return (
+    <PlayerProvider resolveStream={resolveStream}>
+      {children}
+    </PlayerProvider>
+  );
+}
+
+beforeEach(() => {
+  MockAudio.instances = [];
+  vi.stubGlobal('Audio', MockAudio);
+
+  resolveStream.mockReset();
+  resolveStream.mockImplementation(
+    async (id) => `https://example.test/audio/${id}`,
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function startPlayer(
+  tracks: PlayerTrack[] = [first, second],
+  index = 0,
+) {
+  const hook = renderHook(() => usePlayer(), {
+    wrapper: Wrapper,
+  });
+
+  act(() => hook.result.current.playTracks(tracks, index));
+
+  await waitFor(() =>
+    expect(hook.result.current.status).toBe('playing'),
+  );
+
+  return hook;
+}
+
+describe('PlayerProvider', () => {
+  it('starts idle without requesting audio', () => {
+    const { result } = renderHook(() => usePlayer(), {
+      wrapper: Wrapper,
+    });
+
+    expect(result.current.track).toBeNull();
+    expect(result.current.status).toBe('idle');
+    expect(resolveStream).not.toHaveBeenCalled();
+  });
+
+  it('resolves a stream and starts playback', async () => {
+    const { result } = await startPlayer();
+
+    expect(result.current.track?.id).toBe(1);
+    expect(resolveStream).toHaveBeenCalledWith(
+      1, expect.any(AbortSignal),
+    );
+
+    expect(MockAudio.instances[0].src)
+      .toBe('https://example.test/audio/1');
+  });
+
+  it('pauses and resumes the current track', async () => {
+    const { result } = await startPlayer();
+
+    act(() => result.current.pause());
+    expect(result.current.status).toBe('paused');
+
+    act(() => result.current.play());
+    expect(result.current.status).toBe('playing');
+
+    expect(resolveStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('clamps seek position to the track duration', async () => {
+    const { result } = await startPlayer();
+    const audio = MockAudio.instances[0];
+
+    act(() => result.current.seek(240));
+    expect(audio.currentTime).toBe(180);
+
+    act(() => result.current.seek(-10));
+    expect(audio.currentTime).toBe(0);
+
+    act(() => result.current.seek(45));
+    expect(result.current.position).toBe(45);
+  });
+
+  it('updates playback progress from audio events', async () => {
+    const { result } = await startPlayer();
+    const audio = MockAudio.instances[0];
+
+    act(() => {
+      audio.currentTime = 60;
+      audio.dispatchEvent(new Event('timeupdate'));
+    });
+
+    expect(result.current.position).toBe(60);
+  });
+
+  it('adjusts volume and mute', async () => {
+    const { result } = await startPlayer();
+    const audio = MockAudio.instances[0];
+
+    act(() => result.current.setVolume(0.4));
+
+    expect(audio.volume).toBe(0.4);
+    expect(result.current.volume).toBe(0.4);
+
+    act(() => result.current.toggleMute());
+    expect(audio.muted).toBe(true);
+
+    act(() => result.current.toggleMute());
+    expect(audio.muted).toBe(false);
+  });
+
+  it('moves between tracks and cleans up old audio', async () => {
+    const { result } = await startPlayer();
+    const previousAudio = MockAudio.instances[0];
+
+    act(() => result.current.next());
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    expect(result.current.track?.id).toBe(2);
+    expect(previousAudio.pause).toHaveBeenCalled();
+    expect(previousAudio.src).toBe('');
+
+    act(() => result.current.previous());
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    expect(result.current.track?.id).toBe(1);
+  });
+
+  it('advances automatically when a track ends', async () => {
+    const { result } = await startPlayer();
+
+    act(() =>
+      MockAudio.instances[0].dispatchEvent(new Event('ended')),
+    );
+
+    await waitFor(() =>
+      expect(result.current.track?.id).toBe(2),
+    );
+  });
+
+  it('stops when the last track ends', async () => {
+    const { result } = await startPlayer([first]);
+
+    act(() =>
+      MockAudio.instances[0].dispatchEvent(new Event('ended')),
+    );
+
+    expect(result.current.status).toBe('ended');
+    expect(resolveStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves playback when an earlier queue entry is removed', async () => {
+    const { result } = await startPlayer([first, second], 1);
+    const audio = MockAudio.instances[0];
+
+    act(() => result.current.seek(45));
+    act(() => result.current.remove(0));
+
+    expect(result.current.queue.index).toBe(0);
+    expect(result.current.track?.id).toBe(2);
+    expect(audio.currentTime).toBe(45);
+    expect(resolveStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays duplicate queue entries independently', async () => {
+    const { result } = await startPlayer([first, first]);
+
+    act(() => result.current.next());
+
+    await waitFor(() =>
+      expect(resolveStream).toHaveBeenCalledTimes(2),
+    );
+
+    expect(result.current.queue.index).toBe(1);
+  });
+
+  it('displays a stream resolution error and supports retry', async () => {
+    resolveStream.mockRejectedValueOnce(
+      new Error('Stream unavailable.'),
+    );
+
+    const { result } = renderHook(() => usePlayer(), {
+      wrapper: Wrapper,
+    });
+
+    act(() => result.current.playTracks([first]));
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('error'),
+    );
+
+    expect(result.current.error).toBe('Stream unavailable.');
+
+    act(() => result.current.retry());
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+  });
+
+  it('cancels stream requests and cleans up on unmount', async () => {
+    const { unmount } = await startPlayer();
+
+    const signal = resolveStream.mock.calls[0][1];
+    const audio = MockAudio.instances[0];
+
+    unmount();
+
+    expect(signal.aborted).toBe(true);
+    expect(audio.pause).toHaveBeenCalled();
+    expect(audio.src).toBe('');
+  });
+});
+
+describe('Stream recovery', () => {
+  it('requests a fresh stream and restores playback position', async () => {
+    const { result } = await startPlayer();
+    const audio = MockAudio.instances[0];
+
+    act(() => {
+      audio.currentTime = 42;
+      audio.dispatchEvent(new Event('timeupdate'));
+      audio.error = { code: 2 };
+      audio.dispatchEvent(new Event('error'));
+    });
+
+    await waitFor(() => {
+      expect(resolveStream).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe('playing');
+    });
+
+    expect(MockAudio.instances[1].currentTime).toBe(42);
+    expect(result.current.position).toBe(42);
+    expect(result.current.track?.id).toBe(1);
+    expect(audio.pause).toHaveBeenCalled();
+  });
+
+  it('limits automatic recovery and allows manual retry', async () => {
+    const { result } = await startPlayer();
+
+    act(() => {
+      result.current.seek(30);
+      MockAudio.instances[0].dispatchEvent(new Event('error'));
+    });
+
+    await waitFor(() => {
+      expect(resolveStream).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe('playing');
+    });
+
+    act(() => {
+      MockAudio.instances[1].dispatchEvent(new Event('error'));
+    });
+
+    expect(result.current.status).toBe('error');
+    expect(resolveStream).toHaveBeenCalledTimes(2);
+
+    act(() => result.current.retry());
+
+    await waitFor(() => {
+      expect(resolveStream).toHaveBeenCalledTimes(3);
+      expect(result.current.status).toBe('playing');
+    });
+
+    expect(MockAudio.instances[2].currentTime).toBe(30);
+  });
+
+  it('preserves paused playback during recovery', async () => {
+    const { result } = await startPlayer();
+
+    act(() => {
+      result.current.seek(25);
+      result.current.pause();
+
+      MockAudio.instances[0].dispatchEvent(new Event('error'));
+    });
+
+    await waitFor(() => {
+      expect(MockAudio.instances).toHaveLength(2);
+      expect(result.current.status).toBe('paused');
+    });
+
+    expect(MockAudio.instances[1].currentTime).toBe(25);
+    expect(MockAudio.instances[1].play).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a decode error automatically', async () => {
+    const { result } = await startPlayer();
+    const audio = MockAudio.instances[0];
+
+    act(() => {
+      audio.error = { code: 3 };
+      audio.dispatchEvent(new Event('error'));
+    });
+
+    expect(result.current.status).toBe('error');
+    expect(resolveStream).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Player listening analytics', () => {
+  function setupAnalyticsPlayer() {
+    const analytics = {
+      track: vi.fn<(event: ListeningEventInput) => Promise<void>>(async () => undefined),
+      flush: vi.fn(async () => undefined),
+      pending: vi.fn(() => []),
+      start: vi.fn(() => vi.fn()),
+    } satisfies EventQueue;
+
+    function AnalyticsWrapper({ children }: { children: ReactNode }) {
+      return (
+        <PlayerProvider
+          resolveStream={resolveStream}
+          analytics={analytics}
+        >
+          {children}
+        </PlayerProvider>
+      );
+    }
+
+    const hook = renderHook(() => usePlayer(), {
+      wrapper: AnalyticsWrapper,
+    });
+
+    return { ...hook, analytics };
+  }
+
+  it('tracks play only once across pause, resume and recovery', async () => {
+    const { result, analytics } = setupAnalyticsPlayer();
+
+    act(() => result.current.playTracks([first]));
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    act(() => result.current.pause());
+    act(() => result.current.play());
+
+    act(() => {
+      MockAudio.instances[0].dispatchEvent(new Event('error'));
+    });
+
+    await waitFor(() => {
+      expect(resolveStream).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe('playing');
+    });
+
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+    expect(analytics.track).toHaveBeenCalledWith({
+      song: 1,
+      event_type: 'play',
+      position_seconds: 0,
+    });
+  });
+
+  it('tracks skip and complete events for the correct songs', async () => {
+    const { result, analytics } = setupAnalyticsPlayer();
+
+    act(() => result.current.playTracks([first, second]));
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    act(() => result.current.seek(55));
+    act(() => result.current.next());
+
+    await waitFor(() => {
+      expect(result.current.track?.id).toBe(2);
+      expect(result.current.status).toBe('playing');
+    });
+
+    act(() => {
+      const audio = MockAudio.instances[1];
+      audio.currentTime = 180;
+      audio.dispatchEvent(new Event('ended'));
+    });
+
+    expect(
+      analytics.track.mock.calls.map(([event]) => event),
+    ).toEqual([
+      { song: 1, event_type: 'play', position_seconds: 0 },
+      { song: 1, event_type: 'skip', position_seconds: 55 },
+      { song: 2, event_type: 'play', position_seconds: 0 },
+      { song: 2, event_type: 'complete', position_seconds: 180 },
+    ]);
+  });
+
+  it('starts analytics and removes its listener on unmount', () => {
+    const { analytics, unmount } = setupAnalyticsPlayer();
+
+    expect(analytics.start).toHaveBeenCalledTimes(1);
+
+    const cleanupAnalytics = analytics.start.mock.results[0].value;
+
+    unmount();
+
+    expect(cleanupAnalytics).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PlayerControls UI', () => {
+  function PlayerHarness() {
+    const player = usePlayer();
+
+    return (
+      <>
+        <button
+          onClick={() => player.playTracks([first, second])}
+        >
+          Start test queue
+        </button>
+
+        <PlayerControls />
+      </>
+    );
+  }
+
+  async function openPlayer() {
+    render(
+      <Wrapper>
+        <PlayerHarness />
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Start test queue',
+    }));
+
+    await screen.findByRole('button', { name: 'Pause' });
+  }
+
+  it('renders the current track and toggles playback', async () => {
+    await openPlayer();
+
+    expect(screen.getAllByText('First track').length)
+      .toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Pause',
+    }));
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Play',
+    }));
+
+    expect(await screen.findByRole('button', {
+      name: 'Pause',
+    })).toBeInTheDocument();
+
+    expect(screen.getByRole('button', {
+      name: 'Add to playlist',
+    })).toBeInTheDocument();
+  });
+
+  it('handles seek, volume and mute controls', async () => {
+    await openPlayer();
+
+    fireEvent.change(screen.getByRole('slider', {
+      name: 'Playback position',
+    }), {
+      target: { value: '45' },
+    });
+
+    fireEvent.change(screen.getByRole('slider', {
+      name: 'Volume',
+    }), {
+      target: { value: '0.5' },
+    });
+
+    expect(MockAudio.instances[0].currentTime).toBe(45);
+    expect(MockAudio.instances[0].volume).toBe(0.5);
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Mute',
+    }));
+
+    expect(MockAudio.instances[0].muted).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Unmute',
+    }));
+
+    expect(MockAudio.instances[0].muted).toBe(false);
+  });
+
+  it('removes queue entries and updates transport controls', async () => {
+    await openPlayer();
+
+    fireEvent.click(screen.getByText('Queue (2)'));
+
+    fireEvent.click(screen.getByLabelText(
+      'Remove queue item 2',
+    ));
+
+    expect(screen.getByText('Queue (1)')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', {
+      name: 'Next track',
+    })).toBeDisabled();
+
+    expect(screen.getByRole('button', {
+      name: 'Previous track',
+    })).toBeDisabled();
+
+    expect(resolveStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows playback errors and retries through the UI', async () => {
+    resolveStream.mockRejectedValueOnce(
+      new Error('Stream unavailable.'),
+    );
+
+    render(
+      <Wrapper>
+        <PlayerHarness />
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Start test queue',
+    }));
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Stream unavailable.');
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Retry playback',
+    }));
+
+    expect(await screen.findByRole('button', {
+      name: 'Pause',
+    })).toBeInTheDocument();
+  });
+});
+
+describe('Persistent playback state', () => {
+  const userId = 'player-recovery-test';
+
+  function RecoveryWrapper({ children }: { children: ReactNode }) {
+    return (
+      <PlayerProvider
+        resolveStream={resolveStream}
+        userId={userId}
+      >
+        {children}
+      </PlayerProvider>
+    );
+  }
+
+  beforeEach(() => {
+    clearResumePoint(userId);
+  });
+
+  afterEach(() => {
+    clearResumePoint(userId);
+  });
+
+  it('persists the current track, position and queue', async () => {
+    const { result } = renderHook(() => usePlayer(), {
+      wrapper: RecoveryWrapper,
+    });
+
+    act(() => result.current.playTracks([first, second, first]));
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    act(() => result.current.seek(47.5));
+    act(() => result.current.pause());
+
+    expect(loadResumePoint(userId)).toMatchObject({
+      song: 1,
+      position_seconds: 47,
+      queue: [1, 2, 1],
+      queue_index: 0,
+    });
+  });
+
+  it('updates the saved state when the track changes', async () => {
+    const { result } = renderHook(() => usePlayer(), {
+      wrapper: RecoveryWrapper,
+    });
+
+    act(() => result.current.playTracks([first, second]));
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    act(() => result.current.next());
+
+    await waitFor(() =>
+      expect(loadResumePoint(userId)).toMatchObject({
+        song: 2,
+        position_seconds: 0,
+        queue_index: 1,
+      }),
+    );
+  });
+
+  it('clears the resume point when the queue finishes', async () => {
+    const { result } = renderHook(() => usePlayer(), {
+      wrapper: RecoveryWrapper,
+    });
+
+    act(() => result.current.playTracks([first]));
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    expect(loadResumePoint(userId)).not.toBeNull();
+
+    act(() =>
+      MockAudio.instances[0].dispatchEvent(new Event('ended')),
+    );
+
+    expect(loadResumePoint(userId)).toBeNull();
+  });
+
+  it('preserves the saved state after unmounting', async () => {
+    const { result, unmount } = renderHook(() => usePlayer(), {
+      wrapper: RecoveryWrapper,
+    });
+
+    act(() => result.current.playTracks([first]));
+
+    await waitFor(() =>
+      expect(result.current.status).toBe('playing'),
+    );
+
+    act(() => result.current.seek(60));
+
+    unmount();
+
+    expect(loadResumePoint(userId)).toMatchObject({
+      song: 1,
+      position_seconds: 60,
+    });
+  });
+});
+
+describe('Catalogue track actions', () => {
+  it('starts playback and appends tracks without interruption', async () => {
+    render(
+      <Wrapper>
+        <TrackActions track={first} />
+        <TrackActions track={second} />
+        <PlayerControls />
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Play First track',
+    }));
+
+    await screen.findByRole('button', { name: 'Pause' });
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Add Second track to queue',
+    }));
+
+    expect(screen.getByText('Queue (2)')).toBeInTheDocument();
+    expect(resolveStream).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Next track',
+    }));
+
+    await waitFor(() =>
+      expect(resolveStream).toHaveBeenCalledWith(
+        2,
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+
+  it('disables actions for unavailable tracks', () => {
+    render(
+      <Wrapper>
+        <TrackActions track={first} disabled />
+      </Wrapper>,
+    );
+
+    expect(screen.getByRole('button', {
+      name: 'Play First track',
+    })).toBeDisabled();
+
+    expect(screen.getByRole('button', {
+      name: 'Add First track to queue',
+    })).toBeDisabled();
+
+    expect(screen.getByRole('button', {
+      name: 'Add to playlist',
+    })).toBeDisabled();
+
+    expect(resolveStream).not.toHaveBeenCalled();
+  });
+});
+
+describe('Resume playback UI', () => {
+  const userId = 'resume-playback-ui-test';
+
+  beforeEach(() => {
+    clearResumePoint(userId);
+
+    saveResumePoint(userId, {
+      song: 1,
+      position_seconds: 84,
+      queue: [1, 2],
+      queue_index: 0,
+      shuffle: false,
+      repeat: 'off',
+      autoplay: false,
+    });
+  });
+
+  afterEach(() => {
+    clearResumePoint(userId);
+  });
+
+  function openResumePlayer() {
+    render(
+      <PlayerProvider
+        userId={userId}
+        resolveStream={resolveStream}
+      >
+        <PlayerControls />
+      </PlayerProvider>,
+    );
+  }
+
+  it('offers explicit recovery and resumes from the saved position', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      new Response(JSON.stringify(
+        url.includes('/songs/1/') ? first : second,
+      ), {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }),
+    );
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    openResumePlayer();
+
+    expect(screen.getByText(
+      'Resume your previous session at 1:24.',
+    )).toBeInTheDocument();
+
+    expect(resolveStream).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Resume playback',
+    }));
+
+    await screen.findByRole('button', { name: 'Pause' });
+
+    expect(MockAudio.instances[0].currentTime).toBe(84);
+
+    expect(screen.getByText('Queue (2)'))
+      .toBeInTheDocument();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows the user to dismiss the saved session', () => {
+    openResumePlayer();
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Dismiss',
+    }));
+
+    expect(loadResumePoint(userId)).toBeNull();
+
+    expect(screen.queryByRole('button', {
+      name: 'Resume playback',
+    })).not.toBeInTheDocument();
+
+    expect(resolveStream).not.toHaveBeenCalled();
+  });
+
+  it('retains the saved session when metadata lookup fails', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockRejectedValue(new Error('Network unavailable.')));
+
+    openResumePlayer();
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Resume playback',
+    }));
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent(
+        'Unable to restore playback. Please try again.',
+      );
+
+    expect(loadResumePoint(userId)).not.toBeNull();
+
+    expect(screen.getByRole('button', {
+      name: 'Resume playback',
+    })).toBeEnabled();
+  });
+});

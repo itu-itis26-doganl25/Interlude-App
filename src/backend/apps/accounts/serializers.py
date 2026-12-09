@@ -6,17 +6,32 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .models import SELF_REGISTRATION_ROLES, Role, User
 
 
+def avatar_url(user, request=None) -> str | None:
+    """Full URL of the user's avatar, or None. Azure storage returns time-limited URLs."""
+    if not user.avatar:
+        return None
+    url = user.avatar.url
+    return request.build_absolute_uri(url) if request is not None else url
+
+
 class UserSerializer(serializers.ModelSerializer):
-    """Public view of a user, returned by register, login and /me."""
+    """The signed-in user, returned by register, both logins and /me."""
+
+    avatar_url = serializers.SerializerMethodField()
+    created_at = serializers.DateTimeField(source="date_joined", read_only=True)
 
     class Meta:
         model = User
-        fields = ("id", "username", "email", "role")
+        fields = ("id", "username", "email", "role", "display_name", "avatar_url", "created_at")
         read_only_fields = fields
+
+    def get_avatar_url(self, user) -> str | None:
+        return avatar_url(user, self.context.get("request"))
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -25,8 +40,14 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("id", "username", "email", "password", "role")
+        fields = ("id", "username", "email", "password", "role", "display_name")
         read_only_fields = ("id",)
+        extra_kwargs = {
+            # The mobile app signs up with a display name only; the server then
+            # picks the username. The web form may still send one.
+            "username": {"required": False},
+            "display_name": {"required": False, "allow_blank": False, "min_length": 2},
+        }
 
     def validate_email(self, value):
         email = value.strip().lower()
@@ -35,6 +56,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         return email
 
     def validate(self, attrs):
+        if not attrs.get("username"):
+            attrs["username"] = User.objects.generate_username(attrs["email"])
+
         # Validate the password using Django's built-in validators.
         # A temporary, unsaved user lets the similarity check compare the
         # password with the username and e-mail.
@@ -49,6 +73,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         # create_user hashes the password (Argon2) instead of storing it as text.
         return User.objects.create_user(**validated_data)
 
+    def to_representation(self, instance):
+        return UserSerializer(instance, context=self.context).data
+
 
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField(help_text="Username or e-mail address.")
@@ -59,14 +86,11 @@ class LoginSerializer(serializers.Serializer):
     }
 
     def validate(self, attrs):
-        identifier = attrs["username"].strip()
-        if "@" in identifier:
-            match = User.objects.filter(email__iexact=identifier).first()
-            if match is not None:
-                identifier = match.username
-
+        # EmailOrUsernameBackend (backends.py) accepts an e-mail here too.
         user = authenticate(
-            self.context.get("request"), username=identifier, password=attrs["password"]
+            self.context.get("request"),
+            username=attrs["username"].strip(),
+            password=attrs["password"],
         )
         if user is None:
             # Same message for unknown user, wrong password and deactivated account (FR-06).
@@ -74,6 +98,15 @@ class LoginSerializer(serializers.Serializer):
 
         attrs["user"] = user
         return attrs
+
+
+class TokenObtainPairWithUserSerializer(TokenObtainPairSerializer):
+    """Mobile login: the tokens plus the user, so the app needs no extra /me call."""
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data["user"] = UserSerializer(self.user, context=self.context).data
+        return data
 
 
 class AdminUserSerializer(serializers.ModelSerializer):

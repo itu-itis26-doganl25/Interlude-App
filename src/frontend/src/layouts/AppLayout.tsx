@@ -1,15 +1,55 @@
 // Owner: B (Lara Doğan). Shared application layout (WBS-1.5).
 
-import { useState } from 'react';
-import { Link, Outlet } from 'react-router-dom';
-import { paths } from '../app/paths';
+import { useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { paths, links } from '../app/paths';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
 import { PlayerBar } from '../components/PlayerBar';
 import { useSearchBox } from '../features/catalogue/useSearchBox';
 
+import { useSession } from '../auth/SessionContext';
+import { PlayerProvider } from '../features/player/PlayerProvider';
+import { resolveStream } from '../features/player/streaming';
+import { createEventQueue } from '../lib/analytics/eventQueue';
+
+
+
 export function AppLayout() {
+  const { session } = useSession();
+
+  const playerKey = session.status === 'authenticated'
+    ? session.userId
+    : session.status;
+
+  const analyticsUserId =
+    session.status === 'authenticated' &&
+    session.userId !== 'preview-only'
+      ? session.userId
+      : null;
+
+  const analytics = useMemo(
+    () => analyticsUserId === null
+      ? undefined
+      : createEventQueue({ userId: analyticsUserId }),
+    [analyticsUserId],
+  );
+
+  return (
+    <PlayerProvider
+      key={playerKey}
+      resolveStream={resolveStream}
+      analytics={analytics}
+      userId={analyticsUserId ?? undefined}
+    >
+      <AppLayoutContent />
+    </PlayerProvider>
+  );
+}
+
+function AppLayoutContent() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   // Search as you type (WBS-7.2, owner A); Enter still searches straight away.
   const searchBox = useSearchBox(() => setMobileNavOpen(false));

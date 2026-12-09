@@ -39,17 +39,21 @@ class ApiErrorMiddleware:
         except ValueError:
             message = "Request failed."
 
-        if status >= 500:
+        error = data.get("error") if isinstance(data, dict) else None
+        has_envelope = (
+            isinstance(error, dict)
+            and isinstance(error.get("code"), str)
+            and isinstance(error.get("message"), str)
+        )
+
+        # Crashes (500) never show details. Other 5xx errors keep an envelope the
+        # API wrote on purpose (e.g. 503 storage_unavailable), so clients can
+        # tell "try again later" from a crash; anything else is hidden too.
+        if status == 500 or (status > 500 and not has_envelope):
             code = "server_error"
             message = "An internal server error occurred."
         elif isinstance(data, dict):
-            error = data.get("error")
-
-            if (
-                isinstance(error, dict)
-                and isinstance(error.get("code"), str)
-                and isinstance(error.get("message"), str)
-            ):
+            if has_envelope:
                 if "application/json" in content_type:
                     return response
 

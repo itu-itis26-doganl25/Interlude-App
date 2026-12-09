@@ -8,10 +8,17 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, mixins, permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import User
 from .permissions import IsPlatformAdmin
-from .serializers import AdminUserSerializer, LoginSerializer, RegisterSerializer, UserSerializer
+from .serializers import (
+    AdminUserSerializer,
+    LoginSerializer,
+    RegisterSerializer,
+    TokenObtainPairWithUserSerializer,
+    UserSerializer,
+)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -55,6 +62,12 @@ class MeView(generics.RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+class TokenObtainView(TokenObtainPairView):
+    """Mobile login: username or e-mail; returns access, refresh and the user (FR-05)."""
+
+    serializer_class = TokenObtainPairWithUserSerializer
+
 
 class UserAdminViewSet(
     mixins.ListModelMixin,

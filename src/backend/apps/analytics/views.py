@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -11,18 +13,22 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import IsMusician
 from apps.catalogue.models import Song
 
-from . import discovery, services
+from . import discovery, recommendations, services
 from .models import ListeningEvent
-from .permissions import IsMusician
 from .serializers import (
+    BrowseFeedSerializer,
     DashboardSerializer,
     DiscoverySongSerializer,
     HistoryItemSerializer,
     ListeningEventSerializer,
     SongStatsSerializer,
     StatsQuerySerializer,
+    StudioQuerySerializer,
+    StudioSerializer,
+    UpNextQuerySerializer,
 )
 
 
@@ -95,6 +101,7 @@ class DashboardView(APIView):
         payload = {
             "range": _range_payload(query),
             "total_plays": sum(s.plays for s in stats),
+            "total_likes": sum(s.likes for s in stats),
             "tracks": stats,
             "top_tracks": services.top_tracks(stats),
             "plays_over_time": services.plays_over_time(songs, start, end, interval),
@@ -127,6 +134,47 @@ class SongStatsView(APIView):
             "plays_over_time": services.plays_over_time(songs, start, end, interval),
         }
         return Response(SongStatsSerializer(payload).data)
+
+
+class StudioView(APIView):
+    """
+    WBS-12.2 Studio figures (mobile Studio screen): plays, unique listeners,
+    listening time, completion and skip rate, room vs solo plays and likes for
+    the requester's own tracks, each with the previous period of the same length.
+    """
+
+    permission_classes = [IsMusician]
+
+    @extend_schema(parameters=[StudioQuerySerializer], responses=StudioSerializer)
+    def get(self, request: Request) -> Response:
+        query_serializer = StudioQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        name = query_serializer.validated_data["range"]
+        days = services.STUDIO_RANGE_DAYS[name]
+
+        end = timezone.localdate()
+        start = end - timedelta(days=days - 1)
+        previous_end = start - timedelta(days=1)
+        previous_start = previous_end - timedelta(days=days - 1)
+
+        songs = Song.objects.filter(artist=request.user)
+        current = services.studio_metrics(songs, start, end)
+        previous = services.studio_metrics(songs, previous_start, previous_end)
+        payload = {
+            "range": {
+                "name": name,
+                "start": start,
+                "end": end,
+                "previous_start": previous_start,
+                "previous_end": previous_end,
+                "tz": timezone.get_current_timezone_name(),
+            },
+            **{
+                field: {"value": getattr(current, field), "previous": getattr(previous, field)}
+                for field in services.StudioMetrics.__dataclass_fields__
+            },
+        }
+        return Response(StudioSerializer(payload).data)
 
 
 class RecentlyPlayedView(APIView):
@@ -165,3 +213,40 @@ class ListeningHistoryView(generics.ListAPIView):
         if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation
             return ListeningEvent.objects.none()
         return discovery.history(self.request.user)
+
+
+class BrowseFeedView(APIView):
+    """WBS-7.3: live public rooms, trending this week and new releases in one response."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=BrowseFeedSerializer)
+    def get(self, request: Request) -> Response:
+        feed = {
+            "rooms": discovery.live_public_rooms(),
+            "trending": discovery.trending(),
+            "new_songs": discovery.new_songs(),
+            "new_albums": discovery.new_albums(),
+        }
+        # "user" lets the room serializer show the invite token to a room's host only.
+        context = {"request": request, "user": request.user}
+        return Response(BrowseFeedSerializer(feed, context=context).data)
+
+
+class UpNextView(APIView):
+    """
+    WBS-7.6: up to 10 playable songs to play after the seed, best first (same artist
+    and genre, then trending), never the seed or a queued song.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(parameters=[UpNextQuerySerializer], responses=DiscoverySongSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        query_serializer = UpNextQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        query = query_serializer.validated_data
+        # A seed the user cannot play is 404, so drafts stay hidden.
+        seed = get_object_or_404(Song.objects.visible_to(request.user), pk=query["seed"])
+        songs = recommendations.up_next(seed, query["exclude"], query["limit"])
+        return Response(DiscoverySongSerializer(songs, many=True).data)
