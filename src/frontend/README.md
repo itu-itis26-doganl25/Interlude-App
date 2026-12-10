@@ -6,12 +6,12 @@
 
 ## Run locally
 
-Node.js **20.19+** is required (Node 22 LTS is a good choice).
+Node.js 22.12+ (within the Node.js 22 release line), 24.x or 26+ is required. Node.js 22 is recommended to match GitHub Actions and Docker.
 
 ```bash
 cd src/frontend
 cp .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
@@ -24,9 +24,9 @@ npm run test
 npm run build
 ```
 
-The repository-wide testing guide requires tests in `tests/`. Frontend test specs are therefore stored at `tests/frontend/` (repository root), and `vite.config.ts` points Vitest there. Execute the commands above from `src/frontend` as shown.
+Frontend tests are stored in `src/frontend/tests/`. Vitest is configured in `vite.config.ts`. Execute the commands above from `src/frontend`.
 
-Commit the generated `package-lock.json` when `npm install` succeeds, so team CI can use `npm ci`. No lockfile is included in this archive because dependency installation could not be performed in the preparation environment.
+The dependency lockfile (`package-lock.json`) is tracked in version control. Use `npm ci` for reproducible installations and commit lockfile changes whenever dependencies are updated.
 
 ## URL contract
 
@@ -73,7 +73,7 @@ const songs = await api.get<Song[]>('songs/', { query: { q: 'jazz' } });
 1. Create your feature page in its own feature directory, e.g. `src/features/rooms/RoomPage.tsx`.
 2. Replace the placeholder `element` for its path in your feature's `routes.tsx`.
 3. Reuse `AppLayout`, `paths`, and `api` instead of duplicating layout or networking logic.
-4. Place frontend tests in the repository-root `tests/frontend/` directory, run `npm run lint && npm run typecheck && npm run test && npm run build`, and open your own PR into `development`.
+4. Place frontend tests in `src/frontend/tests/`, run `npm run lint && npm run typecheck && npm run test && npm run build`, and open your own PR into `development`.
 
 ## Git workflow (`development` → feature branch → PR)
 
@@ -99,14 +99,14 @@ Open a PR with **base = `development`**, **compare = `feature/frontend-foundatio
 - Reference the WBS and the relevant issue in the PR description; add `Closes #123` with the actual issue number only when appropriate. Customer-request issues specifically require that closing link and the exact `customer-requests` label.
 - Feature PRs target `development` under the team branch workflow. The course guide prescribes **PRs to `main` plus a named release and TA review for document deliverables**; do not confuse document submission releases with feature development.
 - Ensure the repository-root `README.md` lists every team member and both their development and management roles. This module README is not a substitute.
-- Before merging, verify frontend tests run in CI. The archive has no dependency lockfile; commit `src/frontend/package-lock.json` after a successful `npm install`.
+- Before merging, verify that frontend lint, build and automated tests pass in GitHub Actions.
 
 ## Requirements mapping (current RequirementsSpec.md; subject to revision)
 
 - **WBS-1.5 / FR-01 / NFR-11:** shared responsive navigation + header + reserved player slot + role-gated client-side route shells. Tests: `tests/frontend/AppRoutes.test.tsx`.
 - **FR-45/46, FR-47/48, FR-52:** placeholders/routes only (profiles, following, playlists, copyright reports). Business logic, backend and full page UI remain with their assigned owners.
 - **FR-24/25 and FR-05–09:** no real playback or authentication in this deliverable. The actual streaming/player and auth workstreams integrate later.
-- **FR-02 / NFR-16:** tests are under repository-root `tests/frontend/`. The CI owner must still configure repo-wide PR checks and coverage reporting.
+- **FR-02 / NFR-16:** Frontend tests are located in `src/frontend/tests/`. GitHub Actions runs lint, build and automated tests with coverage reporting.
 - **Release note:** `feature/frontend-foundation` PR targets `development` per the team workflow. Official **document** submissions follow the course guide's own branch/release/TA-review instructions and are separate from this feature PR.
 
 ## Important integration limitations
@@ -190,3 +190,55 @@ Testing:
 
 Other open host tabs require a refresh after token regeneration.
 Live browser and staging integration validation remains under WBS-15.3.
+
+## Music Player (WBS-8.2)
+
+Owner: B (Lara Doğan)
+
+- Global playback provider integrated with AppLayout.
+- Playback controls and ordered queue management.
+- Playlist playback and add-to-playlist integration.
+- Streaming API adapter and bounded stream recovery.
+- Listening analytics and persistent playback restoration.
+- Reusable TrackActions for catalogue integration.
+
+See `src/features/player/README.md` for architecture,
+integration instructions and remaining dependencies.
+
+Validation:
+- 62/62 player tests passed.
+- 165/165 frontend tests passed.
+- Player statement coverage: 93.71%.
+- Frontend statement coverage: 91.32%.
+
+Live streaming validation remains dependent on WBS-8.1.
+
+## Dependency Security and Testing Infrastructure
+
+Updated on December 9, 2026.
+
+- Resolved all 15 reported frontend dependency vulnerabilities.
+- Upgraded Vitest and @vitest/coverage-v8 to 5.1.2.
+- Updated Node.js engine requirements.
+- Configured coverage reporting for application TypeScript source files.
+- Verified reproducible installation using `npm ci`.
+
+### Validation Results
+
+| Metric | Result |
+|---|---:|
+| Full dependency vulnerabilities | 0 |
+| Production dependency vulnerabilities | 0 |
+| Automated tests | 215/215 |
+| Statement coverage | 85.06% |
+| Branch coverage | 77.97% |
+| Function coverage | 84.93% |
+| Line coverage | 89.39% |
+| TypeScript | Passed |
+| Production build | Passed |
+| ESLint errors | 0 |
+| ESLint warnings | 2 |
+
+Coverage values may differ from previous reports due to the Vitest migration and explicit source inclusion.
+
+Existing deprecation and lint warnings are outside the scope of this security update.

@@ -36,6 +36,11 @@ export default defineConfig(({ mode }) => {
       setupFiles: [fileURLToPath(new URL('./tests/setup.ts', import.meta.url))],
       include: ['**/*.{test,spec}.{ts,tsx}'],
       css: true,
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: ['**/*.d.ts'],
+      },
     },
   };
 });

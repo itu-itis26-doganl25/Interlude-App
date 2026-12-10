@@ -61,6 +61,7 @@ LOCAL_APPS = [
     "apps.rooms",      # owner: D — listening rooms, presence, chat
     "apps.analytics",  # owner: E/F — listening events, metrics
     "apps.playlists",  # owner: E — playlists (WBS-8.3)
+    "apps.profiles",   # owner: C — profile pages and editing (WBS-4.x)
 ]
 # daphne must come before django.contrib.staticfiles: it replaces runserver with
 # an ASGI version that also serves WebSockets (WBS-10.1).
@@ -114,6 +115,9 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# Username or e-mail login for the web, the mobile app and the admin (WBS-2.1).
+AUTHENTICATION_BACKENDS = ["apps.accounts.backends.EmailOrUsernameBackend"]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -155,7 +159,8 @@ SPECTACULAR_SETTINGS = {
 # --------------------------------------------------------------------------
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # Mobile users stay signed in across launches; rotation + blacklist limit the risk.
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": True,

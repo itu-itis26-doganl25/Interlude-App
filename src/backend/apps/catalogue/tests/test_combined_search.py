@@ -68,6 +68,10 @@ class TestSections:
         assert body["artists"]["results"][0] == {
             "id": musician.id,
             "username": "artist1",
+            "display_name": "artist1",
+            "avatar_url": None,
+            "role": "musician",
+            "is_following": False,  # nobody is logged in
             "song_count": 2,  # published songs only
         }
         # The artist's songs and albums match too, through the artist name
@@ -84,7 +88,16 @@ class TestSections:
         body = search(api_client, "listener")
         assert body["users"] == {
             "count": 1,
-            "results": [{"id": listener.id, "username": "listener1"}],  # no email
+            "results": [  # no email
+                {
+                    "id": listener.id,
+                    "username": "listener1",
+                    "display_name": "listener1",
+                    "avatar_url": None,
+                    "role": "listener",
+                    "is_following": False,  # nobody is logged in
+                }
+            ],
         }
 
     def test_musicians_and_admins_are_not_in_users(
@@ -212,7 +225,7 @@ class TestOneSection:
         overview = search(api_client, "blue")["songs"]["results"]
         assert self.page(api_client, "blue", type="song")["results"] == overview
 
-    @pytest.mark.parametrize("section", ["song", "album", "artist", "room", "user"])
+    @pytest.mark.parametrize("section", ["song", "album", "artist", "room", "user", "person"])
     def test_every_section_works(self, api_client, catalogue, listener, section):
         room(listener, "Blue room")
         api_client.force_authenticate(listener)
@@ -360,6 +373,109 @@ class TestEmptyQuery:
     def test_no_match(self, api_client, catalogue):
         body = search(api_client, "zzz")
         assert body["songs"]["count"] == body["albums"]["count"] == 0
+
+
+PERSON_KEYS = {"id", "username", "display_name", "avatar_url", "role", "is_following"}
+
+
+def follow(follower, followee):
+    from apps.profiles.models import Follow
+
+    return Follow.objects.create(follower=follower, followee=followee)
+
+
+@pytest.fixture
+def other_listener(db):
+    return User.objects.create_user(username="listener2", email="listener2@example.com")
+
+
+class TestPeopleAndFollowState:
+    """WBS-4.3 / 4.7: people search (?type=person) and the caller's follow state."""
+
+    def test_people_are_listeners_and_musicians_but_not_admins(
+        self, api_client, listener, musician, platform_admin
+    ):
+        body = search(api_client, "1", type="person")
+        assert sorted(names(body, "username")) == ["artist1", "listener1"]
+        assert set(body) == {"count", "next", "previous", "results"}
+        assert all(set(item) == PERSON_KEYS for item in body["results"])
+
+    def test_role_filter(self, api_client, listener, musician):
+        assert names(search(api_client, "1", type="person", role="musician"), "username") == [
+            "artist1"
+        ]
+        assert names(search(api_client, "1", type="person", role="listener"), "username") == [
+            "listener1"
+        ]
+
+    def test_unknown_role_is_rejected(self, api_client):
+        response = api_client.get(SEARCH, {"q": "a", "type": "person", "role": "admin"})
+        assert response.status_code == 400
+        error = response.json()["error"]
+        assert error["code"] == "validation_error"
+        assert "role" in error["fields"]  # not just "type is not a valid choice"
+
+    def test_the_caller_is_left_out(self, api_client, listener, musician):
+        api_client.force_authenticate(listener)
+        assert names(search(api_client, "1", type="person"), "username") == ["artist1"]
+
+    def test_the_caller_is_left_out_of_user_search_too(
+        self, api_client, listener, other_listener
+    ):
+        api_client.force_authenticate(listener)
+        assert names(search(api_client, "listener", type="user"), "username") == ["listener2"]
+
+    def test_is_following_shows_who_the_caller_follows(
+        self, api_client, listener, musician, other_musician
+    ):
+        follow(listener, musician)
+        api_client.force_authenticate(listener)
+        state = {
+            item["username"]: item["is_following"]
+            for item in search(api_client, "artist", type="person")["results"]
+        }
+        assert state == {"artist1": True, "artist2": False}
+
+    def test_is_following_in_the_overview(self, api_client, listener, other_listener, musician):
+        follow(listener, musician)
+        follow(listener, other_listener)
+        api_client.force_authenticate(listener)
+        body = search(api_client, "1")
+        assert [a["is_following"] for a in body["artists"]["results"]] == [True]
+        body = search(api_client, "listener")
+        assert [(u["username"], u["is_following"]) for u in body["users"]["results"]] == [
+            ("listener2", True)  # the caller is not in their own overview
+        ]
+
+    def test_exact_names_come_first(self, api_client):
+        for name in ("zedband", "zed", "zedd"):
+            User.objects.create_user(username=name, email=f"{name}@example.com")
+        body = search(api_client, "zed", type="person")
+        assert names(body, "username")[0] == "zed"
+
+    def test_people_are_paginated(self, api_client):
+        for i in range(25):
+            User.objects.create_user(username=f"fan{i:02}", email=f"fan{i}@example.com")
+        first = search(api_client, "fan", type="person")
+        assert first["count"] == 25 and len(first["results"]) == 20
+        assert "type=person" in first["next"]
+
+    def test_empty_query_gives_an_empty_page(self, api_client, listener):
+        body = search(api_client, "", type="person")
+        assert body["count"] == 0 and body["results"] == []
+
+    def test_the_overview_has_no_people_section(self, api_client):
+        assert "people" not in search(api_client, "a")
+
+    def test_follow_state_does_not_add_queries(
+        self, api_client, listener, django_assert_max_num_queries
+    ):
+        for i in range(12):
+            other = User.objects.create_user(username=f"fan{i:02}", email=f"fan{i}@example.com")
+            follow(listener, other)
+        api_client.force_authenticate(listener)
+        with django_assert_max_num_queries(4):  # count + results (+ caller lookups)
+            search(api_client, "fan", type="person")
 
 
 def test_query_count_is_fixed(api_client, musician, listener, django_assert_max_num_queries):

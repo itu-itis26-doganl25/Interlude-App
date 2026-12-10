@@ -1,6 +1,6 @@
 """
 Catalogue API: song and album CRUD (WBS-5.1) with search, filtering, sorting
-and pagination (WBS-7.1). Streaming comes in WBS-8.1.
+and pagination (WBS-7.1). Streaming (WBS-8.1) is in streaming.py.
 """
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Lower
@@ -23,6 +23,7 @@ from .serializers import (
     SongSerializer,
     delete_files_on_commit,
 )
+from .streaming import StreamAccessSerializer, stream_response
 
 
 class OwnedMediaViewSet(viewsets.ModelViewSet):
@@ -137,6 +138,22 @@ class SongViewSet(OwnedMediaViewSet):
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
+
+    @extend_schema(
+        summary="Stream URL for a song (player)",
+        description=(
+            "A time-limited URL to play the song from, valid until `expires_at` "
+            "(MEDIA_URL_EXPIRY_SECONDS). Call again for a fresh URL when it expires. "
+            "Logged-in users only; songs you can't see are 404. A missing audio file "
+            "is 404 `audio_unavailable`, unreachable storage is 503 `storage_unavailable`."
+        ),
+        responses=StreamAccessSerializer,
+    )
+    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated])
+    def stream(self, request, pk=None):
+        """WBS-8.1: see apps/catalogue/streaming.py."""
+        song = self.get_object()  # 404 for songs this user can't see
+        return stream_response(song, request)
 
     @extend_schema(
         summary="Genres that have published songs (for browse filters)",

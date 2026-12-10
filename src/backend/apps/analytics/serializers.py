@@ -1,14 +1,17 @@
+import re
 from datetime import date, timedelta
 
 from django.utils import timezone
 from rest_framework import serializers
 
 from apps.catalogue.models import Song
-from apps.catalogue.serializers import ArtistSerializer
+from apps.catalogue.serializers import AlbumSerializer, ArtistSerializer
 from apps.rooms.models import Room
+from apps.rooms.serializers import RoomSerializer
 
 from .models import ListeningEvent
-from .services import Interval
+from .recommendations import MAX_EXCLUDED_SONGS
+from .services import STUDIO_RANGE_DAYS, Interval
 
 # Day-level series are filled with zero buckets, so bound the range to keep
 # responses small and fast (NFR-06).
@@ -94,6 +97,7 @@ class TrackStatsSerializer(serializers.Serializer):
     plays = serializers.IntegerField()
     skips = serializers.IntegerField()
     completions = serializers.IntegerField()
+    likes = serializers.IntegerField(help_text="Likes given in the range that still stand.")
 
 
 class PlaysPointSerializer(serializers.Serializer):
@@ -111,6 +115,7 @@ class RangeSerializer(serializers.Serializer):
 class DashboardSerializer(serializers.Serializer):
     range = RangeSerializer()
     total_plays = serializers.IntegerField()
+    total_likes = serializers.IntegerField(help_text="Likes given in the range that still stand.")
     tracks = TrackStatsSerializer(many=True)
     top_tracks = TrackStatsSerializer(many=True)
     plays_over_time = PlaysPointSerializer(many=True)
@@ -120,6 +125,74 @@ class SongStatsSerializer(serializers.Serializer):
     range = RangeSerializer()
     track = TrackStatsSerializer()
     plays_over_time = PlaysPointSerializer(many=True)
+
+
+class StudioQuerySerializer(serializers.Serializer):
+    """Query params for the Studio figures: a rolling range ending today."""
+
+    range = serializers.ChoiceField(choices=list(STUDIO_RANGE_DAYS), default="30d")
+
+
+class StudioRangeSerializer(serializers.Serializer):
+    name = serializers.CharField(help_text="7d, 30d or 90d.")
+    start = serializers.DateField()
+    end = serializers.DateField()
+    previous_start = serializers.DateField()
+    previous_end = serializers.DateField()
+    tz = serializers.CharField(help_text="Time zone the dates are in.")
+
+
+class CountMetricSerializer(serializers.Serializer):
+    value = serializers.IntegerField()
+    previous = serializers.IntegerField(help_text="Same figure for the period before.")
+
+
+class RateMetricSerializer(serializers.Serializer):
+    value = serializers.FloatField(allow_null=True, help_text="0-100; null if no listen started.")
+    previous = serializers.FloatField(allow_null=True)
+
+
+class StudioSerializer(serializers.Serializer):
+    range = StudioRangeSerializer()
+    plays = CountMetricSerializer()
+    unique_listeners = CountMetricSerializer()
+    listening_seconds = CountMetricSerializer()
+    completion_rate = RateMetricSerializer()
+    skip_rate = RateMetricSerializer()
+    room_plays = CountMetricSerializer()
+    solo_plays = CountMetricSerializer()
+    likes = CountMetricSerializer()
+
+
+# Song ids are BigAutoField; larger numbers would overflow in the database query.
+MAX_SONG_ID = 2**63 - 1
+ASCII_DIGITS = re.compile(r"[0-9]+")
+
+
+class UpNextQuerySerializer(serializers.Serializer):
+    """Query params for up-next recommendations (WBS-7.6)."""
+
+    seed = serializers.IntegerField(
+        min_value=1, max_value=MAX_SONG_ID, help_text="The song playing now."
+    )
+    exclude = serializers.CharField(
+        required=False,
+        default="",
+        help_text="Comma-separated ids of songs already queued (at most 100).",
+    )
+    limit = serializers.IntegerField(min_value=1, max_value=10, default=10)
+
+    def validate_exclude(self, value: str) -> list[int]:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        if len(parts) > MAX_EXCLUDED_SONGS:
+            raise serializers.ValidationError(f"At most {MAX_EXCLUDED_SONGS} song ids.")
+        # ASCII digits only: str.isdigit() also accepts e.g. "²", which int() rejects.
+        if not all(ASCII_DIGITS.fullmatch(part) for part in parts):
+            raise serializers.ValidationError("Use comma-separated song ids.")
+        ids = [int(part) for part in parts]
+        if not all(1 <= song_id <= MAX_SONG_ID for song_id in ids):
+            raise serializers.ValidationError("Song ids must be between 1 and the largest id.")
+        return ids
 
 
 class DiscoverySongSerializer(serializers.ModelSerializer):
@@ -154,3 +227,15 @@ class HistoryItemSerializer(serializers.ModelSerializer):
         model = ListeningEvent
         fields = ["id", "played_at", "context", "song"]
         read_only_fields = fields
+
+
+class BrowseFeedSerializer(serializers.Serializer):
+    """
+    The browse feed (WBS-7.3) in one response. Rooms and albums use the shapes of
+    the room list and the album list, so clients can reuse their cards.
+    """
+
+    rooms = RoomSerializer(many=True, read_only=True)
+    trending = DiscoverySongSerializer(many=True, read_only=True)
+    new_songs = DiscoverySongSerializer(many=True, read_only=True)
+    new_albums = AlbumSerializer(many=True, read_only=True)

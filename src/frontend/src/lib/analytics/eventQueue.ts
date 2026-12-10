@@ -31,7 +31,10 @@ export interface QueuedEvent extends ListeningEventInput {
 }
 
 /** Sends one event; resolves once the server stored it (201) or already had it (200). */
-export type SendEvent = (event: QueuedEvent) => Promise<void>;
+export type SendEvent = (
+  event: QueuedEvent,
+  signal?: AbortSignal,
+) => Promise<void>;
 
 export interface EventQueueOptions {
   /** The logged-in user. Buffers are per user so a shared device never sends
@@ -57,8 +60,30 @@ export const STORAGE_KEY = 'interlude.analytics.pendingEvents';
 export function pendingEventsKey(userId: string | number): string {
   return `${STORAGE_KEY}:${userId}`;
 }
-export const sendEvent: SendEvent = async (event) => {
-  await api.post<unknown>('analytics/events/', event);
+const activeQueues = new Map<string, Set<() => void>>();
+
+export function clearAnalyticsStorage(
+  userId: string | number,
+): void {
+  const key = pendingEventsKey(userId);
+  const queues = activeQueues.get(key);
+
+  for (const discard of [...(queues ?? [])]) {
+    discard();
+  }
+
+  activeQueues.delete(key);
+
+  try {
+    usableLocalStorage()?.removeItem(key);
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+export const sendEvent: SendEvent = async (event, signal) => {
+  await api.post<unknown>('analytics/events/', event, {
+    signal,
+  });
 };
 
 /** localStorage if it is really usable (it can be missing, blocked or a stub). */
@@ -80,6 +105,8 @@ export function createEventQueue(options: EventQueueOptions): EventQueue {
   const newId = options.newId ?? (() => crypto.randomUUID());
   let memory: QueuedEvent[] = [];
   let inFlight: Promise<void> | null = null;
+  let controller = new AbortController();
+  let cleanup: (() => void) | null = null;
 
   function read(): QueuedEvent[] {
     if (!storage) return memory;
@@ -105,45 +132,120 @@ export function createEventQueue(options: EventQueueOptions): EventQueue {
     write(read().filter((e) => e.client_event_id !== clientEventId));
   }
 
-  async function uploadAll(): Promise<void> {
-    for (;;) {
+  async function uploadAll(
+    signal: AbortSignal,
+  ): Promise<void> {
+    while (!signal.aborted) {
       const [next] = read();
+
       if (!next) return;
+
       try {
-        await send(next);
+        await send(next, signal);
       } catch (error) {
-        // An invalid event (e.g. the song was unpublished) can never succeed: drop it
-        // instead of blocking the queue. Anything else (network failure, 401, 429,
-        // 5xx) keeps it for the next flush.
-        if (!(error instanceof ApiError && error.status === 400)) return;
+        if (signal.aborted) return;
+
+        // Drop invalid events, but retain temporary failures.
+        if (!(error instanceof ApiError && error.status === 400)) {
+          return;
+        }
       }
+
+      if (signal.aborted) return;
+
       remove(next.client_event_id);
     }
   }
 
   const queue: EventQueue = {
     async track(input) {
-      const event: QueuedEvent = { ...input, client_event_id: newId() };
+      if (controller.signal.aborted) return;
+
+      const event: QueuedEvent = {
+        ...input,
+        client_event_id: newId(),
+      };
+
       write([...read(), event]);
+
       await queue.flush();
     },
 
     flush() {
+      if (controller.signal.aborted) {
+        return Promise.resolve();
+      }
+
       if (!inFlight) {
-        inFlight = uploadAll().finally(() => {
-          inFlight = null;
+        const signal = controller.signal;
+
+        inFlight = uploadAll(signal).finally(() => {
+          if (controller.signal === signal) {
+            inFlight = null;
+          }
         });
       }
+
       return inFlight;
     },
 
     pending: () => read(),
 
     start() {
+      if (cleanup) return cleanup;
+
+      if (controller.signal.aborted) {
+        controller = new AbortController();
+      }
+
+      const current = controller;
+
       const onOnline = () => void queue.flush();
+
+      function stop() {
+        if (
+          controller !== current ||
+          current.signal.aborted
+        ) {
+          return;
+        }
+
+        current.abort();
+        inFlight = null;
+
+        window.removeEventListener('online', onOnline);
+
+        const queues = activeQueues.get(key);
+        queues?.delete(discard);
+
+        if (queues?.size === 0) {
+          activeQueues.delete(key);
+        }
+
+        cleanup = null;
+      }
+
+      function discard() {
+        stop();
+        memory = [];
+
+        try {
+          storage?.removeItem(key);
+        } catch {
+          // Storage may be unavailable.
+        }
+      }
+
+      const queues = activeQueues.get(key) ?? new Set();
+      queues.add(discard);
+      activeQueues.set(key, queues);
+
+      cleanup = stop;
+
       window.addEventListener('online', onOnline);
       void queue.flush();
-      return () => window.removeEventListener('online', onOnline);
+
+      return stop;
     },
   };
   return queue;

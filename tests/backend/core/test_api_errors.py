@@ -50,6 +50,27 @@ def test_nested_validation_error():
     assert "name: Required." in error["message"]
     assert "profile.email: Invalid email." in error["message"]
 
+def test_validation_error_includes_field_errors():
+    exception = ValidationError({
+        "email": ["A user with this email already exists."],
+        "password": ["This password is too common."],
+    })
+
+    response = api_exception_handler(exception, {})
+
+    error = response.data["error"]
+    assert error["fields"] == {
+        "email": ["A user with this email already exists."],
+        "password": ["This password is too common."],
+    }
+    # The joined message stays for clients that only show one line.
+    assert "email: A user with this email already exists." in error["message"]
+
+
+def test_validation_error_without_fields_has_no_fields_key():
+    response = api_exception_handler(ValidationError("Something is wrong."), {})
+
+    assert "fields" not in response.data["error"]
 
 def test_unhandled_exception_is_not_swallowed():
     assert api_exception_handler(RuntimeError("Unexpected"), {}) is None
@@ -141,3 +162,40 @@ def test_protected_endpoint_returns_standard_error():
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "not_authenticated"
     assert response.has_header("WWW-Authenticate")
+
+
+def test_middleware_keeps_a_deliberate_service_unavailable_error():
+    """A 503 the API raised on purpose keeps its code, so clients know to retry."""
+    original = JsonResponse(
+        {"error": {"code": "storage_unavailable", "message": "Try again later."}},
+        status=503,
+    )
+
+    middleware = ApiErrorMiddleware(lambda request: original)
+
+    assert middleware(RequestFactory().get("/api/example/")) is original
+
+
+def test_middleware_hides_other_5xx_details():
+    original = HttpResponse("Bad gateway from upstream proxy 10.0.0.4", status=502)
+
+    middleware = ApiErrorMiddleware(lambda request: original)
+    response = middleware(RequestFactory().get("/api/example/"))
+
+    assert response.status_code == 502
+    assert b"server_error" in response.content
+    assert b"10.0.0.4" not in response.content
+
+
+def test_middleware_hides_crash_details_even_in_an_envelope():
+    original = JsonResponse(
+        {"error": {"code": "db_error", "message": "relation users does not exist"}},
+        status=500,
+    )
+
+    middleware = ApiErrorMiddleware(lambda request: original)
+    response = middleware(RequestFactory().get("/api/example/"))
+
+    assert response.status_code == 500
+    assert b"server_error" in response.content
+    assert b"relation users" not in response.content
