@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 import * as authApi from '../features/auth/api';
 import type { LoginPayload, User } from '../features/auth/api';
 
+import { clearAnalyticsStorage } from '../lib/analytics/eventQueue';
+
 export type AccountRole = 'listener' | 'musician' | 'admin';
 export type Session =
   | { status: 'loading' }
@@ -74,13 +76,17 @@ export function SessionProvider({
   }, []);
 
   const logout = useCallback(async () => {
+    if (session.status === 'authenticated') {
+      clearAnalyticsStorage(session.userId);
+    }
+
     try {
       await authApi.logout();
     } finally {
-      // Clear the local session even if the request fails (e.g. it had already expired).
+      // Clear the local session even if the request fails.
       setSession({ status: 'guest' });
     }
-  }, []);
+  }, [session]);
 
   const value = useMemo(
     () => ({ session, setSession, login, logout }),

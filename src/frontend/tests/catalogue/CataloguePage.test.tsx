@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { Album, Song } from '../../src/features/catalogue/api';
 
+import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+import { mockCatalogueAudio } from './mockCatalogueAudio';
+
 const artist = { id: 9, username: 'radiohead' };
 
 function song(id: number, title: string, extra: Partial<Song> = {}): Song {
@@ -63,8 +66,12 @@ function Location() {
 function openAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>{catalogueRoutes}</Routes>
-      <Routes><Route path="*" element={<Location />} /></Routes>
+      <CatalogueTestPlayer>
+        <Routes>{catalogueRoutes}</Routes>
+        <Routes>
+          <Route path="*" element={<Location />} />
+        </Routes>
+      </CatalogueTestPlayer>
     </MemoryRouter>,
   );
 }
@@ -295,5 +302,128 @@ describe('Catalogue page (WBS-7.2)', () => {
 
     expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Genre' })).not.toBeInTheDocument();
+  });
+});
+describe('Catalogue player and playlist integration (WBS-8.2, WBS-8.4)', () => {
+  it('plays a catalogue song and appends another without interruption', async () => {
+    mockCatalogueAudio();
+
+    mockApi({
+      songs: () => json(page([
+        song(1, 'Airbag'),
+        song(2, 'Creep'),
+      ])),
+    });
+
+    openAt('/catalogue');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Play Airbag',
+    }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('playback-status'))
+        .toHaveTextContent('playing'),
+    );
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Add Creep to queue',
+    }));
+
+    expect(screen.getByTestId('queue-ids').textContent)
+      .toBe('1,2');
+
+    expect(screen.getByTestId('current-track').textContent)
+      .toBe('1');
+
+    expect(screen.getByTestId('playback-status'))
+      .toHaveTextContent('playing');
+  });
+
+  it('adds the selected catalogue song to a playlist', async () => {
+    const playlist = {
+      id: 42,
+      name: 'Study music',
+      owner: { id: 7, username: 'listener' },
+      is_displayed: false,
+      item_count: 0,
+      created_at: '2026-12-05T10:00:00Z',
+      updated_at: '2026-12-05T10:00:00Z',
+    };
+
+    const mock = vi.fn(async (
+      input: string,
+      init?: RequestInit,
+    ) => {
+      const url = new URL(input, 'http://test');
+
+      if (url.pathname === '/api/catalogue/songs/genres/') {
+        return json(['rock']);
+      }
+
+      if (url.pathname === '/api/catalogue/songs/') {
+        return json(page([
+          song(1, 'Airbag'),
+          song(2, 'Creep'),
+        ]));
+      }
+
+      if (url.pathname === '/api/playlists/') {
+        return json(page([playlist]));
+      }
+
+      if (
+        url.pathname === '/api/playlists/42/items/' &&
+        init?.method === 'POST'
+      ) {
+        return json({
+          id: 101,
+          position: 0,
+          song: song(2, 'Creep'),
+          is_playable: true,
+          added_at: '2026-12-09T10:00:00Z',
+        }, 201);
+      }
+
+      return json({ detail: 'Not found.' }, 404);
+    });
+
+    vi.stubGlobal('fetch', mock);
+
+    openAt('/catalogue');
+
+    const list = await screen.findByRole('list', {
+      name: 'Songs',
+    });
+
+    const rows = within(list).getAllByRole('listitem');
+
+    fireEvent.click(within(rows[1]).getByRole('button', {
+      name: 'Add to playlist',
+    }));
+
+    const select = await screen.findByRole('combobox', {
+      name: 'Choose a playlist',
+    });
+
+    fireEvent.change(select, {
+      target: { value: '42' },
+    });
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Add song',
+    }));
+
+    expect(await screen.findByText(
+      'Song added to playlist.',
+    )).toBeInTheDocument();
+
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/playlists/42/items/'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ song: 2 }),
+      }),
+    );
   });
 });

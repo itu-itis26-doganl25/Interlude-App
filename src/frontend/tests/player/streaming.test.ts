@@ -9,6 +9,7 @@ import {
 import {
   getStreamAccess,
   resolveStream,
+  getBatchStreamAccess,
 } from '../../src/features/player/streaming';
 
 const url = 'https://example.test/audio/11?sig=test';
@@ -127,5 +128,106 @@ describe('Streaming API adapter', () => {
         code: 'not_found',
         message: 'Song not found.',
       });
+  });
+});
+describe('Batch streaming API', () => {
+  const song = {
+    id: 11,
+    title: 'Morning light',
+    artist: { id: 9, username: 'artist' },
+    duration_seconds: 185,
+    cover: null,
+  };
+
+  it('resolves unique song IDs and reports unavailable songs', async () => {
+    const fetchMock = mockResponse({
+      results: [
+        { song, stream_url: url, expires_at },
+      ],
+      unavailable: [12],
+    });
+
+    const signal = new AbortController().signal;
+
+    expect(
+      await getBatchStreamAccess([11, 12, 11], signal),
+    ).toEqual({
+      results: [{
+        song,
+        url,
+        expiresAt: Date.parse(expires_at),
+      }],
+      unavailable: [12],
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/stream-urls/'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ song_ids: [11, 12] }),
+        signal,
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('returns an empty batch without an API request', async () => {
+    const fetchMock = mockResponse({});
+
+    expect(await getBatchStreamAccess([])).toEqual({
+      results: [],
+      unavailable: [],
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects batches larger than 50 unique songs', async () => {
+    const fetchMock = mockResponse({});
+
+    const ids = Array.from(
+      { length: 51 },
+      (_, index) => index + 1,
+    );
+
+    await expect(getBatchStreamAccess(ids))
+      .rejects.toThrow('Too many songs');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid song IDs', async () => {
+    const fetchMock = mockResponse({});
+
+    await expect(getBatchStreamAccess([11, -1]))
+      .rejects.toThrow('Invalid song ID.');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects incomplete batch responses', async () => {
+    mockResponse({
+      results: [],
+      unavailable: [],
+    });
+
+    await expect(getBatchStreamAccess([11]))
+      .rejects.toThrow('Incomplete batch streaming response.');
+  });
+
+  it('rejects expired batch stream URLs', async () => {
+    mockResponse({
+      results: [{
+        song,
+        stream_url: url,
+        expires_at: '2000-01-01T00:00:00Z',
+      }],
+      unavailable: [],
+    });
+
+    await expect(getBatchStreamAccess([11]))
+      .rejects.toThrow('Stream URL has expired.');
   });
 });

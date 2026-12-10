@@ -836,10 +836,15 @@ describe('Resume playback UI', () => {
   }
 
   it('offers explicit recovery and resumes from the saved position', async () => {
-    const fetchMock = vi.fn(async (url: string) =>
-      new Response(JSON.stringify(
-        url.includes('/songs/1/') ? first : second,
-      ), {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({
+        results: [first, second].map((song) => ({
+          song,
+          stream_url: `https://example.test/audio/${song.id}`,
+          expires_at: '2099-01-01T00:00:00Z',
+        })),
+        unavailable: [],
+      }), {
         headers: {
           'Content-Type': 'application/json',
         },
@@ -868,7 +873,15 @@ describe('Resume playback UI', () => {
     expect(screen.getByText('Queue (2)'))
       .toBeInTheDocument();
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/stream-urls/'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ song_ids: [1, 2] }),
+      }),
+    );
   });
 
   it('allows the user to dismiss the saved session', () => {

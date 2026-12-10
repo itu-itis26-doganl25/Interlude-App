@@ -3,7 +3,7 @@ import { ApiError } from '../../src/lib/api/client';
 import {
   pendingEventsKey,
   createEventQueue,
-  type QueuedEvent,
+  clearAnalyticsStorage,
   type SendEvent,
 } from '../../src/lib/analytics/eventQueue';
 import { memoryStorage } from './memoryStorage';
@@ -19,8 +19,7 @@ function ids() {
 const offline = () => vi.fn<SendEvent>(async () => { throw new TypeError('Failed to fetch'); });
 const accepting = () => vi.fn<SendEvent>(async () => {});
 const sentIds = (send: ReturnType<typeof vi.fn<SendEvent>>) =>
-  send.mock.calls.map(([event]: [QueuedEvent]) => event.client_event_id);
-
+  send.mock.calls.map(([event]) => event.client_event_id);
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
 });
@@ -45,7 +44,14 @@ describe('listening-event queue (FR-53, UC-15 A1)', () => {
 
     await queue.track({ ...PLAY, position_seconds: 3 });
 
-    expect(send).toHaveBeenCalledWith({ ...PLAY, position_seconds: 3, client_event_id: 'id-1' });
+    expect(send).toHaveBeenCalledWith(
+      {
+        ...PLAY,
+        position_seconds: 3,
+        client_event_id: 'id-1',
+      },
+      expect.any(AbortSignal),
+    );
     expect(queue.pending()).toEqual([]);
   });
 
@@ -149,5 +155,133 @@ describe('listening-event queue (FR-53, UC-15 A1)', () => {
 
     expect(send).not.toHaveBeenCalled();
     expect(createEventQueue({ userId: 'alice', send: offline() }).pending()).toHaveLength(1);
+  });
+});
+describe('Analytics lifecycle and logout cleanup', () => {
+  it('clears only the signed-out user storage', async () => {
+    const alice = createEventQueue({
+      userId: 'alice',
+      send: offline(),
+    });
+
+    const bob = createEventQueue({
+      userId: 'bob',
+      send: offline(),
+    });
+
+    await alice.track(PLAY);
+    await bob.track(PLAY);
+
+    clearAnalyticsStorage('alice');
+
+    expect(localStorage.getItem(
+      pendingEventsKey('alice'),
+    )).toBeNull();
+
+    expect(bob.pending()).toHaveLength(1);
+  });
+
+  it('aborts an active upload and prevents further sends', async () => {
+    let release = () => {};
+
+    const send = vi.fn<SendEvent>()
+      .mockImplementationOnce(
+        () => new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      )
+      .mockResolvedValue(undefined);
+
+    const queue = createEventQueue({
+      userId: USER,
+      send,
+      newId: ids(),
+    });
+
+    const stop = queue.start();
+
+    await queue.flush();
+
+    const first = queue.track(PLAY);
+
+    const second = queue.track({
+      ...PLAY,
+      event_type: 'complete',
+    });
+
+    const signal = send.mock.calls[0][1];
+
+    clearAnalyticsStorage(USER);
+
+    expect(signal?.aborted).toBe(true);
+
+    release();
+
+    await Promise.all([first, second]);
+
+    await queue.track(PLAY);
+    await queue.flush();
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.pending()).toEqual([]);
+
+    expect(localStorage.getItem(
+      pendingEventsKey(USER),
+    )).toBeNull();
+
+    stop();
+  });
+
+  it('preserves pending events on normal unmount', async () => {
+    const queue = createEventQueue({
+      userId: USER,
+      send: offline(),
+    });
+
+    const stop = queue.start();
+
+    await queue.flush();
+    await queue.track(PLAY);
+
+    stop();
+
+    expect(queue.pending()).toHaveLength(1);
+  });
+});
+describe('Analytics queue restart', () => {
+  it('resumes pending uploads after a normal stop and restart', async () => {
+    let connected = false;
+
+    const send = vi.fn<SendEvent>(async () => {
+      if (!connected) {
+        throw new TypeError('Failed to fetch');
+      }
+    });
+
+    const queue = createEventQueue({
+      userId: USER,
+      send,
+      newId: ids(),
+    });
+
+    const stop = queue.start();
+
+    await queue.flush();
+    await queue.track(PLAY);
+
+    stop();
+
+    expect(queue.pending()).toHaveLength(1);
+
+    connected = true;
+
+    const stopAgain = queue.start();
+
+    await queue.flush();
+
+    expect(queue.pending()).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(2);
+
+    stopAgain();
   });
 });
