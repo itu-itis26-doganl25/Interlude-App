@@ -97,6 +97,7 @@ class TrackStatsSerializer(serializers.Serializer):
     plays = serializers.IntegerField()
     skips = serializers.IntegerField()
     completions = serializers.IntegerField()
+    likes = serializers.IntegerField(help_text="Likes given in the range that still stand.")
 
 
 class PlaysPointSerializer(serializers.Serializer):
@@ -114,6 +115,7 @@ class RangeSerializer(serializers.Serializer):
 class DashboardSerializer(serializers.Serializer):
     range = RangeSerializer()
     total_plays = serializers.IntegerField()
+    total_likes = serializers.IntegerField(help_text="Likes given in the range that still stand.")
     tracks = TrackStatsSerializer(many=True)
     top_tracks = TrackStatsSerializer(many=True)
     plays_over_time = PlaysPointSerializer(many=True)
@@ -159,6 +161,7 @@ class StudioSerializer(serializers.Serializer):
     skip_rate = RateMetricSerializer()
     room_plays = CountMetricSerializer()
     solo_plays = CountMetricSerializer()
+    likes = CountMetricSerializer()
 
 
 # Song ids are BigAutoField; larger numbers would overflow in the database query.

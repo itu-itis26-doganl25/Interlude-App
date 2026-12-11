@@ -1,0 +1,568 @@
+// Owner: B (Lara Doğan). Music player implementation (WBS-8.2).
+
+import {
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import type { ReactNode } from 'react';
+
+import { PlayerContext } from './PlayerContext';
+
+import {
+  saveResumePoint,
+  clearResumePoint,
+} from '../../lib/analytics/playbackRecovery';
+import type {
+  EventQueue,
+  ListeningEventType,
+} from '../../lib/analytics/eventQueue';
+
+import {
+  appendTracks,
+  createQueue,
+  currentTrack,
+  moveQueue,
+  removeTrack,
+} from './queue';
+
+import type {
+  PlaybackQueue,
+  PlaybackStatus,
+  PlayerTrack,
+  StreamResolver,
+} from './types';
+
+function recordEvent(
+  analytics: EventQueue | undefined,
+  track: PlayerTrack,
+  eventType: ListeningEventType,
+  position: number,
+) {
+  if (!analytics) return;
+
+  const safePosition = Number.isFinite(position)
+    ? Math.max(0, Math.floor(position))
+    : 0;
+
+  void analytics.track({
+    song: track.id,
+    event_type: eventType,
+    position_seconds: Math.min(
+      safePosition,
+      track.duration_seconds ?? safePosition,
+    ),
+  }).catch(() => {
+    // Analytics failures must not interrupt playback.
+  });
+}
+
+interface PlayerProviderProps {
+  children: ReactNode;
+  resolveStream: StreamResolver;
+  analytics?: EventQueue;
+  userId?: string;
+}
+
+export function PlayerProvider({
+  children,
+  resolveStream,
+  analytics,
+  userId,
+}: PlayerProviderProps) {
+  const [queue, setQueue] = useState<PlaybackQueue>(
+    () => createQueue([]),
+  );
+
+  const [revision, setRevision] = useState(0);
+  const [status, setStatus] =
+    useState<PlaybackStatus>('idle');
+
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolumeState] = useState(0.8);
+  const [muted, setMuted] = useState(false);
+  const [error, setError] = useState('');
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const volumeRef = useRef(0.8);
+  const mutedRef = useRef(false);
+
+  const recoveryRef = useRef<{
+    track: PlayerTrack;
+    position: number;
+    attempted: boolean;
+    shouldPlay: boolean;
+    started: boolean;
+    completed: boolean;
+  } | null>(null);
+
+  const track = currentTrack(queue);
+
+  useEffect(() => {
+    if (!analytics) return;
+
+    return analytics.start();
+  }, [analytics]);
+
+  useEffect(() => {
+    if (!track) {
+      recoveryRef.current = null;
+      setStatus('idle');
+      setPosition(0);
+      setDuration(0);
+      setError('');
+      return;
+    }
+
+    const controller = new AbortController();
+
+    let active = true;
+    let recovering = false;
+
+    if (recoveryRef.current?.track !== track) {
+      recoveryRef.current = {
+        track,
+        position: 0,
+        attempted: false,
+        shouldPlay: true,
+        started: false,
+        completed: false,
+      };
+    }
+
+    const recovery = recoveryRef.current;
+    let audio: HTMLAudioElement | null = null;
+
+    setStatus('loading');
+    setPosition(recovery.position);
+    setDuration(track.duration_seconds ?? 0);
+    setError('');
+
+    function onPlaying() {
+      if (!active || recovering) return;
+
+      setStatus('playing');
+
+      if (!recovery.started) {
+        recovery.started = true;
+
+        recordEvent(
+          analytics,
+          recovery.track,
+          'play',
+          audio?.currentTime ?? recovery.position,
+        );
+      }
+    }
+
+    function onPause() {
+      if (!active) return;
+
+      setStatus((current) =>
+        current === 'error' || current === 'ended'
+          ? current
+          : 'paused',
+      );
+    }
+
+    function onTimeUpdate() {
+      if (active && audio) {
+        recovery.position = audio.currentTime;
+        setPosition(audio.currentTime);
+      }
+    }
+
+    function onMetadata() {
+      if (active && audio && Number.isFinite(audio.duration)) {
+        setDuration(audio.duration);
+      }
+    }
+
+    function onEnded() {
+      if (!active) return;
+
+      setStatus('ended');
+
+      if (recovery.started && !recovery.completed) {
+        recovery.completed = true;
+
+        recordEvent(
+          analytics,
+          recovery.track,
+          'complete',
+          audio?.currentTime ?? recovery.position,
+        );
+      }
+
+      setQueue((current) => moveQueue(current, 1));
+    }
+
+    function onError() {
+      if (!active || recovering) return;
+
+      setStatus('error');
+      setError('Unable to play this track. Please try again.');
+    }
+
+    function onMediaError() {
+      if (!active || recovering) return;
+
+      const code = audio?.error?.code;
+
+      // An aborted or undecodable stream is not an expiry failure.
+      if (code === 1 || code === 3 || recovery.attempted) {
+        onError();
+        return;
+      }
+
+      recovering = true;
+      recovery.attempted = true;
+
+      setStatus('loading');
+      setRevision((current) => current + 1);
+    }
+
+    async function loadTrack() {
+      try {
+        const url = await resolveStream(
+          track!.id,
+          controller.signal,
+        );
+
+        if (!active) return;
+
+        if (!url.trim()) {
+          throw new Error('Missing stream URL.');
+        }
+
+        audio = new Audio();
+        audioRef.current = audio;
+
+        audio.preload = 'metadata';
+        audio.volume = volumeRef.current;
+        audio.muted = mutedRef.current;
+
+        audio.addEventListener('playing', onPlaying);
+        audio.addEventListener('pause', onPause);
+        audio.addEventListener('timeupdate', onTimeUpdate);
+        audio.addEventListener('loadedmetadata', onMetadata);
+        audio.addEventListener('durationchange', onMetadata);
+        audio.addEventListener('ended', onEnded);
+        audio.addEventListener('error', onMediaError);
+
+        audio.src = url;
+
+        if (recovery.position > 0) {
+          audio.currentTime = recovery.position;
+        }
+
+        if (!recovery.shouldPlay) {
+          setStatus('paused');
+          return;
+        }
+
+        try {
+          await audio.play();
+        } catch (err: unknown) {
+          if (!active || recovering) return;
+
+          if (
+            err instanceof DOMException &&
+            err.name === 'NotAllowedError'
+          ) {
+            setStatus('paused');
+            setError('Press play to start listening.');
+          } else {
+            onError();
+          }
+        }
+      } catch (err: unknown) {
+        if (!active) return;
+
+        setStatus('error');
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load the stream.',
+        );
+      }
+    }
+
+    void loadTrack();
+
+    return () => {
+      active = false;
+      controller.abort();
+
+      if (!audio) return;
+
+      audio.removeEventListener('playing', onPlaying);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('timeupdate', onTimeUpdate);
+      audio.removeEventListener('loadedmetadata', onMetadata);
+      audio.removeEventListener('durationchange', onMetadata);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onMediaError);
+
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+
+      if (audioRef.current === audio) {
+        audioRef.current = null;
+      }
+    };
+  }, [track, revision, resolveStream, analytics]);
+
+  const savedPosition = Math.floor(position);
+
+  useEffect(() => {
+    if (!userId || !track) return;
+
+    const recovery = recoveryRef.current;
+
+    if (
+      !recovery ||
+      recovery.track !== track ||
+      !recovery.started
+    ) {
+      return;
+    }
+
+    if (
+      status === 'ended' &&
+      recovery.completed &&
+      queue.index === queue.tracks.length - 1
+    ) {
+      clearResumePoint(userId);
+      return;
+    }
+
+    if (
+      status === 'idle' ||
+      status === 'loading' ||
+      recovery.completed
+    ) {
+      return;
+    }
+
+    saveResumePoint(userId, {
+      song: track.id,
+      position_seconds: savedPosition,
+      queue: queue.tracks.map((item) => item.id),
+      queue_index: queue.index,
+      shuffle: false,
+      repeat: 'off',
+      autoplay: false,
+    });
+  }, [userId, track, queue, status, savedPosition]);
+
+  function skipCurrent() {
+    const recovery = recoveryRef.current;
+
+    if (!recovery || !recovery.started || recovery.completed) {
+      return;
+    }
+
+    recovery.completed = true;
+
+    recordEvent(
+      analytics,
+      recovery.track,
+      'skip',
+      audioRef.current?.currentTime ?? recovery.position,
+    );
+  }
+
+  function playTracks(
+    tracks: readonly PlayerTrack[],
+    startIndex = 0,
+    startPosition = 0,
+  ) {
+    skipCurrent();
+
+    const nextQueue = createQueue(tracks, startIndex);
+    const nextTrack = currentTrack(nextQueue);
+
+    if (nextTrack) {
+      const safePosition = Number.isFinite(startPosition)
+        ? Math.max(0, startPosition)
+        : 0;
+
+      recoveryRef.current = {
+        track: nextTrack,
+        position: Math.min(
+          safePosition,
+          nextTrack.duration_seconds ?? safePosition,
+        ),
+        attempted: false,
+        shouldPlay: true,
+        started: false,
+        completed: false,
+      };
+    } else {
+      recoveryRef.current = null;
+    }
+
+    setQueue(nextQueue);
+    setRevision((current) => current + 1);
+  }
+
+  function enqueue(tracks: readonly PlayerTrack[]) {
+    setQueue((current) => appendTracks(current, tracks));
+  }
+
+  function remove(index: number) {
+    setQueue((current) => removeTrack(current, index));
+  }
+
+  function retry() {
+    if (track) {
+      const recovery = recoveryRef.current;
+
+      if (recovery?.track === track) {
+        recovery.attempted = false;
+        recovery.shouldPlay = true;
+      }
+
+      setRevision((current) => current + 1);
+    }
+  }
+
+  function play() {
+    const audio = audioRef.current;
+
+    if (!track) return;
+
+    if (recoveryRef.current) {
+      recoveryRef.current.shouldPlay = true;
+    }
+
+    if (!audio || status === 'error') {
+      retry();
+      return;
+    }
+
+    setError('');
+
+    if (audio.ended || status === 'ended') {
+      audio.currentTime = 0;
+      setPosition(0);
+
+      if (recoveryRef.current) {
+        recoveryRef.current.position = 0;
+        recoveryRef.current.attempted = false;
+        recoveryRef.current.started = false;
+        recoveryRef.current.completed = false;
+      }
+    }
+
+    void audio.play().catch(() => {
+      if (audioRef.current !== audio) return;
+
+      setStatus('error');
+      setError('Unable to start playback. Please try again.');
+    });
+  }
+
+  function pause() {
+    if (recoveryRef.current) {
+      recoveryRef.current.shouldPlay = false;
+    }
+
+    audioRef.current?.pause();
+  }
+
+  function next() {
+    const updated = moveQueue(queue, 1);
+
+    if (updated !== queue) {
+      skipCurrent();
+      setQueue(updated);
+    }
+  }
+
+  function previous() {
+    const updated = moveQueue(queue, -1);
+
+    if (updated !== queue) {
+      skipCurrent();
+      setQueue(updated);
+    }
+  }
+
+  function seek(seconds: number) {
+    const audio = audioRef.current;
+
+    if (!audio || !Number.isFinite(seconds)) return;
+    if (!Number.isFinite(audio.duration)) return;
+
+    const target = Math.max(
+      0,
+      Math.min(seconds, audio.duration),
+    );
+
+    audio.currentTime = target;
+
+    if (recoveryRef.current) {
+      recoveryRef.current.position = target;
+    }
+
+    setPosition(target);
+  }
+
+  function setVolume(value: number) {
+    if (!Number.isFinite(value)) return;
+
+    const nextVolume = Math.min(1, Math.max(0, value));
+
+    volumeRef.current = nextVolume;
+    setVolumeState(nextVolume);
+
+    if (audioRef.current) {
+      audioRef.current.volume = nextVolume;
+    }
+  }
+
+  function toggleMute() {
+    const nextMuted = !mutedRef.current;
+
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+
+    if (audioRef.current) {
+      audioRef.current.muted = nextMuted;
+    }
+  }
+
+  return (
+    <PlayerContext.Provider
+      value={{
+        userId,
+        queue,
+        track,
+        status,
+        position,
+        duration,
+        volume,
+        muted,
+        error,
+        playTracks,
+        enqueue,
+        remove,
+        play,
+        pause,
+        next,
+        previous,
+        seek,
+        setVolume,
+        toggleMute,
+        retry,
+      }}
+    >
+      {children}
+    </PlayerContext.Provider>
+  );
+}

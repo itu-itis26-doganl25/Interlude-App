@@ -5,8 +5,11 @@ A play counts only once a listen completes or reaches 30 seconds (FR-36, Project
 Plan v4): a `complete` event, or a `skip` event at `position_seconds >= 30`. A
 `play` event only marks the start of a listen and is never counted on its own.
 
+Likes (WBS-5.2) are counted when they were given: a like in a period is a like given
+in that period that still stands (a removed like no longer exists).
+
 Everything returned here is an aggregate: no function exposes which user listened
-(NFR-14, FR-39). Callers are responsible for restricting `songs` to the requesting
+or liked (NFR-14, FR-39). Callers are responsible for restricting `songs` to the requesting
 musician's own tracks.
 """
 
@@ -14,11 +17,23 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from enum import Enum
 
-from django.db.models import Case, Count, DateField, F, Q, QuerySet, Sum, When
+from django.db.models import (
+    Case,
+    Count,
+    DateField,
+    F,
+    IntegerField,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    Sum,
+    When,
+)
 from django.db.models.functions import Coalesce, Trunc
 from django.utils import timezone
 
-from apps.catalogue.models import Song
+from apps.catalogue.models import Song, SongLike
 
 from .models import ListeningEvent
 
@@ -52,6 +67,7 @@ class TrackStats:
     plays: int
     skips: int
     completions: int
+    likes: int
 
 
 def _bounds(start: date, end: date) -> tuple[datetime, datetime]:
@@ -68,9 +84,23 @@ def events_between(start: date, end: date) -> QuerySet[ListeningEvent]:
     return ListeningEvent.objects.filter(created_at__gte=lower, created_at__lt=upper)
 
 
+def likes_between(start: date, end: date) -> QuerySet[SongLike]:
+    lower, upper = _bounds(start, end)
+    return SongLike.objects.filter(created_at__gte=lower, created_at__lt=upper)
+
+
 def track_stats(songs: QuerySet[Song], start: date, end: date) -> list[TrackStats]:
     """Per-track counts for every given song (zero rows included), most played first."""
     lower, upper = _bounds(start, end)
+    # A subquery, because joining the likes next to the events would multiply the rows.
+    likes = (
+        likes_between(start, end)
+        .filter(song=OuterRef("pk"))
+        .order_by()
+        .values("song")
+        .annotate(total=Count("id"))
+        .values("total")
+    )
     in_range = Q(listening_events__created_at__gte=lower, listening_events__created_at__lt=upper)
 
     def count(condition: Q) -> Count:
@@ -84,9 +114,10 @@ def track_stats(songs: QuerySet[Song], start: date, end: date) -> list[TrackStat
             plays=count(counted_play("listening_events__")),
             skips=count(of_type(EventType.SKIP)),
             completions=count(of_type(EventType.COMPLETE)),
+            likes_in_range=Coalesce(Subquery(likes, output_field=IntegerField()), 0),
         )
         .order_by("-plays", "title", "id")
-        .values_list("id", "title", "plays", "skips", "completions")
+        .values_list("id", "title", "plays", "skips", "completions", "likes_in_range")
     )
     return [TrackStats(*row) for row in rows]
 
@@ -151,6 +182,7 @@ class StudioMetrics:
     skip_rate: float | None
     room_plays: int
     solo_plays: int
+    likes: int
 
 
 def _percent(part: int, whole: int) -> float | None:
@@ -166,14 +198,16 @@ def _percent(part: int, whole: int) -> float | None:
 
 def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetrics:
     """
-    Studio figures for the given songs between two inclusive local dates, in one
-    query. Definitions (Efe, 6 Dec 2026):
+    Studio figures for the given songs between two inclusive local dates, in two
+    queries (events, likes). Definitions (Efe, 6 Dec 2026):
     - plays: the FR-36 play rule; room vs solo split them by the event's room.
     - unique listeners: distinct users with a counted play. Events of deleted
       accounts (user = NULL) count as plays but not as listeners.
     - completion / skip rate: complete / skip events per listen started (play event).
     - listening time: the track length for a complete (the reached position if the
       length is unknown), the reached position for a skip.
+    - likes: likes given to the songs in the period that still stand (mobile Studio
+      contract, `totalLikes`).
     """
     played = counted_play()
     totals = (
@@ -209,4 +243,5 @@ def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetri
         skip_rate=_percent(totals["skips"], totals["starts"]),
         room_plays=totals["room_plays"],
         solo_plays=totals["plays"] - totals["room_plays"],
+        likes=likes_between(start, end).filter(song__in=songs).count(),
     )

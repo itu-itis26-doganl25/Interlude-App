@@ -1,6 +1,6 @@
 """WBS-12.2: Studio figures for the musician's own tracks, with the previous period."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from django.urls import reverse
@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.analytics.models import ListeningEvent
+from apps.catalogue.models import SongLike
 from apps.rooms.models import Room
 
 pytestmark = pytest.mark.django_db
@@ -222,10 +223,36 @@ def test_response_reveals_no_listener(api_client, musician, listener, dataset):
     assert "user" not in body
 
 
-def test_two_queries_whatever_the_data(
-    api_client, musician, dataset, django_assert_max_num_queries
+def like_on(song, user, day) -> None:
+    created = SongLike.objects.create(song=song, user=user)
+    when = datetime.combine(day, time(12), tzinfo=timezone.get_current_timezone())
+    SongLike.objects.filter(pk=created.pk).update(created_at=when)
+
+
+def test_likes_given_in_each_period(
+    api_client, musician, other_musician, listener, second_listener, make_song
 ):
+    song = make_song(musician, "Liked")
+    foreign = make_song(other_musician, "Foreign")
+    like_on(song, listener, days_ago(1))
+    like_on(song, second_listener, days_ago(2))
+    like_on(song, other_musician, days_ago(9))  # previous 7 days
+    like_on(foreign, listener, days_ago(1))  # another musician's track
+    SongLike.objects.create(song=foreign, user=second_listener)
     api_client.force_authenticate(musician)
 
-    with django_assert_max_num_queries(2):  # one aggregate per period (NFR-06)
+    data = api_client.get(STUDIO, {"range": "7d"}).json()
+
+    assert data["likes"] == {"value": 2, "previous": 1}
+    assert listener.username not in str(data)
+
+
+def test_query_count_does_not_grow_with_the_data(
+    api_client, musician, listener, dataset, make_song, django_assert_max_num_queries
+):
+    for i in range(5):
+        like_on(make_song(musician, f"S{i}"), listener, days_ago(1))
+    api_client.force_authenticate(musician)
+
+    with django_assert_max_num_queries(4):  # events + likes, per period (NFR-06)
         assert api_client.get(STUDIO, {"range": "7d"}).status_code == 200

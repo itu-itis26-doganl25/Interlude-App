@@ -1,13 +1,13 @@
 """WBS-12.2 / FR-36, FR-38, FR-39 / UC-16: aggregated musician statistics."""
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 from django.utils import timezone
 
 from apps.analytics.models import ListeningEvent
-from apps.catalogue.models import Song
+from apps.catalogue.models import Song, SongLike
 
 pytestmark = pytest.mark.django_db
 DASHBOARD = "/api/analytics/dashboard/"
@@ -167,6 +167,7 @@ def test_song_stats_for_own_track(api_client, musician, catalogue):
         "plays": 3,
         "skips": 2,
         "completions": 2,
+        "likes": 0,
     }
     assert sum(p["plays"] for p in data["plays_over_time"]) == 3
 
@@ -190,11 +191,56 @@ def test_own_draft_statistics_are_available(api_client, musician, make_song):
     assert api_client.get(song_url(draft.id)).status_code == 200
 
 
+def like_on(song, user, day: date) -> None:
+    created = SongLike.objects.create(song=song, user=user)
+    when = datetime.combine(day, time(12), tzinfo=timezone.get_current_timezone())
+    SongLike.objects.filter(pk=created.pk).update(created_at=when)
+
+
+def test_dashboard_likes_per_track_follow_the_range(
+    api_client, musician, other_musician, listener, catalogue
+):
+    like_on(catalogue["a"], listener, D1)
+    like_on(catalogue["a"], other_musician, D3)
+    like_on(catalogue["b"], listener, date(2026, 10, 15))  # before the range
+    like_on(catalogue["foreign"], listener, D1)  # other musician's track
+    api_client.force_authenticate(musician)
+
+    data = api_client.get(DASHBOARD, RANGE).json()
+
+    assert data["total_likes"] == 2
+    assert [(t["title"], t["plays"], t["likes"]) for t in data["tracks"]] == [
+        ("Alpha", 3, 2),  # likes do not multiply the plays
+        ("Beta", 1, 0),
+        ("Gamma", 0, 0),
+    ]
+    assert listener.username not in str(data)
+
+
+def test_removed_likes_no_longer_count(api_client, musician, listener, catalogue):
+    like_on(catalogue["a"], listener, D1)
+    SongLike.objects.filter(song=catalogue["a"], user=listener).delete()
+    api_client.force_authenticate(musician)
+
+    assert api_client.get(DASHBOARD, RANGE).json()["total_likes"] == 0
+
+
+def test_song_stats_include_likes_in_the_range(api_client, musician, listener, catalogue):
+    like_on(catalogue["a"], listener, D2)
+    api_client.force_authenticate(musician)
+
+    data = api_client.get(song_url(catalogue["a"].id), RANGE).json()
+
+    assert data["track"]["likes"] == 1
+
+
 def test_dashboard_query_count_does_not_grow_with_tracks(
     api_client, musician, listener, make_song, make_event, django_assert_max_num_queries
 ):
     for i in range(10):
-        make_event(make_song(musician, f"Song {i}"), listener, COMPLETE, on=D1)
+        song = make_song(musician, f"Song {i}")
+        make_event(song, listener, COMPLETE, on=D1)
+        like_on(song, listener, D1)
     api_client.force_authenticate(musician)
 
     with django_assert_max_num_queries(4):
