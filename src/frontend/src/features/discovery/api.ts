@@ -1,0 +1,47 @@
+// Discovery API integration (WBS-7.5): the browse feed and the user's recently played songs.
+
+import { api } from '../../lib/api/client';
+import type { Room } from '../rooms/api';
+
+export interface DiscoveryArtist {
+  id: number;
+  username: string;
+}
+
+/** Song card of the discovery lists. It never carries the audio file. */
+export interface DiscoverySong {
+  id: number;
+  title: string;
+  artist: DiscoveryArtist;
+  album: number | null;
+  album_title: string | null;
+  genre: string;
+  cover: string | null;
+  duration_seconds: number | null;
+}
+
+export interface DiscoveryAlbum {
+  id: number;
+  title: string;
+  artist: DiscoveryArtist;
+  description: string;
+  cover: string | null;
+  release_date: string | null;
+  song_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** GET /api/analytics/browse/: up to 10 of each. */
+export interface BrowseFeed {
+  rooms: Room[];
+  trending: DiscoverySong[];
+  new_songs: DiscoverySong[];
+  new_albums: DiscoveryAlbum[];
+}
+
+export const discoveryApi = {
+  browse: () => api.get<BrowseFeed>('/analytics/browse/'),
+  /** The signed-in user's own last 10 distinct songs, last played first. */
+  recentlyPlayed: () => api.get<DiscoverySong[]>('/analytics/recently-played/'),
+};
