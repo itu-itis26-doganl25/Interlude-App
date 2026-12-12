@@ -12,6 +12,7 @@ import { playlistRoutes } from '../features/playlists/routes';
 import { roomRoutes } from '../features/rooms/routes';
 import { profileRoutes } from '../features/profiles/routes';
 import { analyticsRoutes } from '../features/analytics/routes';
+import { studioRoutes } from '../features/studio/routes';
 import { adminRoutes } from '../features/admin/routes';
 
 /** Feature owners replace their placeholders without editing the shared layout. */
@@ -26,7 +27,10 @@ export function AppRoutes() {
           {playlistRoutes}
           {roomRoutes}
           {profileRoutes}
-          <Route element={<RequireRole allowed={['musician']} />}>{analyticsRoutes}</Route>
+          <Route element={<RequireRole allowed={['musician']} />}>
+            {analyticsRoutes}
+            {studioRoutes}
+          </Route>
           <Route element={<RequireRole allowed={['admin']} />}>{adminRoutes}</Route>
         </Route>
       </Route>
