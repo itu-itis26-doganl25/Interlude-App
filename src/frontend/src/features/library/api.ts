@@ -34,8 +34,8 @@ export interface LibraryOverview {
   saved_playlists: LibrarySection<SavedPlaylist>;
 }
 
-/** The most the overview returns per section. */
-export const OVERVIEW_LIMIT = 50;
+/** My library shows this many of each type at first; "Show more" loads this many more. */
+export const LIBRARY_PAGE_SIZE = 10;
 
 /** Answer of save and unsave. */
 export interface SaveStatus {
@@ -60,11 +60,11 @@ export const libraryApi = {
       query: { page, page_size: LIKED_PAGE_SIZE },
     }),
 
-  overview: (limit = OVERVIEW_LIMIT) =>
+  overview: (limit = LIBRARY_PAGE_SIZE) =>
     api.get<LibraryOverview>('/library/', { query: { limit } }),
 
-  savedAlbums: (page = 1) =>
-    api.get<Page<SavedAlbum>>('/library/albums/', { query: { page } }),
+  savedAlbums: (page = 1, pageSize = LIBRARY_PAGE_SIZE) =>
+    api.get<Page<SavedAlbum>>('/library/albums/', { query: { page, page_size: pageSize } }),
 
   /** Whether the user saved this album, and whether they may save it at all. */
   albumSaved: (id: number) => api.get<SaveState>(`/library/albums/${id}/`),
@@ -73,8 +73,8 @@ export const libraryApi = {
 
   unsaveAlbum: (id: number) => api.delete<SaveStatus>(`/library/albums/${id}/`),
 
-  savedPlaylists: (page = 1) =>
-    api.get<SavedPlaylistPage>('/library/playlists/', { query: { page } }),
+  savedPlaylists: (page = 1, pageSize = LIBRARY_PAGE_SIZE) =>
+    api.get<SavedPlaylistPage>('/library/playlists/', { query: { page, page_size: pageSize } }),
 
   /** Whether the user saved this playlist, and whether they may save it at all. */
   playlistSaved: (id: number) => api.get<SaveState>(`/library/playlists/${id}/`),

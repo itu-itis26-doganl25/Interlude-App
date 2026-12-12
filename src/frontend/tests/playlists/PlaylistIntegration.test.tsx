@@ -497,8 +497,9 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     fireEvent.click(within(results).getByRole('button', { name: 'Add Night light' }));
 
-    expect(await within(results).findByRole('button', { name: 'Night light is in this playlist' }))
-      .toBeDisabled();
+    // The pop-up closes and the playlist shows the new song.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('Night light')).toBeInTheDocument();
     const post = mock.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ song: 12 });
     expect(await screen.findByText('2 songs · 2 playable')).toBeInTheDocument();
@@ -742,7 +743,7 @@ describe('My library grid', () => {
     ]);
     // One request for the whole page.
     expect(library).toHaveBeenCalledTimes(1);
-    expect(library.mock.calls[0][0]).toContain('/api/library/?limit=50');
+    expect(library.mock.calls[0][0]).toContain('/api/library/?limit=10');
   });
 
   it('says what each card is', async () => {
@@ -786,10 +787,59 @@ describe('My library grid', () => {
     expect(screen.getByText(/Choose “New playlist” to make one/)).toBeInTheDocument();
   });
 
-  it('says when only the newest items are shown', async () => {
-    mockFetch(() => json({}), () => json(overviewOf({ playlists: [playlist], counts: { playlists: 60 } })));
+  it('Show more loads the next 10 of each type', async () => {
+    const own = (id: number) => ({ ...playlist, id, name: `Own ${id}` });
+    const albumNo = (id: number) => album(id, `Album ${id}`, `2026-12-${String(20 - id).padStart(2, '0')}T10:00:00Z`);
+    const library = vi.fn<(url: string) => Response>((url) => (url.includes('/api/library/albums/?')
+      ? json({ count: 11, next: null, previous: null, results: [albumNo(11)] })
+      : json(overviewOf({
+        playlists: Array.from({ length: 10 }, (_, i) => own(i + 1)),
+        albums: Array.from({ length: 10 }, (_, i) => albumNo(i + 1)),
+        counts: { playlists: 12, saved_albums: 11 },
+      }))));
+    const playlists = vi.fn<(url: string) => Response>(() => json({
+      count: 12, next: null, previous: null, results: [own(11), own(12)],
+    }));
+    mockFetch(playlists, library);
     openAt('/playlists');
-    expect(await screen.findByText(/Showing up to 50 of each/)).toBeInTheDocument();
+
+    const grid = await screen.findByRole('list', { name: 'Your library' });
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(21); // liked + 10 + 10
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+
+    expect(await screen.findByRole('heading', { name: 'Own 12' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Album 11' })).toBeInTheDocument();
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(24);
+    expect(playlists.mock.calls[0][0]).toContain('/api/playlists/?page=2&page_size=10');
+    expect(library.mock.calls.map(([url]) => url))
+      .toContainEqual(expect.stringContaining('/api/library/albums/?page=2&page_size=10'));
+    // Everything is loaded now: no more button.
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('Show more loads only the types the filter shows', async () => {
+    const library = vi.fn<(url: string) => Response>((url) => (url.includes('/api/library/albums/?')
+      ? json({ count: 11, next: null, previous: null, results: [] })
+      : json(overviewOf({ playlists: [playlist], counts: { playlists: 12, saved_albums: 11 } }))));
+    const playlists = vi.fn<(url: string) => Response>(() => json(pageOf([])));
+    mockFetch(playlists, library);
+    openAt('/playlists');
+
+    await screen.findByRole('list', { name: 'Your library' });
+    fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+
+    await waitFor(() => expect(library).toHaveBeenCalledTimes(2));
+    expect(library.mock.calls[1][0]).toContain('/api/library/albums/');
+    expect(playlists).not.toHaveBeenCalled();
+  });
+
+  it('offers no Show more when everything fits', async () => {
+    mockFetch(() => json({}), () => json(overviewOf({ playlists: [playlist] })));
+    openAt('/playlists');
+    await screen.findByRole('list', { name: 'Your library' });
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
   });
 
   it('handles an API error and allows retry', async () => {

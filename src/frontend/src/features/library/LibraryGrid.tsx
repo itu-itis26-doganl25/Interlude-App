@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
 import { Icon } from '../../components/Icon';
-import { playlistErrorMessage } from '../playlists/api';
+import { playlistApi, playlistErrorMessage } from '../playlists/api';
 import type { Playlist } from '../playlists/api';
 import '../playlists/playlists.css';
-import { libraryApi, OVERVIEW_LIMIT } from './api';
+import { LIBRARY_PAGE_SIZE, libraryApi } from './api';
 import type { LibraryOverview, SavedAlbum, SavedPlaylist } from './api';
 
 type Entry =
@@ -54,6 +54,31 @@ function matches(entry: Entry, filter: Filter): boolean {
     case 'saved': return entry.kind === 'album' || entry.kind === 'saved-playlist';
     default: return true;
   }
+}
+
+type SectionKey = 'playlists' | 'saved_albums' | 'saved_playlists';
+
+/** The overview sections each filter shows (what "Show more" loads more of). */
+const SECTIONS: Record<Filter, SectionKey[]> = {
+  all: ['playlists', 'saved_albums', 'saved_playlists'],
+  playlists: ['playlists', 'saved_playlists'],
+  albums: ['saved_albums'],
+  saved: ['saved_albums', 'saved_playlists'],
+};
+
+const hasMore = (overview: LibraryOverview, key: SectionKey) =>
+  overview[key].count > overview[key].results.length;
+
+/** Adds a page to a section, leaving out items it already has (the list may have changed meanwhile). */
+function extend<T extends { id: number }>(
+  section: { count: number; results: T[] },
+  page: { count: number; results: T[] },
+) {
+  const known = new Set(section.results.map((item) => item.id));
+  return {
+    count: page.count,
+    results: [...section.results, ...page.results.filter((item) => !known.has(item.id))],
+  };
 }
 
 function songs(count: number) {
@@ -122,11 +147,14 @@ export function LibraryGrid() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
+    setMoreError('');
     libraryApi.overview()
       .then((result) => {
         if (active) setOverview(result);
@@ -145,9 +173,35 @@ export function LibraryGrid() {
   const allEntries = overview ? libraryEntries(overview) : [];
   const entries = allEntries.filter((entry) => matches(entry, filter));
   const emptyText = FILTERS.find((option) => option.value === filter)?.empty;
-  const truncated = overview !== null && [
-    overview.playlists, overview.saved_albums, overview.saved_playlists,
-  ].some((section) => section.count > section.results.length);
+  const moreToShow = overview !== null
+    && SECTIONS[filter].some((key) => hasMore(overview, key));
+
+  /** The next page of each type the current filter shows. */
+  async function showMore() {
+    if (!overview || loadingMore) return;
+    const nextPage = (key: SectionKey) =>
+      Math.floor(overview[key].results.length / LIBRARY_PAGE_SIZE) + 1;
+    const wanted = SECTIONS[filter].filter((key) => hasMore(overview, key));
+    setLoadingMore(true);
+    setMoreError('');
+    try {
+      const [own, albums, saved] = await Promise.all([
+        wanted.includes('playlists') ? playlistApi.list(nextPage('playlists'), LIBRARY_PAGE_SIZE) : null,
+        wanted.includes('saved_albums') ? libraryApi.savedAlbums(nextPage('saved_albums')) : null,
+        wanted.includes('saved_playlists') ? libraryApi.savedPlaylists(nextPage('saved_playlists')) : null,
+      ]);
+      setOverview((current) => current && {
+        ...current,
+        playlists: own ? extend(current.playlists, own) : current.playlists,
+        saved_albums: albums ? extend(current.saved_albums, albums) : current.saved_albums,
+        saved_playlists: saved ? extend(current.saved_playlists, saved) : current.saved_playlists,
+      });
+    } catch (err) {
+      setMoreError(playlistErrorMessage(err));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   return (
     <section aria-label="Playlists and albums">
@@ -166,12 +220,14 @@ export function LibraryGrid() {
           ))}
         </div>
         <button
-          className="playlist-button"
+          className="round-button round-button-tip-end"
           type="button"
           disabled={loading}
           onClick={() => setRevision((value) => value + 1)}
+          aria-label="Refresh"
+          data-tooltip="Refresh"
         >
-          Refresh
+          <Icon name="refresh" />
         </button>
       </div>
 
@@ -195,10 +251,18 @@ export function LibraryGrid() {
           ) : (
             <p className="playlist-library-note">{emptyText}</p>
           )}
-          {truncated && (
-            <p className="playlist-library-note">
-              Showing up to {OVERVIEW_LIMIT} of each: your newest playlists, saved albums and saved playlists.
-            </p>
+          {moreError && <p className="playlist-library-note" role="alert">{moreError}</p>}
+          {moreToShow && (
+            <div className="playlist-show-more">
+              <button
+                type="button"
+                className="playlist-button"
+                disabled={loadingMore}
+                onClick={showMore}
+              >
+                {loadingMore ? 'Loading...' : 'Show more'}
+              </button>
+            </div>
           )}
           {filter === 'all' && allEntries.length === 1 && (
             <p className="playlist-library-note">

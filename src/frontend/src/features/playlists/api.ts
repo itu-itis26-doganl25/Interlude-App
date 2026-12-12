@@ -54,9 +54,10 @@ interface PlaylistChanges {
 }
 
 export const playlistApi = {
-  list: (page = 1) =>
+  /** `pageSize` is optional: the server's default is 20. */
+  list: (page = 1, pageSize?: number) =>
     api.get<PlaylistPage>('/playlists/', {
-      query: { page },
+      query: pageSize ? { page, page_size: pageSize } : { page },
     }),
 
   detail: (id: number) =>

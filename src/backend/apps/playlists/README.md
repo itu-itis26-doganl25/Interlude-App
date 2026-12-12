@@ -8,7 +8,7 @@ UC-18. Consumed by the playlist UI and player queue (WBS-8.4) and profile pages
 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| GET | `/api/playlists/` | logged in | Own playlists (paginated) |
+| GET | `/api/playlists/` | logged in | Own playlists (paginated: 20 per page, `?page_size=` up to 100) |
 | POST | `/api/playlists/` | logged in | Create `{"name", "is_public"?, "is_displayed"?}` |
 | GET | `/api/playlists/{id}/` | owner; any logged-in user if public | Playlist with its items in order |
 | PATCH | `/api/playlists/{id}/` | owner | Rename and/or change `is_public` ("Public") and `is_displayed` ("Show on my profile") |

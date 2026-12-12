@@ -24,6 +24,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.catalogue.models import Song, SongLike
+from apps.catalogue.pagination import CataloguePagination
 
 from . import services
 from .models import Playlist, PlaylistItem
@@ -40,6 +41,8 @@ from .serializers import (
 class PlaylistViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     permission_classes = [IsAuthenticated]
+    # 20 per page as before; `?page_size=` (up to 100) lets My library load 10 at a time.
+    pagination_class = CataloguePagination
 
     def get_queryset(self) -> QuerySet[Playlist]:
         if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation

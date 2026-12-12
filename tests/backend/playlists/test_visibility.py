@@ -133,3 +133,24 @@ def test_taking_off_the_profile_keeps_it_public(client_for, owner, other_user):
 def test_database_rejects_shown_but_private(owner):
     with pytest.raises(IntegrityError):
         make(owner, public=False, displayed=True)
+
+
+# --- Page size (My library loads 10 at a time) -------------------------------------
+
+
+def test_own_playlists_accept_a_page_size(client_for, owner):
+    for number in range(12):
+        make(owner, name=f"Mix {number}")
+    client = client_for(owner)
+
+    first = client.get(PLAYLISTS, {"page_size": 10}).data
+    second = client.get(PLAYLISTS, {"page_size": 10, "page": 2}).data
+
+    assert first["count"] == 12
+    assert len(first["results"]) == 10
+    assert len(second["results"]) == 2
+    # Newest first, no overlap between pages.
+    names = [p["name"] for p in first["results"] + second["results"]]
+    assert names == [f"Mix {number}" for number in reversed(range(12))]
+    # Without page_size: 20 per page, as before.
+    assert len(client.get(PLAYLISTS).data["results"]) == 12
