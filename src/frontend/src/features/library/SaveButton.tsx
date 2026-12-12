@@ -68,11 +68,11 @@ export function SaveButton({ itemKey, load, save, unsave, className, iconOnly = 
         onClick={toggle}
         aria-label={iconOnly ? (saved ? 'Saved to my library' : 'Save to my library') : undefined}
         data-tooltip={iconOnly
-          ? (saved ? 'Saved in My library. Click to remove it.' : 'Save to my library, so you can find it later.')
+          ? (saved ? 'Saved' : 'Save')
           : undefined}
       >
         {iconOnly
-          ? <Icon name="bookmark" className={saved ? 'cat-icon-filled' : undefined} />
+          ? <Icon name="bookmark" className={saved ? 'icon-filled' : undefined} />
           : saved ? 'Saved to my library' : 'Save to my library'}
       </button>
       {error && <p role="alert">{error}</p>}
@@ -88,7 +88,8 @@ export function SavePlaylistButton({ playlistId }: { playlistId: number }) {
       load={() => libraryApi.playlistSaved(playlistId)}
       save={() => libraryApi.savePlaylist(playlistId)}
       unsave={() => libraryApi.unsavePlaylist(playlistId)}
-      className="playlist-button"
+      className="icon-button"
+      iconOnly
     />
   );
 }
@@ -101,7 +102,7 @@ export function SaveAlbumButton({ albumId }: { albumId: number }) {
       load={() => libraryApi.albumSaved(albumId)}
       save={() => libraryApi.saveAlbum(albumId)}
       unsave={() => libraryApi.unsaveAlbum(albumId)}
-      className="cat-icon-button"
+      className="icon-button"
       iconOnly
     />
   );

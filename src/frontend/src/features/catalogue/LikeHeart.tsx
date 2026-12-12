@@ -30,7 +30,7 @@ export function LikeHeart({ songId, title, liked: initialLiked, disabled = false
         aria-pressed={liked}
         disabled={disabled || busy}
         onClick={toggle}
-        title={disabled ? 'Drafts can’t be liked' : message ?? (liked ? 'Remove from liked songs' : 'Add to liked songs')}
+        data-tooltip={disabled ? 'Drafts can’t be liked' : message ?? (liked ? 'Remove' : 'Like')}
       >
         <HeartIcon />
       </button>

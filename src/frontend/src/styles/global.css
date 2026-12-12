@@ -199,3 +199,43 @@ button { cursor: pointer; }
 .player-label { margin-left: auto; letter-spacing: .08em; }
 .loading-screen { min-height: 100vh; display: grid; place-items: center; color: #cec0ea; }
 @media (max-width: 620px) { .player-label { display: none; } .player-bar { padding: 12px 22px; } }
+
+/* Round icon buttons (album and playlist actions). Owner: A (Şevval). The explanation in data-tooltip
+   appears on hover and keyboard focus; aria-label names the button. */
+.icon-button {
+  position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0;
+  border: 1px solid #837098; border-radius: 999px; background: transparent; color: #ede5f8; cursor: pointer;
+}
+.icon-button:hover:not(:disabled), .icon-button[aria-expanded="true"] { background: rgba(255, 255, 255, .08); border-color: #c2a8ff; }
+.icon-button:disabled { opacity: .35; cursor: not-allowed; }
+.icon-button[aria-pressed="true"] { border-color: #c2a8ff; color: #d9caff; }
+.icon-button-play { width: 48px; height: 48px; border: 0; background: #d0b5ff; color: #20162f; }
+.icon-button-play:hover:not(:disabled) { background: #dcc7ff; }
+.icon-button-play svg { margin-left: 2px; }
+.icon-filled { fill: currentColor; }
+[data-tooltip]::after {
+  content: attr(data-tooltip); position: absolute; top: calc(100% + 8px); left: 50%; z-index: 20;
+  width: max-content; max-width: 220px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: #1f1830; color: #ede5f8; font-size: 12px; font-weight: 500; line-height: 1.4; text-align: center;
+  white-space: normal; pointer-events: none; opacity: 0; transform: translate(-50%, -4px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+[data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .25s; }
+.icon-button-danger { color: #f3a5b5; border-color: #8a5566; }
+.icon-button-danger:hover:not(:disabled) { border-color: #f3a5b5; background: rgba(243, 165, 181, .1); }
+/* A checkbox drawn as an icon button: the input stays for screen readers and keyboards. */
+.icon-toggle input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.icon-toggle:has(input:checked) { border-color: #c2a8ff; background: rgba(194, 168, 255, .18); color: #d9caff; }
+.icon-toggle:has(input:disabled) { opacity: .35; cursor: not-allowed; }
+.icon-toggle:has(input:focus-visible) { outline: 2px solid #c2a8ff; outline-offset: 2px; }
+.icon-toggle:has(input:focus-visible)::after { opacity: 1; transform: translate(-50%, 0); }
+.icon-toggle .icon-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.icon-button-sm { width: 34px; height: 34px; }
+.icon-button-sm.icon-button-play { width: 34px; height: 34px; }
+.icon-button-sm svg { width: 16px; height: 16px; }
+/* Remove-from-list button: quiet until hovered, then red. Its tooltip lines up
+   with the button's right edge, since it sits at the end of a row. */
+.icon-button-remove { border-color: transparent; color: var(--muted); }
+.icon-button-remove:hover:not(:disabled) { border-color: #8a5566; background: rgba(243, 165, 181, .1); color: #f3a5b5; }
+.icon-button-remove[data-tooltip]::after { left: auto; right: 0; transform: translateY(-4px); }
+.icon-button-remove[data-tooltip]:hover::after, .icon-button-remove[data-tooltip]:focus-visible::after { transform: translateY(0); }

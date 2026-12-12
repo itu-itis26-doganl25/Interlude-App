@@ -480,7 +480,12 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     openAt('/playlists/42');
 
-    const search = await screen.findByRole('searchbox', { name: 'Search songs to add' });
+    // A button under the songs opens the pop-up, with the search box focused.
+    expect(screen.queryByRole('searchbox', { name: 'Search songs to add' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add songs' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add songs' });
+    const search = within(dialog).getByRole('searchbox', { name: 'Search songs to add' });
+    expect(search).toHaveFocus();
     fireEvent.change(search, { target: { value: 'light' } });
 
     const results = await screen.findByRole('list', { name: 'Search results' });
@@ -505,12 +510,24 @@ describe('Playlist integration (FR-47, FR-48)', () => {
       : json(detail)));
 
     openAt('/playlists/42');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add songs' }));
 
     fireEvent.change(
-      await screen.findByRole('searchbox', { name: 'Search songs to add' }),
+      screen.getByRole('searchbox', { name: 'Search songs to add' }),
       { target: { value: 'zzz' } },
     );
     expect(await screen.findByText('No songs match “zzz”.')).toBeInTheDocument();
+  });
+
+  it('closes the Add songs pop-up with ×', async () => {
+    mockFetch(() => json(detail));
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add songs' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Add songs' }))
+      .getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('hides management controls from other users', async () => {
@@ -538,7 +555,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     ).not.toBeInTheDocument();
 
     expect(
-      screen.queryByRole('searchbox', { name: 'Search songs to add' }),
+      screen.queryByRole('button', { name: 'Add songs' }),
     ).not.toBeInTheDocument();
 
     expect(
@@ -844,7 +861,7 @@ describe('Liked songs page', () => {
     const mock = mockLiked([liked(11, 'Morning light'), liked(12, 'Night light')]);
     openAt('/playlists/liked');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Morning light from liked songs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Morning light' }));
 
     await waitFor(() => expect(screen.queryByText('Morning light')).not.toBeInTheDocument());
     expect(screen.getByText('1 song')).toBeInTheDocument();

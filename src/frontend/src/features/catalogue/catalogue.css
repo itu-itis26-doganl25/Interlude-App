@@ -195,24 +195,14 @@
   .cat-song-row, .cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 1fr) 78px; }
 }
 
-/* Round icon buttons (album page actions). The explanation in data-tooltip
-   appears on hover and keyboard focus; aria-label names the button. */
-.cat-icon-button {
-  position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0;
-  border: 1px solid #837098; border-radius: 999px; background: transparent; color: #ede5f8; cursor: pointer;
-}
-.cat-icon-button:hover:not(:disabled), .cat-icon-button[aria-expanded="true"] { background: rgba(255, 255, 255, .08); border-color: #c2a8ff; }
-.cat-icon-button:disabled { opacity: .35; cursor: not-allowed; }
-.cat-icon-button[aria-pressed="true"] { border-color: #c2a8ff; color: #d9caff; }
-.cat-icon-button-play { width: 48px; height: 48px; border: 0; background: #d0b5ff; color: #20162f; }
-.cat-icon-button-play:hover:not(:disabled) { background: #dcc7ff; }
-.cat-icon-button-play svg { margin-left: 2px; }
-.cat-icon-filled { fill: currentColor; }
-[data-tooltip]::after {
-  content: attr(data-tooltip); position: absolute; top: calc(100% + 8px); left: 50%; z-index: 20;
-  width: max-content; max-width: 220px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
-  background: #1f1830; color: #ede5f8; font-size: 12px; font-weight: 500; line-height: 1.4; text-align: center;
-  white-space: normal; pointer-events: none; opacity: 0; transform: translate(-50%, -4px);
-  transition: opacity .12s ease, transform .12s ease;
-}
-[data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .25s; }
+
+/* Song page like button: a heart icon (count beside it) */
+.cat-like-icon svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.cat-like-icon.cat-like-on { border-color: #c2a8ff; color: #c2a8ff; }
+.cat-like-icon.cat-like-on svg { fill: #c2a8ff; }
+
+/* Row heart tooltip: same look as the icon buttons, but lined up with the
+   heart's right edge, since the heart sits at the end of the row. */
+.cat-heart { position: relative; }
+.cat-heart[data-tooltip]::after { left: auto; right: 0; transform: translateY(-4px); }
+.cat-heart[data-tooltip]:hover::after, .cat-heart[data-tooltip]:focus-visible::after { transform: translateY(0); }

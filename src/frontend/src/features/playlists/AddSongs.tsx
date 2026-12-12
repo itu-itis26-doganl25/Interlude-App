@@ -1,9 +1,10 @@
-// "Add songs" panel on the owner's playlist page: search the catalogue, add with one click.
-import { useEffect, useState } from 'react';
+// "Add songs" pop-up on the owner's playlist page: search the catalogue, add with one click.
+import { useEffect, useRef, useState } from 'react';
 import { catalogueApi } from '../catalogue/api';
 import type { Song } from '../catalogue/api';
 import { formatDuration } from '../catalogue/format';
 import { playlistApi, playlistErrorMessage } from './api';
+import { DialogShell } from './PlaylistDialogs';
 import './playlists.css';
 
 const RESULT_COUNT = 8;
@@ -13,12 +14,15 @@ const TYPING_DELAY_MS = 300;
  * Songs already in the playlist show as "Added" (a song can only be added
  * again from elsewhere, so duplicates are not made by accident).
  */
-export function AddSongs({ playlistId, songIdsInPlaylist, onAdded }: {
+export function AddSongsDialog({ playlistId, songIdsInPlaylist, onAdded, onClose }: {
   playlistId: number;
   songIdsInPlaylist: ReadonlySet<number>;
   /** Called after each add, so the page reloads its track list. */
   onAdded: () => void;
+  onClose: () => void;
 }) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => searchRef.current?.focus(), []);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Song[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -71,9 +75,10 @@ export function AddSongs({ playlistId, songIdsInPlaylist, onAdded }: {
   }
 
   return (
-    <section className="playlist-panel" aria-labelledby="add-songs-heading">
-      <h2 id="add-songs-heading">Add songs</h2>
+    <DialogShell title="Add songs" titleId="add-songs-heading" onClose={onClose} wide>
       <input
+        ref={searchRef}
+        className="playlist-dialog-search"
         type="search"
         aria-label="Search songs to add"
         placeholder="Search by song, artist or album"
@@ -116,6 +121,6 @@ export function AddSongs({ playlistId, songIdsInPlaylist, onAdded }: {
           })}
         </ul>
       )}
-    </section>
+    </DialogShell>
   );
 }

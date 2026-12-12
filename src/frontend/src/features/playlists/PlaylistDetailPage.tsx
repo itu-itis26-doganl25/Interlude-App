@@ -13,8 +13,9 @@ import {
 import type { PlaylistDetail } from './api';
 import { SavePlaylistButton } from '../library/SaveButton';
 import { LikeHeart } from '../catalogue/LikeHeart';
-import { AddSongs } from './AddSongs';
+import { AddSongsDialog } from './AddSongs';
 import { CopyLinkButton } from './CopyLinkButton';
+import { Icon } from '../../components/Icon';
 import { ConfirmDialog, PlaylistNameDialog } from './PlaylistDialogs';
 import './playlists.css';
 
@@ -50,7 +51,7 @@ function PlaylistDetails({ id }: { id: number }) {
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'rename' | 'delete' | 'add' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
 
@@ -183,41 +184,49 @@ function PlaylistDetails({ id }: { id: number }) {
 
       <div className="playlist-form-row">
         <button
-          className="playlist-button"
+          className="icon-button icon-button-play"
           disabled={playableTracks.length === 0}
           onClick={() => player.playTracks(playableTracks)}
+          aria-label="Play playlist"
+          data-tooltip="Play"
         >
-          Play playlist
+          <Icon name="play" className="icon-filled" />
         </button>
         <button
-          className="playlist-button"
+          className="icon-button"
           disabled={busy}
           onClick={() => setRevision((value) => value + 1)}
+          aria-label="Refresh"
+          data-tooltip="Refresh"
         >
-          Refresh
+          <Icon name="refresh" />
         </button>
         {playlist.is_public && <CopyLinkButton playlistId={playlist.id} />}
         {isOwner && (
           <>
             <button
-              className="playlist-button"
+              className="icon-button"
               disabled={busy}
               onClick={() => setDialog('rename')}
+              aria-label="Rename"
+              data-tooltip="Rename"
             >
-              Rename
+              <Icon name="edit" />
             </button>
             <button
-              className="playlist-button playlist-danger"
+              className="icon-button icon-button-danger"
               disabled={busy}
               onClick={() => setDialog('delete')}
+              aria-label="Delete"
+              data-tooltip="Delete"
             >
-              Delete
+              <Icon name="trash" />
             </button>
             <label
-              className="playlist-button playlist-toggle-chip"
-              title={playlist.is_public
-                ? 'Anyone signed in can open this playlist and save it.'
-                : 'Only you can view this playlist.'}
+              className="icon-button icon-toggle"
+              data-tooltip={playlist.is_public
+                ? 'Public'
+                : 'Private'}
             >
               <input
                 type="checkbox"
@@ -225,13 +234,16 @@ function PlaylistDetails({ id }: { id: number }) {
                 disabled={busy}
                 onChange={() => changeVisibility({ is_public: !playlist.is_public })}
               />
-              Public
+              <Icon name="globe" />
+              <span className="icon-toggle-label">Public</span>
             </label>
             <label
-              className="playlist-button playlist-toggle-chip"
-              title={playlist.is_public
-                ? 'Also list this playlist on your profile.'
-                : 'Make the playlist public first.'}
+              className="icon-button icon-toggle"
+              data-tooltip={!playlist.is_public
+                ? 'Show on my profile'
+                : playlist.is_displayed
+                  ? 'Shown on profile'
+                  : 'Show on profile'}
             >
               <input
                 type="checkbox"
@@ -239,7 +251,8 @@ function PlaylistDetails({ id }: { id: number }) {
                 disabled={busy || !playlist.is_public}
                 onChange={() => changeVisibility({ is_displayed: !playlist.is_displayed })}
               />
-              Show on my profile
+              <Icon name="user" />
+              <span className="icon-toggle-label">Show on my profile</span>
             </label>
           </>
         )}
@@ -274,11 +287,12 @@ function PlaylistDetails({ id }: { id: number }) {
         <p>No playable songs in this playlist.</p>
       )}
 
-      {isOwner && (
-        <AddSongs
+      {dialog === 'add' && (
+        <AddSongsDialog
           playlistId={playlist.id}
           songIdsInPlaylist={songIdsInPlaylist}
           onAdded={reload}
+          onClose={closeDialog}
         />
       )}
 
@@ -321,17 +335,28 @@ function PlaylistDetails({ id }: { id: number }) {
 
                 {isOwner && (
                   <button
-                    className="playlist-button"
+                    className="icon-button icon-button-sm icon-button-remove"
                     aria-label={`Remove playlist item ${item.id}`}
+                    data-tooltip="Remove"
                     disabled={busy}
                     onClick={() => removeSong(item.id)}
                   >
-                    Remove
+                    <Icon name="close" />
                   </button>
                 )}
               </li>
             ))}
           </ol>
+        )}
+
+        {isOwner && (
+          <button
+            type="button"
+            className="playlist-button playlist-add-songs-button"
+            onClick={() => setDialog('add')}
+          >
+            <span aria-hidden="true">+</span> Add songs
+          </button>
         )}
       </div>
 

@@ -5,11 +5,13 @@ import { playlistErrorMessage } from './api';
 import './playlists.css';
 
 /** Backdrop + panel. Esc, the × button or a click outside call `onClose`. */
-function DialogShell({ title, titleId, onClose, children }: {
+export function DialogShell({ title, titleId, onClose, children, wide = false }: {
   title: string;
   titleId: string;
   onClose: () => void;
   children: ReactNode;
+  /** A wider panel, for lists (Add songs). */
+  wide?: boolean;
 }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -26,7 +28,12 @@ function DialogShell({ title, titleId, onClose, children }: {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="playlist-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        className={`playlist-dialog${wide ? ' playlist-dialog-wide' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className="playlist-dialog-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="playlist-dialog-close" aria-label="Close" onClick={onClose}>

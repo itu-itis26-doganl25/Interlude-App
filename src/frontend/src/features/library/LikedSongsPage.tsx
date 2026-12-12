@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
+import { Icon } from '../../components/Icon';
 import { catalogueApi } from '../catalogue/api';
 import type { Page, Song } from '../catalogue/api';
 import { formatDuration } from '../catalogue/format';
@@ -118,12 +119,13 @@ export function LikedSongsPage() {
                 </div>
                 <span>{formatDuration(song.duration_seconds)}</span>
                 <button
-                  className="playlist-button"
-                  aria-label={`Remove ${song.title} from liked songs`}
+                  className="icon-button icon-button-sm icon-button-remove"
+                  aria-label={`Remove ${song.title}`}
+                  data-tooltip={removing === song.id ? 'Removing...' : 'Remove from liked songs'}
                   disabled={removing !== null}
                   onClick={() => unlike(song)}
                 >
-                  {removing === song.id ? 'Removing...' : 'Remove'}
+                  <Icon name="close" />
                 </button>
               </li>
             ))}

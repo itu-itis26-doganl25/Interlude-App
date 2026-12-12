@@ -736,3 +736,9 @@
 
 /* Heart on playlist rows */
 .playlist-track .cat-heart-wrap { flex: none; }
+
+/* "Add songs": a button under the song list that opens a pop-up */
+.playlist-add-songs-button { justify-self: start; margin-top: 14px; }
+.playlist-dialog-wide { width: min(620px, 100%); }
+.playlist-dialog-search { width: 100%; margin-bottom: 12px; }
+.playlist-dialog-wide .playlist-search-results { max-height: min(52vh, 440px); overflow-y: auto; }

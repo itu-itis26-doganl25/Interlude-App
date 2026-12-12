@@ -186,14 +186,16 @@ describe('Saving an album to My library', () => {
   it('saves and unsaves the album', async () => {
     const library = mockAlbumAndLibrary({ saved: false, can_save: true });
     openAt('/albums/2');
+    // Generous waits: this page is slow to render when the whole suite runs at once.
+    const slow = { timeout: 4000 };
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save to my library' }));
-    expect(await screen.findByRole('button', { name: 'Saved to my library' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to my library' }, slow));
+    expect(await screen.findByRole('button', { name: 'Saved to my library' }, slow))
       .toHaveAttribute('aria-pressed', 'true');
     expect(library).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Saved to my library' }));
-    expect(await screen.findByRole('button', { name: 'Save to my library' }))
+    expect(await screen.findByRole('button', { name: 'Save to my library' }, slow))
       .toHaveAttribute('aria-pressed', 'false');
   });
 

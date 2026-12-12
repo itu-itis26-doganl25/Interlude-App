@@ -16,11 +16,12 @@ export function LikeButton({ songId, liked: initialLiked, count: initialCount, d
 
   return (
     <div className="cat-like">
-      <button type="button" className={`cat-like-button${liked ? ' cat-like-on' : ''}`}
+      <button type="button" className={`icon-button cat-like-icon${liked ? ' cat-like-on' : ''}`}
         aria-pressed={liked} disabled={disabled || busy} onClick={toggle}
-        title={disabled ? 'Drafts can’t be liked' : undefined}>
-        <HeartIcon size={18} />
-        {liked ? 'Liked' : 'Like'}
+        data-tooltip={disabled ? 'Drafts can’t be liked'
+          : liked ? 'Liked' : 'Like'}>
+        <HeartIcon size={20} />
+        <span className="cat-visually-hidden">{liked ? 'Liked' : 'Like'}</span>
       </button>
       <span className="cat-muted" aria-live="polite">
         {count} {count === 1 ? 'like' : 'likes'}

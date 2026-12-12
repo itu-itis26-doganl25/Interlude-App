@@ -7,24 +7,35 @@ import './playlists.css';
 export interface AddToPlaylistProps {
   songId: number;
   disabled?: boolean;
+  /** Button style (default: the playlist pages' text button). */
+  className?: string;
+  /** Show this icon instead of the text (the label stays for screen readers). */
+  icon?: ReactNode;
+  /** Explanation shown on hover. */
+  tooltip?: string;
 }
 
 export function AddToPlaylist({
   songId,
   disabled = false,
+  className = 'playlist-button',
+  icon,
+  tooltip,
 }: AddToPlaylistProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="playlist-picker">
       <button
-        className="playlist-button"
+        className={className}
         type="button"
         disabled={disabled}
         aria-expanded={open && !disabled}
         onClick={() => setOpen((value) => !value)}
+        aria-label={icon ? 'Add to playlist' : undefined}
+        data-tooltip={tooltip}
       >
-        Add to playlist
+        {icon ?? 'Add to playlist'}
       </button>
 
       {open && !disabled && (

@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { links } from '../../app/paths';
+import { Icon } from '../../components/Icon';
 
 type State = 'idle' | 'copied' | 'failed';
 
@@ -29,8 +30,16 @@ export function CopyLinkButton({ playlistId }: { playlistId: number }) {
 
   return (
     <>
-      <button type="button" className="playlist-button" onClick={copy}>
-        {state === 'copied' ? 'Link copied' : 'Copy link'}
+      <button
+        type="button"
+        className="icon-button"
+        onClick={copy}
+        aria-label={state === 'copied' ? 'Link copied' : 'Copy link'}
+        data-tooltip={state === 'copied'
+          ? 'Link copied!'
+          : 'Copy link'}
+      >
+        <Icon name="link" />
       </button>
       {state === 'failed' && (
         <span className="playlist-copy-fallback" role="alert">
