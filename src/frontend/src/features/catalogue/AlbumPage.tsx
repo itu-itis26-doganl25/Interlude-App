@@ -15,6 +15,7 @@ import './catalogue.css';
 import { usePlayer } from '../player/PlayerContext';
 import { SaveAlbumButton } from '../library/SaveButton';
 import { AddAlbumToPlaylist } from '../playlists/AddToPlaylist';
+import { Icon } from '../../components/Icon';
 import '../player/player.css';
 
 export function AlbumPage() {
@@ -86,26 +87,32 @@ function Album({ album }: { album: AlbumDetail }) {
           <div className="cat-hero-actions">
             <button
               type="button"
-              className="player-control-button player-play-button"
+              className="cat-icon-button cat-icon-button-play"
               disabled={playableSongs.length === 0}
               onClick={() => player.playTracks(playableSongs)}
+              aria-label="Play album"
+              data-tooltip="Play the album from the first track"
             >
-              Play album
+              <Icon name="play" className="cat-icon-filled" />
             </button>
 
             <button
               type="button"
-              className="player-control-button"
+              className="cat-icon-button"
               disabled={playableSongs.length === 0}
               onClick={() => player.enqueue(playableSongs)}
+              aria-label="Add album to queue"
+              data-tooltip="Add to queue: plays after the songs already queued"
             >
-              Add album to queue
+              <Icon name="queue" />
             </button>
 
             <AddAlbumToPlaylist
               albumId={album.id}
               disabled={playableSongs.length === 0}
-              className="player-control-button"
+              className="cat-icon-button"
+              icon={<Icon name="playlist-add" />}
+              tooltip="Add every song of the album to one of your playlists"
             />
             <SaveAlbumButton albumId={album.id} />
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { playlistApi, playlistErrorMessage } from './api';
 import type { PlaylistPage } from './api';
 import './playlists.css';
@@ -41,11 +42,15 @@ export function AddToPlaylist({
 }
 
 /** Contributor: A (Şevval). Adds every song of an album to one of your playlists. */
-export function AddAlbumToPlaylist({ albumId, disabled = false, className = 'playlist-button' }: {
+export function AddAlbumToPlaylist({ albumId, disabled = false, className = 'playlist-button', icon, tooltip }: {
   albumId: number;
   disabled?: boolean;
-  /** Button style, so it matches the buttons next to it (the album page uses the player's). */
+  /** Button style, so it matches the buttons next to it. */
   className?: string;
+  /** Show this icon instead of the text (the label stays for screen readers). */
+  icon?: ReactNode;
+  /** Explanation shown on hover. */
+  tooltip?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -57,8 +62,10 @@ export function AddAlbumToPlaylist({ albumId, disabled = false, className = 'pla
         disabled={disabled}
         aria-expanded={open && !disabled}
         onClick={() => setOpen((value) => !value)}
+        aria-label={icon ? 'Add album to playlist' : undefined}
+        data-tooltip={tooltip}
       >
-        Add album to playlist
+        {icon ?? 'Add album to playlist'}
       </button>
 
       {open && !disabled && (

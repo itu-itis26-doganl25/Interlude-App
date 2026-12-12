@@ -1,5 +1,6 @@
 // "Save to my library" toggle for an album or someone else's playlist.
 import { useEffect, useState } from 'react';
+import { Icon } from '../../components/Icon';
 import { libraryApi } from './api';
 import type { SaveState, SaveStatus } from './api';
 
@@ -8,13 +9,15 @@ import type { SaveState, SaveStatus } from './api';
  * playlist, never a hidden item), so the button stays hidden until it answers,
  * and for good when the answer is no or the check fails (e.g. logged out).
  */
-export function SaveButton({ itemKey, load, save, unsave, className }: {
+export function SaveButton({ itemKey, load, save, unsave, className, iconOnly = false }: {
   /** Changes when the item changes, to load its state again. */
   itemKey: string;
   load: () => Promise<SaveState>;
   save: () => Promise<SaveStatus>;
   unsave: () => Promise<SaveStatus>;
   className: string;
+  /** A bookmark icon with a hover explanation instead of the text. */
+  iconOnly?: boolean;
 }) {
   const [saved, setSaved] = useState<boolean | null>(null);
   const [canSave, setCanSave] = useState(false);
@@ -63,8 +66,14 @@ export function SaveButton({ itemKey, load, save, unsave, className }: {
         aria-pressed={saved}
         disabled={busy}
         onClick={toggle}
+        aria-label={iconOnly ? (saved ? 'Saved to my library' : 'Save to my library') : undefined}
+        data-tooltip={iconOnly
+          ? (saved ? 'Saved in My library. Click to remove it.' : 'Save to my library, so you can find it later.')
+          : undefined}
       >
-        {saved ? 'Saved to my library' : 'Save to my library'}
+        {iconOnly
+          ? <Icon name="bookmark" className={saved ? 'cat-icon-filled' : undefined} />
+          : saved ? 'Saved to my library' : 'Save to my library'}
       </button>
       {error && <p role="alert">{error}</p>}
     </>
@@ -92,7 +101,8 @@ export function SaveAlbumButton({ albumId }: { albumId: number }) {
       load={() => libraryApi.albumSaved(albumId)}
       save={() => libraryApi.saveAlbum(albumId)}
       unsave={() => libraryApi.unsaveAlbum(albumId)}
-      className="player-control-button"
+      className="cat-icon-button"
+      iconOnly
     />
   );
 }
