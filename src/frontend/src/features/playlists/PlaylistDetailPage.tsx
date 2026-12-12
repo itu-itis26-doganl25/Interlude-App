@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '../../app/paths';
 import { useSession } from '../../auth/SessionContext';
@@ -12,6 +11,9 @@ import {
   getPlayableSongIds,
 } from './api';
 import type { PlaylistDetail } from './api';
+import { SavePlaylistButton } from '../library/SavedPlaylists';
+import { AddSongs } from './AddSongs';
+import { ConfirmDialog, PlaylistNameDialog } from './PlaylistDialogs';
 import './playlists.css';
 
 function formatDuration(seconds: number): string {
@@ -27,7 +29,7 @@ export function PlaylistDetailPage() {
     return (
       <section className="playlist-page">
         <h1>Playlist not found</h1>
-        <Link to={paths.playlists}>Back to playlists</Link>
+        <Link to={paths.playlists}>Back to my library</Link>
       </section>
     );
   }
@@ -41,13 +43,14 @@ function PlaylistDetails({ id }: { id: number }) {
   const player = usePlayer();
 
   const [playlist, setPlaylist] = useState<PlaylistDetail | null>(null);
-  const [name, setName] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
     let active = true;
@@ -57,10 +60,7 @@ function PlaylistDetails({ id }: { id: number }) {
 
     playlistApi.detail(id)
       .then((result) => {
-        if (active) {
-          setPlaylist(result);
-          setName(result.name);
-        }
+        if (active) setPlaylist(result);
       })
       .catch((err: unknown) => {
         if (active) setError(playlistErrorMessage(err));
@@ -78,26 +78,10 @@ function PlaylistDetails({ id }: { id: number }) {
     session.status === 'authenticated' &&
     String(playlist?.owner.id) === session.userId;
 
-  async function rename(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isOwner || !playlist || !name.trim() || busy) return;
-
-    setBusy(true);
-    setActionError('');
-
-    try {
-      const updated = await playlistApi.update(id, {
-        name: name.trim(),
-      });
-      setPlaylist((current) =>
-        current ? { ...current, ...updated } : current,
-      );
-      setName(updated.name);
-    } catch (err) {
-      setActionError(playlistErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
+  async function rename(newName: string) {
+    const updated = await playlistApi.update(id, { name: newName });
+    setPlaylist((current) => (current ? { ...current, ...updated } : current));
+    setDialog(null);
   }
 
   async function toggleVisibility() {
@@ -137,25 +121,19 @@ function PlaylistDetails({ id }: { id: number }) {
   }
 
   async function deletePlaylist() {
-    if (!isOwner || busy) return;
-
-    setBusy(true);
-    setActionError('');
-
-    try {
-      await playlistApi.remove(id);
-      navigate(paths.playlists, { replace: true });
-    } catch (err) {
-      setActionError(playlistErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    await playlistApi.remove(id);
+    navigate(paths.playlists, { replace: true });
   }
+
+  const songIdsInPlaylist = useMemo(
+    () => new Set(playlist?.items.flatMap((item) => (item.song ? [item.song.id] : [])) ?? []),
+    [playlist],
+  );
 
   if (loading) {
     return (
       <section className="playlist-page">
-        <Link to={paths.playlists}>Back to playlists</Link>
+        <Link to={paths.playlists}>Back to my library</Link>
         <p role="status">Loading playlist...</p>
       </section>
     );
@@ -164,7 +142,7 @@ function PlaylistDetails({ id }: { id: number }) {
   if (error || !playlist) {
     return (
       <section className="playlist-page">
-        <Link to={paths.playlists}>Back to playlists</Link>
+        <Link to={paths.playlists}>Back to my library</Link>
         <div className="playlist-panel" role="alert">
           <p>{error || 'Playlist not found.'}</p>
           <button
@@ -187,7 +165,7 @@ function PlaylistDetails({ id }: { id: number }) {
 
   return (
     <section className="playlist-page">
-      <Link to={paths.playlists}>Back to playlists</Link>
+      <Link to={paths.playlists}>Back to my library</Link>
 
       <header className="playlist-header">
         <span className="playlist-eyebrow">YOUR LIBRARY</span>
@@ -216,54 +194,75 @@ function PlaylistDetails({ id }: { id: number }) {
         >
           Refresh
         </button>
+        {isOwner && (
+          <>
+            <button
+              className="playlist-button"
+              disabled={busy}
+              onClick={() => setDialog('rename')}
+            >
+              Rename
+            </button>
+            <button
+              className="playlist-button playlist-danger"
+              disabled={busy}
+              onClick={() => setDialog('delete')}
+            >
+              Delete
+            </button>
+            <label
+              className="playlist-button playlist-toggle-chip"
+              title={playlist.is_displayed
+                ? 'Other signed-in users can view and save this playlist.'
+                : 'Only you can view this playlist.'}
+            >
+              <input
+                type="checkbox"
+                checked={playlist.is_displayed}
+                disabled={busy}
+                onChange={toggleVisibility}
+              />
+              Show on my profile
+            </label>
+          </>
+        )}
+        {!isOwner && session.status === 'authenticated' && (
+          <SavePlaylistButton playlistId={playlist.id} />
+        )}
       </div>
+
+      {dialog === 'rename' && (
+        <PlaylistNameDialog
+          title="Rename playlist"
+          submitLabel="Save"
+          busyLabel="Saving..."
+          initialName={playlist.name}
+          onSubmit={rename}
+          onClose={closeDialog}
+        />
+      )}
+
+      {dialog === 'delete' && (
+        <ConfirmDialog
+          title="Delete playlist?"
+          message={`“${playlist.name}” will be deleted permanently. This can't be undone.`}
+          confirmLabel="Delete"
+          busyLabel="Deleting..."
+          onConfirm={deletePlaylist}
+          onClose={closeDialog}
+        />
+      )}
 
       {playableTracks.length === 0 && (
         <p>No playable songs in this playlist.</p>
       )}
 
       {isOwner && (
-        <div className="playlist-panel">
-          <h2>Manage playlist</h2>
-
-          <form className="playlist-form-row" onSubmit={rename}>
-            <input
-              aria-label="Playlist name"
-              value={name}
-              required
-              maxLength={100}
-              disabled={busy}
-              onChange={(event) => setName(event.target.value)}
-            />
-            <button
-              className="playlist-button"
-              type="submit"
-              disabled={
-                busy ||
-                !name.trim() ||
-                name.trim() === playlist.name
-              }
-            >
-              Rename
-            </button>
-          </form>
-
-          <label className="playlist-toggle">
-            <input
-              type="checkbox"
-              checked={playlist.is_displayed}
-              disabled={busy}
-              onChange={toggleVisibility}
-            />
-            Show on my profile
-          </label>
-
-          <p>
-            {playlist.is_displayed
-              ? 'Other signed-in users can view this playlist.'
-              : 'Only you can view this playlist.'}
-          </p>
-        </div>
+        <AddSongs
+          playlistId={playlist.id}
+          songIdsInPlaylist={songIdsInPlaylist}
+          onAdded={reload}
+        />
       )}
 
       {actionError && <p role="alert">{actionError}</p>}
@@ -312,39 +311,6 @@ function PlaylistDetails({ id }: { id: number }) {
         )}
       </div>
 
-      {isOwner && (
-        <div className="playlist-panel">
-          {confirmDelete ? (
-            <>
-              <p>Delete this playlist permanently?</p>
-              <div className="playlist-form-row">
-                <button
-                  className="playlist-button playlist-danger"
-                  disabled={busy}
-                  onClick={deletePlaylist}
-                >
-                  Confirm deletion
-                </button>
-                <button
-                  className="playlist-button"
-                  disabled={busy}
-                  onClick={() => setConfirmDelete(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </>
-          ) : (
-            <button
-              className="playlist-button playlist-danger"
-              disabled={busy}
-              onClick={() => setConfirmDelete(true)}
-            >
-              Delete playlist
-            </button>
-          )}
-        </div>
-      )}
     </section>
   );
 }

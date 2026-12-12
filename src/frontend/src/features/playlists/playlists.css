@@ -463,3 +463,222 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* "My library" header: title on the left, "New playlist" on the right */
+
+.playlist-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.playlist-button-primary {
+  border-color: transparent;
+  background: #c2a8ff;
+  color: #24163a;
+}
+
+.playlist-button-primary:hover:not(:disabled) {
+  background: #d7c3ff;
+  border-color: transparent;
+}
+
+.playlist-new-button {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.playlist-new-button span {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Create-playlist pop-up */
+
+.playlist-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(6, 5, 12, .72);
+  backdrop-filter: blur(4px);
+  animation: playlist-fade-in .16s ease-out;
+}
+
+.playlist-dialog {
+  width: min(480px, 100%);
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: linear-gradient(160deg, #1d1a2c, #141420);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+  animation: playlist-pop-in .18s ease-out;
+}
+
+.playlist-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.playlist-dialog h2 {
+  margin: 0;
+  color: #f4f2fc;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.playlist-dialog-close {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.playlist-dialog-close:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+
+.playlist-dialog-form {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.playlist-dialog-art {
+  font-size: 36px;
+}
+
+.playlist-dialog-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.playlist-dialog input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  color: #f4f2fc;
+  font-family: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.playlist-dialog input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.playlist-dialog p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.playlist-dialog .playlist-dialog-error {
+  color: #ffb4c0;
+}
+
+.playlist-dialog-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (max-width: 480px) {
+  .playlist-dialog-form {
+    grid-template-columns: 1fr;
+  }
+
+  .playlist-dialog-art {
+    display: none;
+  }
+}
+
+@keyframes playlist-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes playlist-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playlist-dialog-backdrop,
+  .playlist-dialog {
+    animation: none;
+  }
+}
+
+/* Confirm pop-up: message above the buttons */
+
+.playlist-dialog > p {
+  margin: 0 0 8px;
+}
+
+.playlist-dialog > .playlist-dialog-actions {
+  margin-top: 14px;
+}
+
+/* Add songs: search results reuse the track rows, without position numbers */
+
+.playlist-search-results {
+  margin-top: 4px;
+}
+
+.playlist-search-results .playlist-track::before {
+  content: none;
+}
+
+/* "Show on my profile" tick, styled like the buttons beside it */
+
+.playlist-toggle-chip {
+  cursor: pointer;
+  user-select: none;
+}
+
+.playlist-toggle-chip input {
+  /* not stretched like the row's text inputs (.playlist-form-row input) */
+  flex: none;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  accent-color: #c2a8ff;
+  cursor: pointer;
+}
+
+.playlist-toggle-chip:has(input:checked) {
+  border-color: var(--accent);
+  background: rgba(194, 168, 255, .12);
+}
+
+.playlist-toggle-chip:has(input:disabled) {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.playlist-toggle-chip:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,24 +1,29 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
 import {
   playlistApi,
   playlistErrorMessage,
 } from './api';
 import type { PlaylistPage } from './api';
+import { CreatePlaylistDialog } from './CreatePlaylistDialog';
+import { SavedAlbums } from '../library/SavedAlbums';
+import { SavedPlaylists } from '../library/SavedPlaylists';
 import './playlists.css';
 
 export function PlaylistListPage() {
-  const navigate = useNavigate();
   const [data, setData] = useState<PlaylistPage | null>(null);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
-  const [name, setName] = useState('');
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
-  const [formError, setFormError] = useState('');
+  const [creating, setCreating] = useState(false);
+  const openerRef = useRef<HTMLButtonElement>(null);
+
+  const closeDialog = useCallback(() => {
+    setCreating(false);
+    openerRef.current?.focus(); // back to "New playlist"
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -42,55 +47,25 @@ export function PlaylistListPage() {
     };
   }, [page, revision]);
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const trimmedName = name.trim();
-    if (!trimmedName || creating) return;
-
-    setCreating(true);
-    setFormError('');
-
-    try {
-      const playlist = await playlistApi.create(trimmedName);
-      navigate(links.playlist(String(playlist.id)));
-    } catch (err) {
-      setFormError(playlistErrorMessage(err));
-    } finally {
-      setCreating(false);
-    }
-  }
-
   return (
     <section className="playlist-page">
-      <header className="playlist-header">
-        <span className="playlist-eyebrow">YOUR LIBRARY</span>
-        <h1>My playlists</h1>
-        <p>Organize your favourite tracks and collections.</p>
+      <header className="playlist-header playlist-header-row">
+        <div className="playlist-header">
+          <span className="playlist-eyebrow">YOUR LIBRARY</span>
+          <h1>My library</h1>
+          <p>Your playlists, the albums you saved and playlists you saved from other people.</p>
+        </div>
+        <button
+          ref={openerRef}
+          type="button"
+          className="playlist-button playlist-button-primary playlist-new-button"
+          onClick={() => setCreating(true)}
+        >
+          <span aria-hidden="true">+</span> New playlist
+        </button>
       </header>
 
-      <form className="playlist-panel" onSubmit={handleCreate}>
-        <h2>Create a playlist</h2>
-        <div className="playlist-form-row">
-          <input
-            aria-label="Playlist name"
-            placeholder="Enter playlist name"
-            value={name}
-            maxLength={100}
-            required
-            onChange={(event) => setName(event.target.value)}
-          />
-          <button
-            className="playlist-button"
-            type="submit"
-            disabled={!name.trim() || creating}
-          >
-            {creating ? 'Creating...' : 'Create playlist'}
-          </button>
-        </div>
-        <p>New playlists are hidden from your public profile.</p>
-        {formError && <p role="alert">{formError}</p>}
-      </form>
+      {creating && <CreatePlaylistDialog onClose={closeDialog} />}
 
       <div className="playlist-section-heading">
         <h2>Your playlists</h2>
@@ -163,9 +138,13 @@ export function PlaylistListPage() {
       ) : (
         <div className="playlist-panel">
           <h3>No playlists yet</h3>
-          <p>Create your first playlist to start your collection.</p>
+          <p>Choose “New playlist” to start your collection.</p>
         </div>
       )}
+
+      <SavedAlbums />
+
+      <SavedPlaylists />
     </section>
   );
 }

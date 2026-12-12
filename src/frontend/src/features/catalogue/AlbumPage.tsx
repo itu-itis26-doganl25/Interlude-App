@@ -13,6 +13,7 @@ import { useLoad } from './useLoad';
 import './catalogue.css';
 
 import { usePlayer } from '../player/PlayerContext';
+import { SaveAlbumButton } from '../library/SavedAlbums';
 import '../player/player.css';
 
 export function AlbumPage() {
@@ -99,6 +100,8 @@ function Album({ album }: { album: AlbumDetail }) {
             >
               Add album to queue
             </button>
+
+            <SaveAlbumButton albumId={album.id} />
           </div>
         </div>
       </div>

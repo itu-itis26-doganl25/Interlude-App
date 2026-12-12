@@ -167,6 +167,57 @@ describe('Album page (WBS-7.2)', () => {
   });
 });
 
+describe('Saving an album to My library', () => {
+  function mockAlbumAndLibrary(state: { saved: boolean; can_save: boolean }) {
+    const library = vi.fn((init?: RequestInit) => {
+      if (init?.method === 'POST') state.saved = true;
+      if (init?.method === 'DELETE') state.saved = false;
+      const write = init?.method === 'POST' || init?.method === 'DELETE';
+      return json(write ? { saved: state.saved } : state, init?.method === 'POST' ? 201 : 200);
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, 'http://test').pathname;
+      if (path === '/api/library/albums/2/') return library(init);
+      return path === '/api/catalogue/albums/2/' ? json(album()) : json({}, 404);
+    }));
+    return library;
+  }
+
+  it('saves and unsaves the album', async () => {
+    const library = mockAlbumAndLibrary({ saved: false, can_save: true });
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to my library' }));
+    expect(await screen.findByRole('button', { name: 'Saved to my library' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(library).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Saved to my library' }));
+    expect(await screen.findByRole('button', { name: 'Save to my library' }))
+      .toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('shows an already saved album as saved', async () => {
+    mockAlbumAndLibrary({ saved: true, can_save: true });
+    openAt('/albums/2');
+    expect(await screen.findByRole('button', { name: 'Saved to my library' })).toBeInTheDocument();
+  });
+
+  it('offers no save button when the server says no, or the check fails', async () => {
+    const library = mockAlbumAndLibrary({ saved: false, can_save: false });
+    openAt('/albums/2');
+    await screen.findByRole('heading', { name: 'In Rainbows', level: 1 });
+    await waitFor(() => expect(library).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /to my library/ })).not.toBeInTheDocument();
+    cleanup();
+
+    mockAlbum(album()); // the library call answers 404 (e.g. logged out: 401)
+    openAt('/albums/2');
+    await screen.findByRole('heading', { name: 'In Rainbows', level: 1 });
+    expect(screen.queryByRole('button', { name: /to my library/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('totalLength', () => {
   it.each([
     [[237, 240, 255], '12 min'],

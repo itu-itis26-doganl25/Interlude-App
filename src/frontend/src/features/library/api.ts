@@ -1,0 +1,55 @@
+// Owner: A (Şevval). Library API (/api/library/): saved albums and other
+// people's playlists the user keeps. See src/backend/apps/library/README.md.
+
+import { api } from '../../lib/api/client';
+import type { Album, Page } from '../catalogue/api';
+import type { Playlist, PlaylistPage } from '../playlists/api';
+
+/** An album the user saved, as in the catalogue, plus when they saved it. */
+export interface SavedAlbum extends Album {
+  saved_at: string;
+}
+
+/** Someone else's playlist the user saved, plus when they saved it. */
+export interface SavedPlaylist extends Playlist {
+  saved_at: string;
+}
+
+export interface SavedPlaylistPage extends Omit<PlaylistPage, 'results'> {
+  results: SavedPlaylist[];
+}
+
+/** Answer of save and unsave. */
+export interface SaveStatus {
+  saved: boolean;
+}
+
+/**
+ * Answer of the saved-status call. `can_save` is false for the user's own
+ * playlists and for hidden or unknown ones: show no save button then.
+ */
+export interface SaveState extends SaveStatus {
+  can_save: boolean;
+}
+
+export const libraryApi = {
+  savedAlbums: (page = 1) =>
+    api.get<Page<SavedAlbum>>('/library/albums/', { query: { page } }),
+
+  /** Whether the user saved this album, and whether they may save it at all. */
+  albumSaved: (id: number) => api.get<SaveState>(`/library/albums/${id}/`),
+
+  saveAlbum: (id: number) => api.post<SaveStatus>(`/library/albums/${id}/`),
+
+  unsaveAlbum: (id: number) => api.delete<SaveStatus>(`/library/albums/${id}/`),
+
+  savedPlaylists: (page = 1) =>
+    api.get<SavedPlaylistPage>('/library/playlists/', { query: { page } }),
+
+  /** Whether the user saved this playlist, and whether they may save it at all. */
+  playlistSaved: (id: number) => api.get<SaveState>(`/library/playlists/${id}/`),
+
+  savePlaylist: (id: number) => api.post<SaveStatus>(`/library/playlists/${id}/`),
+
+  unsavePlaylist: (id: number) => api.delete<SaveStatus>(`/library/playlists/${id}/`),
+};

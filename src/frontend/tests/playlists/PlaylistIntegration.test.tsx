@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -78,11 +78,27 @@ function noContent() {
   return new Response(null, { status: 204 });
 }
 
-function mockFetch(
-  handler: (url: string, init?: RequestInit) => Response,
-) {
+/**
+ * Library calls (/api/library/: saved playlists, the Save button) get their own
+ * answers, so each test's handler only has to answer the playlist calls.
+ * By default nothing is saved.
+ */
+type Handler = (url: string, init?: RequestInit) => Response;
+
+/** The saved-albums and saved-playlists list calls (not the per-item status). */
+const isLibraryList = (url: string, kind: 'albums' | 'playlists') =>
+  url.includes(`/api/library/${kind}/?`);
+
+const emptyLibrary: Handler = (url, init) => {
+  if (isLibraryList(url, 'albums') || isLibraryList(url, 'playlists')) return json(pageOf([]));
+  if (init?.method === 'POST') return json({ saved: true }, 201);
+  if (init?.method === 'DELETE') return json({ saved: false });
+  return json({ saved: false, can_save: true });
+};
+
+function mockFetch(handler: Handler, library: Handler = emptyLibrary) {
   const mock = vi.fn(async (url: string, init?: RequestInit) =>
-    handler(url, init),
+    url.includes('/api/library/') ? library(url, init) : handler(url, init),
   );
 
   vi.stubGlobal('fetch', mock);
@@ -216,14 +232,16 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     openAt('/playlists');
 
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'Playlist name' }),
-      { target: { value: 'New playlist' } },
-    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'New playlist' }));
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create playlist' }),
-    );
+    const dialog = screen.getByRole('dialog', { name: 'Create a playlist' });
+    const input = within(dialog).getByRole('textbox', { name: 'Playlist name' });
+    expect(input).toHaveFocus();
+    expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: 'New playlist' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
 
     expect(
       await screen.findByRole('heading', { name: 'New playlist' }),
@@ -237,6 +255,51 @@ describe('Playlist integration (FR-47, FR-48)', () => {
       name: 'New playlist',
       is_displayed: false,
     });
+  });
+
+  it('closes the create pop-up with Cancel, ×, Esc or a click outside', async () => {
+    const mock = mockFetch(() => json(pageOf([])));
+    openAt('/playlists');
+    const opener = screen.getByRole('button', { name: 'New playlist' });
+
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(opener);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(opener);
+    fireEvent.mouseDown(document.querySelector('.playlist-dialog-backdrop')!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Clicking inside the pop-up keeps it open.
+    fireEvent.click(opener);
+    fireEvent.mouseDown(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    expect(mock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  });
+
+  it('keeps the pop-up open with the error when creating fails', async () => {
+    mockFetch((_url, init) => (init?.method === 'POST'
+      ? json({ error: { code: 'validation_error', message: 'name: Invalid' } }, 400)
+      : json(pageOf([]))));
+    openAt('/playlists');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New playlist' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Mix' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Invalid playlist name');
+    expect(within(dialog).getByRole('textbox')).toHaveValue('Mix');
   });
 
   it('shows playlist tracks and unavailable songs', async () => {
@@ -266,21 +329,21 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     openAt('/playlists/42');
 
-    const input = await screen.findByRole('textbox', {
-      name: 'Playlist name',
-    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
 
-    fireEvent.change(input, {
-      target: { value: 'Focus music' },
-    });
+    const dialog = screen.getByRole('dialog', { name: 'Rename playlist' });
+    const input = within(dialog).getByRole('textbox', { name: 'Playlist name' });
+    expect(input).toHaveValue('Study music');
+    // Saving the same name again is pointless, so Save waits for a change.
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Rename' }),
-    );
+    fireEvent.change(input, { target: { value: 'Focus music' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Focus music' }),
+      await screen.findByRole('heading', { name: 'Focus music', level: 1 }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     const request = mock.mock.calls.find(
       ([, init]) => init?.method === 'PATCH',
@@ -374,20 +437,15 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     openAt('/playlists/42');
 
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Delete playlist',
-      }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
 
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Confirm deletion',
-      }),
-    );
+    const dialog = screen.getByRole('dialog', { name: 'Delete playlist?' });
+    expect(dialog).toHaveTextContent('“Study music” will be deleted permanently.');
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'My playlists' }),
+      await screen.findByRole('heading', { name: 'My library' }),
     ).toBeInTheDocument();
 
     expect(mock.mock.calls.some(
@@ -395,6 +453,74 @@ describe('Playlist integration (FR-47, FR-48)', () => {
         url.endsWith('/playlists/42/') &&
         init?.method === 'DELETE',
     )).toBe(true);
+  });
+
+  it('cancelling the delete pop-up keeps the playlist', async () => {
+    const mock = mockFetch(() => json(detail));
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Study music', level: 1 })).toBeInTheDocument();
+    expect(mock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+  });
+
+  it('searches the catalogue and adds a song to the playlist', async () => {
+    let items = [songItem];
+    const catalogueSong = (id: number, title: string) => ({
+      id, title, artist: { id: 9, username: 'artist' }, album: null, album_title: null,
+      track_number: null, genre: '', cover: null, duration_seconds: 200, is_published: true,
+      like_count: 0, is_liked: false, created_at: '2026-12-01T10:00:00Z',
+    });
+    const mock = mockFetch((url, init) => {
+      if (url.includes('/api/catalogue/songs/')) {
+        return json({
+          count: 2, next: null, previous: null,
+          results: [catalogueSong(11, 'Morning light'), catalogueSong(12, 'Night light')],
+        });
+      }
+      if (url.endsWith('/playlists/42/items/') && init?.method === 'POST') {
+        items = [...items, { ...songItem, id: 103, position: 1, song: { ...songItem.song!, id: 12, title: 'Night light' } }];
+        return json(items[1], 201);
+      }
+      return json({ ...detail, items, item_count: items.length });
+    });
+
+    openAt('/playlists/42');
+
+    const search = await screen.findByRole('searchbox', { name: 'Search songs to add' });
+    fireEvent.change(search, { target: { value: 'light' } });
+
+    const results = await screen.findByRole('list', { name: 'Search results' });
+    // Already in the playlist: shown as added, not addable again by accident.
+    expect(within(results).getByRole('button', { name: 'Morning light is in this playlist' }))
+      .toBeDisabled();
+    expect(mock.mock.calls.find(([url]) => url.includes('/api/catalogue/songs/'))?.[0])
+      .toContain('search=light');
+
+    fireEvent.click(within(results).getByRole('button', { name: 'Add Night light' }));
+
+    expect(await within(results).findByRole('button', { name: 'Night light is in this playlist' }))
+      .toBeDisabled();
+    const post = mock.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ song: 12 });
+    expect(await screen.findByText('2 songs · 2 playable')).toBeInTheDocument();
+  });
+
+  it('says when no song matches the search', async () => {
+    mockFetch((url) => (url.includes('/api/catalogue/songs/')
+      ? json({ count: 0, next: null, previous: null, results: [] })
+      : json(detail)));
+
+    openAt('/playlists/42');
+
+    fireEvent.change(
+      await screen.findByRole('searchbox', { name: 'Search songs to add' }),
+      { target: { value: 'zzz' } },
+    );
+    expect(await screen.findByText('No songs match “zzz”.')).toBeInTheDocument();
   });
 
   it('hides management controls from other users', async () => {
@@ -418,9 +544,11 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     ).not.toBeInTheDocument();
 
     expect(
-      screen.queryByRole('button', {
-        name: 'Delete playlist',
-      }),
+      screen.queryByRole('button', { name: 'Delete' }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('searchbox', { name: 'Search songs to add' }),
     ).not.toBeInTheDocument();
 
     expect(
@@ -471,6 +599,131 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({
       song: 11,
     });
+  });
+
+  it('shows saved playlists of other people under My library', async () => {
+    mockFetch(
+      () => json(pageOf([playlist])),
+      (url) => (isLibraryList(url, 'playlists')
+        ? json(pageOf([{
+          ...playlist,
+          id: 50,
+          name: 'Road trip',
+          owner: { id: 8, username: 'mert' },
+          is_displayed: true,
+          item_count: 1,
+          saved_at: '2026-12-10T10:00:00Z',
+        } as Playlist]))
+        : json(pageOf([]))),
+    );
+
+    openAt('/playlists');
+
+    expect(screen.getByRole('heading', { name: 'My library', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Road trip' })).toBeInTheDocument();
+    expect(screen.getByText('by mert')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Study music' })).toBeInTheDocument();
+  });
+
+  it('explains how to save when nothing is saved', async () => {
+    mockFetch(() => json(pageOf([playlist])));
+
+    openAt('/playlists');
+
+    expect(await screen.findByText('No saved albums yet')).toBeInTheDocument();
+    expect(await screen.findByText('No saved playlists yet')).toBeInTheDocument();
+  });
+
+  it('shows saved albums under My library', async () => {
+    mockFetch(
+      () => json(pageOf([playlist])),
+      (url) => (isLibraryList(url, 'albums')
+        ? json({
+          count: 1, next: null, previous: null,
+          results: [{
+            id: 2, title: 'In Rainbows', artist: { id: 5, username: 'radiohead' },
+            description: '', cover: null, release_date: '2007-10-10', song_count: 10,
+            created_at: '2026-11-28T17:00:00Z', saved_at: '2026-12-10T10:00:00Z',
+          }],
+        })
+        : json(pageOf([]))),
+    );
+
+    openAt('/playlists');
+
+    const link = await screen.findByRole('link', { name: 'In Rainbows' });
+    expect(link).toHaveAttribute('href', '/albums/2');
+    expect(screen.getByText('radiohead · 2007 · 10 songs')).toBeInTheDocument();
+  });
+
+  it('keeps the page working when saved albums cannot be loaded', async () => {
+    mockFetch(
+      () => json(pageOf([playlist])),
+      (url) => (isLibraryList(url, 'albums')
+        ? json({ detail: 'Server error' }, 500)
+        : json(pageOf([]))),
+    );
+
+    openAt('/playlists');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load your saved albums.");
+    expect(screen.getByRole('heading', { name: 'Study music' })).toBeInTheDocument();
+  });
+
+  it("saves and unsaves someone else's playlist", async () => {
+    let saved = false;
+    const library = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') saved = true;
+      if (init?.method === 'DELETE') saved = false;
+      return json({ saved, can_save: true }, init?.method === 'POST' ? 201 : 200);
+    });
+    mockFetch(() => json({ ...detail, is_displayed: true }), library);
+
+    openAt('/playlists/42', '99');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to my library' }));
+    expect(await screen.findByRole('button', { name: 'Saved to my library' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(library.mock.calls.some(
+      ([url, init]) => url.endsWith('/api/library/playlists/42/') && init?.method === 'POST',
+    )).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Saved to my library' }));
+    expect(await screen.findByRole('button', { name: 'Save to my library' }))
+      .toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('shows an already saved playlist as saved', async () => {
+    mockFetch(
+      () => json({ ...detail, is_displayed: true }),
+      () => json({ saved: true, can_save: true }),
+    );
+
+    openAt('/playlists/42', '99');
+
+    expect(await screen.findByRole('button', { name: 'Saved to my library' })).toBeInTheDocument();
+  });
+
+  it('hides the save button when the server says it cannot be saved', async () => {
+    // E.g. your own playlist while the page cannot tell (dev preview session).
+    const library = vi.fn(() => json({ saved: false, can_save: false }));
+    mockFetch(() => json({ ...detail, is_displayed: true }), library);
+
+    openAt('/playlists/42', '99');
+
+    await screen.findByRole('heading', { name: 'Study music' });
+    await waitFor(() => expect(library).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /to my library/ })).not.toBeInTheDocument();
+  });
+
+  it('offers no save button on your own playlist', async () => {
+    const mock = mockFetch(() => json(detail));
+
+    openAt('/playlists/42');
+
+    await screen.findByRole('heading', { name: 'Study music' });
+    expect(screen.queryByRole('button', { name: /to my library/ })).not.toBeInTheDocument();
+    expect(mock.mock.calls.some(([url]) => url.includes('/api/library/'))).toBe(false);
   });
 
   it('loads displayed playlists for a public profile', async () => {
@@ -655,11 +908,11 @@ describe('Playlist-to-player integration (WBS-8.2 / WBS-8.4)', () => {
     );
 
     fireEvent.click(screen.getByRole('link', {
-      name: 'Back to playlists',
+      name: 'Back to my library',
     }));
 
     await screen.findByRole('heading', {
-      name: 'My playlists',
+      name: 'My library',
     });
 
     expect(screen.getByTestId('current-track'))
