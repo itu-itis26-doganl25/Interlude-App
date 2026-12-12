@@ -159,8 +159,9 @@ def test_query_count_does_not_grow_with_the_feed(
         make_event(song, listener, COMPLETE)
     api_client.force_authenticate(listener)
 
-    # One query per list (NFR-06), no N+1 over rooms, songs or albums.
-    with django_assert_max_num_queries(4):
+    # One query per list (NFR-06), plus one for the genres of each song list
+    # (trending, new songs); no N+1 over rooms, songs or albums.
+    with django_assert_max_num_queries(6):
         response = api_client.get(BROWSE)
 
     assert response.status_code == 200

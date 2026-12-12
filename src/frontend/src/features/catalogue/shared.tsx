@@ -39,7 +39,7 @@ export interface SongRowData {
   artist: Artist;
   album: number | null;
   album_title: string | null;
-  genre: string;
+  genres: string[];
   cover: string | null;
   duration_seconds: number | null;
   track_number?: number | null;
@@ -88,7 +88,7 @@ export function SongRow({ song, index, showAlbum = true }: {
         </span>
       )}
 
-      <span className="cat-song-genre">{song.genre}</span>
+      <span className="cat-song-genre">{song.genres.join(', ')}</span>
 
       <span className="cat-song-duration">
         {formatDuration(song.duration_seconds)}

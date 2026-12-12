@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.catalogue.models import Song
-from apps.catalogue.serializers import AlbumSerializer, ArtistSerializer
+from apps.catalogue.serializers import AlbumSerializer, ArtistSerializer, genre_names_field
 from apps.rooms.models import Room
 from apps.rooms.serializers import RoomSerializer
 
@@ -200,6 +200,7 @@ class DiscoverySongSerializer(serializers.ModelSerializer):
 
     artist = ArtistSerializer(read_only=True)
     album_title = serializers.CharField(source="album.title", read_only=True, default=None)
+    genres = genre_names_field(read_only=True)
 
     class Meta:
         model = Song
@@ -209,7 +210,7 @@ class DiscoverySongSerializer(serializers.ModelSerializer):
             "artist",
             "album",
             "album_title",
-            "genre",
+            "genres",
             "cover",
             "duration_seconds",
         ]

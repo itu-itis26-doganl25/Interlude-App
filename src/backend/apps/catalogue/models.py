@@ -11,7 +11,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Lower
 
 from .validators import (
     read_audio_info,
@@ -49,6 +49,30 @@ class TimeStampedModel(models.Model):
         abstract = True
 
 
+class Genre(models.Model):
+    """
+    One entry of the fixed genre list songs pick from (no free text, so no
+    misspelled variants like "Hiphop" next to "Hip-Hop"). The defaults are
+    seeded by migration 0004; admins can add more in the Django admin.
+    Names are unique ignoring case.
+    """
+
+    name = models.CharField(max_length=50)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="unique_genre_name_ignoring_case"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.name = self.name.strip()
+        super().save(*args, **kwargs)
+
+
 class Album(TimeStampedModel):
     title = models.CharField(max_length=200)
     artist = models.ForeignKey(
@@ -78,7 +102,7 @@ class SongQuerySet(models.QuerySet):
         Published songs for everyone; a musician also sees their own drafts;
         admins see everything. Every read path in the API goes through this.
         """
-        qs = self.select_related("artist", "album")
+        qs = self.select_related("artist", "album").prefetch_related("genres")
         if not user.is_authenticated:
             return qs.filter(is_published=True)
         if user.is_platform_admin:
@@ -121,7 +145,8 @@ class Song(TimeStampedModel):
         related_name="songs",
     )
     track_number = models.PositiveSmallIntegerField(null=True, blank=True)
-    genre = models.CharField(max_length=50, blank=True)
+    # Picked from the fixed Genre list; a song can have several (or none).
+    genres = models.ManyToManyField(Genre, blank=True, related_name="songs")
 
     # Media — filled in by the upload flow (WBS-6.1)
     audio_file = models.FileField(
@@ -148,7 +173,6 @@ class Song(TimeStampedModel):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["title"]),
-            models.Index(fields=["genre"]),
             models.Index(fields=["is_published", "-created_at"]),
         ]
         constraints = [
