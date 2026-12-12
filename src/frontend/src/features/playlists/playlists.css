@@ -717,3 +717,10 @@
 .playlist-section-heading-end {
   justify-content: flex-end;
 }
+
+/* "Liked songs" card: a heart on a warmer gradient */
+
+.playlist-art-liked {
+  background: linear-gradient(150deg, #7b4fd6, #3b2a6b 60%, #241d3d);
+  color: #f6edff;
+}

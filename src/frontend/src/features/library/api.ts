@@ -2,7 +2,7 @@
 // people's playlists the user keeps. See src/backend/apps/library/README.md.
 
 import { api } from '../../lib/api/client';
-import type { Album, Page } from '../catalogue/api';
+import type { Album, Page, Song } from '../catalogue/api';
 import type { Playlist, PlaylistPage } from '../playlists/api';
 
 /** An album the user saved, as in the catalogue, plus when they saved it. */
@@ -27,6 +27,8 @@ export interface LibrarySection<T> {
 
 /** GET /api/library/: the sections "My library" shows (liked songs and artists are left out here). */
 export interface LibraryOverview {
+  /** Only the count is used here; the songs are on the Liked songs page. */
+  liked_songs: LibrarySection<Song>;
   playlists: LibrarySection<Playlist>;
   saved_albums: LibrarySection<SavedAlbum>;
   saved_playlists: LibrarySection<SavedPlaylist>;
@@ -48,7 +50,16 @@ export interface SaveState extends SaveStatus {
   can_save: boolean;
 }
 
+/** Liked songs per page on the Liked songs page. */
+export const LIKED_PAGE_SIZE = 100;
+
 export const libraryApi = {
+  /** The user's liked songs, most recently liked first (always private). */
+  likedSongs: (page = 1) =>
+    api.get<Page<Song>>('/catalogue/songs/liked/', {
+      query: { page, page_size: LIKED_PAGE_SIZE },
+    }),
+
   overview: (limit = OVERVIEW_LIMIT) =>
     api.get<LibraryOverview>('/library/', { query: { limit } }),
 

@@ -94,13 +94,15 @@ const isLibraryList = (url: string, kind: 'albums' | 'playlists') =>
 /** GET /api/library/ (the overview "My library" loads). */
 const isOverview = (url: string) => url.includes('/api/library/?');
 
-function overviewOf({ playlists = [], albums = [], saved = [], counts = {} }: {
+function overviewOf({ liked = 0, playlists = [], albums = [], saved = [], counts = {} }: {
+  liked?: number;
   playlists?: Playlist[];
   albums?: SavedAlbum[];
   saved?: SavedPlaylist[];
   counts?: Partial<Record<'playlists' | 'saved_albums' | 'saved_playlists', number>>;
 } = {}) {
   return {
+    liked_songs: { count: liked, results: [] },
     playlists: { count: counts.playlists ?? playlists.length, results: playlists },
     saved_albums: { count: counts.saved_albums ?? albums.length, results: albums },
     saved_playlists: { count: counts.saved_playlists ?? saved.length, results: saved },
@@ -705,7 +707,7 @@ describe('My library grid', () => {
 
   const cardTitles = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
-  it('shows own playlists first, then saved albums and playlists, newest save first', async () => {
+  it('shows Liked songs, own playlists, then saved albums and playlists, newest save first', async () => {
     const library = vi.fn<(url: string) => Response>(() => json(overviewOf({
       playlists: [playlist, { ...playlist, id: 43, name: 'Second own' }],
       albums: [album(2, 'Old album', '2026-12-01T10:00:00Z'), album(3, 'New album', '2026-12-09T10:00:00Z')],
@@ -716,9 +718,9 @@ describe('My library grid', () => {
     openAt('/playlists');
 
     const grid = await screen.findByRole('list', { name: 'Your library' });
-    expect(within(grid).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(6);
     expect(cardTitles()).toEqual([
-      'Study music', 'Second own', 'New album', 'Middle saved', 'Old album',
+      'Liked songs', 'Study music', 'Second own', 'New album', 'Middle saved', 'Old album',
     ]);
     // One request for the whole page.
     expect(library).toHaveBeenCalledTimes(1);
@@ -738,9 +740,10 @@ describe('My library grid', () => {
 
     openAt('/playlists');
 
-    expect(await screen.findByText('Private')).toBeInTheDocument();
+    await screen.findByText('Public · on your profile');
+    // Playlist A and the Liked songs card.
+    expect(screen.getAllByText('Private')).toHaveLength(2);
     expect(screen.getByText('Public')).toBeInTheDocument();
-    expect(screen.getByText('Public · on your profile')).toBeInTheDocument();
     expect(screen.getAllByText('Playlist · 2 songs')).toHaveLength(3);
     expect(screen.getByText('Album · radiohead')).toBeInTheDocument();
     expect(screen.getByText('Playlist · by mert')).toBeInTheDocument();
@@ -748,10 +751,21 @@ describe('My library grid', () => {
     expect(screen.getByRole('link', { name: /Road trip/ })).toHaveAttribute('href', '/playlists/50');
   });
 
-  it('explains how to fill an empty library', async () => {
+  it('always shows a private Liked songs card first', async () => {
+    mockFetch(() => json({}), () => json(overviewOf({ liked: 12, playlists: [playlist] })));
+    openAt('/playlists');
+
+    const card = await screen.findByRole('link', { name: /Liked songs/ });
+    expect(card).toHaveAttribute('href', '/playlists/liked');
+    expect(card).toHaveTextContent('Playlist · 12 songs');
+    expect(card).toHaveTextContent('Private');
+  });
+
+  it('explains how to fill an otherwise empty library', async () => {
     mockFetch(() => json({}));
     openAt('/playlists');
-    expect(await screen.findByText('Your library is empty')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Liked songs/ })).toHaveTextContent('0 songs');
+    expect(screen.getByText(/Choose “New playlist” to make one/)).toBeInTheDocument();
   });
 
   it('says when only the newest items are shown', async () => {
@@ -785,6 +799,73 @@ describe('My library grid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
     await waitFor(() => expect(library).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('Liked songs page', () => {
+  const liked = (id: number, title: string, extra = {}) => ({
+    id, title, artist: { id: 9, username: 'artist' }, album: null, album_title: null,
+    track_number: null, genre: '', cover: null, duration_seconds: 185, is_published: true,
+    like_count: 1, is_liked: true, created_at: '2026-12-01T10:00:00Z', ...extra,
+  });
+
+  function mockLiked(songs: ReturnType<typeof liked>[]) {
+    let current = [...songs];
+    return mockFetch((url, init) => {
+      const match = url.match(/\/api\/catalogue\/songs\/(\d+)\/like\/$/);
+      if (match && init?.method === 'DELETE') {
+        current = current.filter((song) => song.id !== Number(match[1]));
+        return json({ liked: false, like_count: 0 });
+      }
+      if (url.includes('/api/catalogue/songs/liked/')) {
+        return json({ count: current.length, next: null, previous: null, results: current });
+      }
+      return json({}, 404);
+    });
+  }
+
+  it('lists liked songs as a private playlist, not as a playlist id', async () => {
+    const mock = mockLiked([liked(11, 'Morning light'), liked(12, 'Night light')]);
+    openAt('/playlists/liked');
+
+    expect(await screen.findByRole('heading', { name: 'Liked songs', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('Private · only you can see it')).toBeInTheDocument();
+    expect(await screen.findByText('2 songs')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Liked songs' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByRole('link', { name: 'Morning light' })).toHaveAttribute('href', '/tracks/11');
+    // Never asked for as a playlist.
+    expect(mock.mock.calls.some(([url]) => url.includes('/api/playlists/'))).toBe(false);
+    expect(mock.mock.calls[0][0]).toContain('page_size=100');
+  });
+
+  it('removing a song unlikes it', async () => {
+    const mock = mockLiked([liked(11, 'Morning light'), liked(12, 'Night light')]);
+    openAt('/playlists/liked');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Morning light from liked songs' }));
+
+    await waitFor(() => expect(screen.queryByText('Morning light')).not.toBeInTheDocument());
+    expect(screen.getByText('1 song')).toBeInTheDocument();
+    expect(mock.mock.calls.some(
+      ([url, init]) => url.endsWith('/api/catalogue/songs/11/like/') && init?.method === 'DELETE',
+    )).toBe(true);
+  });
+
+  it('plays the published liked songs in order', async () => {
+    mockLiked([liked(11, 'Morning light'), liked(13, 'My draft', { is_published: false }), liked(12, 'Night light')]);
+    openAt('/playlists/liked');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Play all' }));
+
+    await waitFor(() => expect(screen.getByTestId('queue-ids')).toHaveTextContent('11,12'));
+  });
+
+  it('says when there are no liked songs', async () => {
+    mockLiked([]);
+    openAt('/playlists/liked');
+    expect(await screen.findByText('No liked songs yet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play all' })).toBeDisabled();
   });
 });
 

@@ -2,7 +2,7 @@
 // Your own playlists come first; saved items follow, newest save first.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { links } from '../../app/paths';
+import { links, paths } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import { playlistErrorMessage } from '../playlists/api';
 import type { Playlist } from '../playlists/api';
@@ -11,12 +11,17 @@ import { libraryApi, OVERVIEW_LIMIT } from './api';
 import type { LibraryOverview, SavedAlbum, SavedPlaylist } from './api';
 
 type Entry =
+  | { kind: 'liked'; key: string; count: number }
   | { kind: 'own'; key: string; playlist: Playlist }
   | { kind: 'saved-playlist'; key: string; savedAt: string; playlist: SavedPlaylist }
   | { kind: 'album'; key: string; savedAt: string; album: SavedAlbum };
 
-/** Own playlists in their order, then saved albums and playlists, newest save first. */
+/**
+ * Liked songs first, then own playlists in their order, then saved albums and
+ * playlists, newest save first.
+ */
 function libraryEntries(overview: LibraryOverview): Entry[] {
+  const liked: Entry = { kind: 'liked', key: 'liked', count: overview.liked_songs.count };
   const own: Entry[] = overview.playlists.results.map((playlist) => ({
     kind: 'own', key: `own-${playlist.id}`, playlist,
   }));
@@ -29,7 +34,7 @@ function libraryEntries(overview: LibraryOverview): Entry[] {
     })),
   ];
   saved.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-  return [...own, ...saved];
+  return [liked, ...own, ...saved];
 }
 
 function songs(count: number) {
@@ -54,6 +59,16 @@ function AlbumArt({ src }: { src: string | null }) {
 }
 
 function Card({ entry }: { entry: Entry }) {
+  if (entry.kind === 'liked') {
+    return (
+      <Link className="playlist-card" to={paths.likedSongs}>
+        <span className="playlist-art playlist-art-liked" aria-hidden="true">♥</span>
+        <h3>Liked songs</h3>
+        <p>Playlist · {songs(entry.count)}</p>
+        <span className="playlist-visibility">Private</span>
+      </Link>
+    );
+  }
   if (entry.kind === 'album') {
     const { album } = entry;
     return (
@@ -134,7 +149,7 @@ export function LibraryGrid() {
             Try again
           </button>
         </div>
-      ) : entries.length ? (
+      ) : (
         <>
           <ul className="playlist-grid playlist-library-grid" aria-label="Your library">
             {entries.map((entry) => (
@@ -146,15 +161,13 @@ export function LibraryGrid() {
               Showing up to {OVERVIEW_LIMIT} of each: your newest playlists, saved albums and saved playlists.
             </p>
           )}
+          {entries.length === 1 && (
+            <p className="playlist-library-note">
+              Choose “New playlist” to make one, or open an album or someone else's playlist
+              and choose “Save to my library”.
+            </p>
+          )}
         </>
-      ) : (
-        <div className="playlist-panel">
-          <h3>Your library is empty</h3>
-          <p>
-            Choose “New playlist” to make one, or open an album or someone else's playlist
-            and choose “Save to my library”.
-          </p>
-        </div>
       )}
     </section>
   );
