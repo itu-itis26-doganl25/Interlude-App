@@ -86,6 +86,11 @@ class User(AbstractUser):
                 condition=models.Q(role__in=Role.values),
                 name="accounts_user_role_valid",
             ),
+            # A copyright ban is permanent: a banned account is never active (FR-11, UC-22 E2).
+            models.CheckConstraint(
+                condition=models.Q(copyright_banned_at__isnull=True) | models.Q(is_active=False),
+                name="accounts_user_banned_is_inactive",
+            ),
         ]
 
     def __str__(self) -> str:
