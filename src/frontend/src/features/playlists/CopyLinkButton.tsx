@@ -32,7 +32,7 @@ export function CopyLinkButton({ playlistId }: { playlistId: number }) {
     <>
       <button
         type="button"
-        className="icon-button"
+        className="round-button"
         onClick={copy}
         aria-label={state === 'copied' ? 'Link copied' : 'Copy link'}
         data-tooltip={state === 'copied'

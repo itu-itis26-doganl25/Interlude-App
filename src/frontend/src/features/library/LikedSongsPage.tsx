@@ -76,18 +76,22 @@ export function LikedSongsPage() {
 
       <div className="playlist-form-row">
         <button
-          className="playlist-button"
+          className="round-button round-button-play"
           disabled={playable.length === 0}
           onClick={() => player.playTracks(playable)}
+          aria-label="Play all"
+          data-tooltip="Play all"
         >
-          Play all
+          <Icon name="play" className="icon-filled" />
         </button>
         <button
-          className="playlist-button"
+          className="round-button"
           disabled={loading}
           onClick={() => setRevision((value) => value + 1)}
+          aria-label="Refresh"
+          data-tooltip="Refresh"
         >
-          Refresh
+          <Icon name="refresh" />
         </button>
       </div>
 
@@ -119,7 +123,7 @@ export function LikedSongsPage() {
                 </div>
                 <span>{formatDuration(song.duration_seconds)}</span>
                 <button
-                  className="icon-button icon-button-sm icon-button-remove"
+                  className="round-button round-button-sm round-button-remove"
                   aria-label={`Remove ${song.title}`}
                   data-tooltip={removing === song.id ? 'Removing...' : 'Remove from liked songs'}
                   disabled={removing !== null}
@@ -134,19 +138,23 @@ export function LikedSongsPage() {
           {(data?.previous || data?.next) && (
             <div className="playlist-pagination">
               <button
-                className="playlist-button"
+                className="round-button round-button-sm"
                 disabled={!data?.previous}
                 onClick={() => setPage((value) => value - 1)}
+                aria-label="Previous page"
+                data-tooltip="Previous page"
               >
-                Previous
+                <Icon name="arrow" className="icon-flip" />
               </button>
               <span>Page {page}</span>
               <button
-                className="playlist-button"
+                className="round-button round-button-sm"
                 disabled={!data?.next}
                 onClick={() => setPage((value) => value + 1)}
+                aria-label="Next page"
+                data-tooltip="Next page"
               >
-                Next
+                <Icon name="arrow" />
               </button>
             </div>
           )}

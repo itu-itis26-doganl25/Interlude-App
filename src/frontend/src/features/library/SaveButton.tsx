@@ -88,7 +88,7 @@ export function SavePlaylistButton({ playlistId }: { playlistId: number }) {
       load={() => libraryApi.playlistSaved(playlistId)}
       save={() => libraryApi.savePlaylist(playlistId)}
       unsave={() => libraryApi.unsavePlaylist(playlistId)}
-      className="icon-button"
+      className="round-button"
       iconOnly
     />
   );
@@ -102,7 +102,7 @@ export function SaveAlbumButton({ albumId }: { albumId: number }) {
       load={() => libraryApi.albumSaved(albumId)}
       save={() => libraryApi.saveAlbum(albumId)}
       unsave={() => libraryApi.unsaveAlbum(albumId)}
-      className="icon-button"
+      className="round-button"
       iconOnly
     />
   );

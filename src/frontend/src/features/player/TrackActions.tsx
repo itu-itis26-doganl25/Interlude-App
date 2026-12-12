@@ -20,14 +20,14 @@ export function TrackActions({
   size = 'sm',
 }: TrackActionsProps) {
   const player = usePlayer();
-  const button = `icon-button${size === 'sm' ? ' icon-button-sm' : ''}`;
+  const button = `round-button${size === 'sm' ? ' round-button-sm' : ''}`;
   const draftNote = 'Drafts can’t be played until published';
 
   return (
     <div className="track-actions">
       <button
         type="button"
-        className={`${button} icon-button-play`}
+        className={`${button} round-button-play`}
         disabled={disabled}
         aria-label={`Play ${track.title}`}
         data-tooltip={disabled ? draftNote : 'Play'}

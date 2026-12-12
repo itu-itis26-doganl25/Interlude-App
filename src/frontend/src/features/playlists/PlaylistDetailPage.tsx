@@ -184,7 +184,7 @@ function PlaylistDetails({ id }: { id: number }) {
 
       <div className="playlist-form-row">
         <button
-          className="icon-button icon-button-play"
+          className="round-button round-button-play"
           disabled={playableTracks.length === 0}
           onClick={() => player.playTracks(playableTracks)}
           aria-label="Play playlist"
@@ -193,7 +193,7 @@ function PlaylistDetails({ id }: { id: number }) {
           <Icon name="play" className="icon-filled" />
         </button>
         <button
-          className="icon-button"
+          className="round-button"
           disabled={busy}
           onClick={() => setRevision((value) => value + 1)}
           aria-label="Refresh"
@@ -205,7 +205,16 @@ function PlaylistDetails({ id }: { id: number }) {
         {isOwner && (
           <>
             <button
-              className="icon-button"
+              className="round-button"
+              disabled={busy}
+              onClick={() => setDialog('add')}
+              aria-label="Add songs"
+              data-tooltip="Add songs"
+            >
+              <Icon name="playlist-add" />
+            </button>
+            <button
+              className="round-button"
               disabled={busy}
               onClick={() => setDialog('rename')}
               aria-label="Rename"
@@ -214,7 +223,7 @@ function PlaylistDetails({ id }: { id: number }) {
               <Icon name="edit" />
             </button>
             <button
-              className="icon-button icon-button-danger"
+              className="round-button round-button-danger"
               disabled={busy}
               onClick={() => setDialog('delete')}
               aria-label="Delete"
@@ -223,7 +232,7 @@ function PlaylistDetails({ id }: { id: number }) {
               <Icon name="trash" />
             </button>
             <label
-              className="icon-button icon-toggle"
+              className="round-button icon-toggle"
               data-tooltip={playlist.is_public
                 ? 'Public'
                 : 'Private'}
@@ -238,7 +247,7 @@ function PlaylistDetails({ id }: { id: number }) {
               <span className="icon-toggle-label">Public</span>
             </label>
             <label
-              className="icon-button icon-toggle"
+              className="round-button icon-toggle"
               data-tooltip={!playlist.is_public
                 ? 'Show on my profile'
                 : playlist.is_displayed
@@ -299,8 +308,6 @@ function PlaylistDetails({ id }: { id: number }) {
       {actionError && <p role="alert">{actionError}</p>}
 
       <div className="playlist-panel">
-        <h2>Songs</h2>
-
         {orderedItems.length === 0 ? (
           <p>No songs in this playlist yet.</p>
         ) : (
@@ -335,7 +342,7 @@ function PlaylistDetails({ id }: { id: number }) {
 
                 {isOwner && (
                   <button
-                    className="icon-button icon-button-sm icon-button-remove"
+                    className="round-button round-button-sm round-button-remove"
                     aria-label={`Remove playlist item ${item.id}`}
                     data-tooltip="Remove"
                     disabled={busy}
@@ -347,16 +354,6 @@ function PlaylistDetails({ id }: { id: number }) {
               </li>
             ))}
           </ol>
-        )}
-
-        {isOwner && (
-          <button
-            type="button"
-            className="playlist-button playlist-add-songs-button"
-            onClick={() => setDialog('add')}
-          >
-            <span aria-hidden="true">+</span> Add songs
-          </button>
         )}
       </div>
 

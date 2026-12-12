@@ -16,7 +16,7 @@ export function LikeButton({ songId, liked: initialLiked, count: initialCount, d
 
   return (
     <div className="cat-like">
-      <button type="button" className={`icon-button cat-like-icon${liked ? ' cat-like-on' : ''}`}
+      <button type="button" className={`round-button cat-like-icon${liked ? ' cat-like-on' : ''}`}
         aria-pressed={liked} disabled={disabled || busy} onClick={toggle}
         data-tooltip={disabled ? 'Drafts can’t be liked'
           : liked ? 'Liked' : 'Like'}>

@@ -17,7 +17,7 @@ const TYPING_DELAY_MS = 300;
 export function AddSongsDialog({ playlistId, songIdsInPlaylist, onAdded, onClose }: {
   playlistId: number;
   songIdsInPlaylist: ReadonlySet<number>;
-  /** Called after each add, so the page reloads its track list. */
+  /** Called after a song is added, so the page reloads its track list. */
   onAdded: () => void;
   onClose: () => void;
 }) {
@@ -67,9 +67,9 @@ export function AddSongsDialog({ playlistId, songIdsInPlaylist, onAdded, onClose
     try {
       await playlistApi.addSong(playlistId, song.id);
       onAdded();
+      onClose(); // back to the playlist, where the new song now shows
     } catch (err) {
       setAddError(playlistErrorMessage(err));
-    } finally {
       setAdding(null);
     }
   }

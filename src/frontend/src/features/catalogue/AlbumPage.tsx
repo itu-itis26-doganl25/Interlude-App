@@ -87,7 +87,7 @@ function Album({ album }: { album: AlbumDetail }) {
           <div className="cat-hero-actions">
             <button
               type="button"
-              className="icon-button icon-button-play"
+              className="round-button round-button-play"
               disabled={playableSongs.length === 0}
               onClick={() => player.playTracks(playableSongs)}
               aria-label="Play album"
@@ -98,7 +98,7 @@ function Album({ album }: { album: AlbumDetail }) {
 
             <button
               type="button"
-              className="icon-button"
+              className="round-button"
               disabled={playableSongs.length === 0}
               onClick={() => player.enqueue(playableSongs)}
               aria-label="Add album to queue"
@@ -110,7 +110,7 @@ function Album({ album }: { album: AlbumDetail }) {
             <AddAlbumToPlaylist
               albumId={album.id}
               disabled={playableSongs.length === 0}
-              className="icon-button"
+              className="round-button"
               icon={<Icon name="playlist-add" />}
               tooltip="Add every song of the album to one of your playlists"
             />
