@@ -3,7 +3,8 @@ Library API: everything a listener keeps, in one place (mobile "Your Library"
 screen, web library pages). Logged-in users only; each user sees only their own.
 
     GET    /api/library/                      overview: every section, top `limit` + count
-    GET    /api/library/albums/               saved albums, newest save first (paginated)
+    GET    /api/library/songs/                liked songs (paginated)
+    GET    /api/library/albums/               saved albums (paginated)
     GET    /api/library/albums/<id>/          {"saved": bool, "can_save": bool}
     POST   /api/library/albums/<id>/          save an album     (201 new, 200 already saved)
     DELETE /api/library/albums/<id>/          unsave an album   (200, also if never saved)
@@ -12,19 +13,20 @@ screen, web library pages). Logged-in users only; each user sees only their own.
     POST   /api/library/playlists/<id>/       save someone else's playlist
     DELETE /api/library/playlists/<id>/       unsave a playlist
 
-The other sections' full lists already have endpoints: liked songs
-(/api/catalogue/songs/liked/), own playlists (/api/playlists/) and followed
-artists (/api/profiles/<my id>/following/).
+The three lists take `?ordering=recent` (newest like / save first, the default),
+`title` or `artist`. Own playlists (/api/playlists/) and followed artists
+(/api/profiles/<my id>/following/) have their own endpoints.
 """
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, extend_schema_view
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.catalogue.models import Song
 from apps.catalogue.pagination import CataloguePagination
 from apps.catalogue.search import visible_albums
 from apps.catalogue.serializers import SongSerializer
@@ -41,6 +43,17 @@ from .serializers import (
     SavedPlaylistSerializer,
     SaveStateSerializer,
     SaveStatusSerializer,
+    SectionQuerySerializer,
+)
+
+ORDERING_PARAMETER = OpenApiParameter(
+    "ordering",
+    str,
+    enum=list(services.ORDERINGS),
+    description=(
+        "`recent`: newest like / save first (default). `title`: A to Z. "
+        "`artist`: by artist A to Z (a playlist's owner), then title."
+    ),
 )
 
 
@@ -148,8 +161,8 @@ class SavedAlbumView(SaveToggleView):
     post=extend_schema(
         summary="Save someone else's playlist to your library",
         description=(
-            "Only playlists shown on their owner's profile can be saved; hidden ones "
-            "are 404. Your own playlists are already in your library (400)."
+            "Only public playlists of active users can be saved; private ones are 404. "
+            "Your own playlists are already in your library (400)."
         ),
         request=None,
         responses={200: SaveStatusSerializer, 201: SaveStatusSerializer},
@@ -173,27 +186,57 @@ class SavedPlaylistView(SaveToggleView):
         return get_object_or_404(services.savable_playlists(request.user), pk=pk)
 
 
-@extend_schema_view(get=extend_schema(summary="Albums you saved, newest first"))
-@extend_schema(tags=["library"])
-class SavedAlbumListView(generics.ListAPIView):
+class SectionListView(generics.ListAPIView):
+    """One library section, paginated, in the `?ordering=` asked for (400 if unknown)."""
+
     permission_classes = [IsAuthenticated]
     pagination_class = CataloguePagination
+    empty = None  # a queryset of the model, for OpenAPI schema generation
+
+    def build(self, user, ordering: str):
+        raise NotImplementedError
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation
+            return self.empty
+        query = SectionQuerySerializer(data=self.request.query_params)
+        query.is_valid(raise_exception=True)
+        return self.build(self.request.user, query.validated_data["ordering"])
+
+
+@extend_schema_view(
+    get=extend_schema(summary="Songs you liked", parameters=[ORDERING_PARAMETER])
+)
+@extend_schema(tags=["library"])
+class LikedSongListView(SectionListView):
+    serializer_class = SongSerializer
+    empty = Song.objects.none()
+
+    def build(self, user, ordering):
+        return services.liked_songs(user, ordering)
+
+
+@extend_schema_view(
+    get=extend_schema(summary="Albums you saved", parameters=[ORDERING_PARAMETER])
+)
+@extend_schema(tags=["library"])
+class SavedAlbumListView(SectionListView):
     serializer_class = SavedAlbumSerializer
+    empty = SavedAlbum.objects.none()
 
-    def get_queryset(self):
-        if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation
-            return SavedAlbum.objects.none()
-        return services.saved_albums(self.request.user)
+    def build(self, user, ordering):
+        return services.saved_albums(user, ordering)
 
 
-@extend_schema_view(get=extend_schema(summary="Other people's playlists you saved"))
+@extend_schema_view(
+    get=extend_schema(
+        summary="Other people's playlists you saved", parameters=[ORDERING_PARAMETER]
+    )
+)
 @extend_schema(tags=["library"])
-class SavedPlaylistListView(generics.ListAPIView):
-    permission_classes = [IsAuthenticated]
-    pagination_class = CataloguePagination
+class SavedPlaylistListView(SectionListView):
     serializer_class = SavedPlaylistSerializer
+    empty = SavedPlaylist.objects.none()
 
-    def get_queryset(self):
-        if getattr(self, "swagger_fake_view", False):  # OpenAPI schema generation
-            return SavedPlaylist.objects.none()
-        return services.saved_playlists(self.request.user)
+    def build(self, user, ordering):
+        return services.saved_playlists(user, ordering)

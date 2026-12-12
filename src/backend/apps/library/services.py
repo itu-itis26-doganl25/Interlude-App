@@ -4,6 +4,7 @@ see, so an album whose songs were unpublished or a playlist its owner hid
 drops out (its save is kept and it returns if it becomes visible again).
 """
 from django.db.models import Count, OuterRef, Q, QuerySet, Subquery
+from django.db.models.functions import Lower
 
 from apps.accounts.models import Role
 from apps.catalogue.models import Album, Song, SongLike
@@ -13,6 +14,18 @@ from apps.profiles.services import following_of
 
 from .models import SavedAlbum, SavedPlaylist
 
+# ?ordering= of the section lists. "recent" is when the user liked / saved the item;
+# "artist" is the song's or album's artist, and a playlist's owner. Ties: title, id.
+ORDERINGS = ("recent", "title", "artist")
+
+
+def _ordered(queryset, ordering: str, added: str, title: str, artist: str):
+    if ordering == "title":
+        return queryset.order_by(Lower(title), "id")
+    if ordering == "artist":
+        return queryset.order_by(Lower(artist), Lower(title), "id")
+    return queryset.order_by(f"-{added}", "-id")
+
 
 def _saved_at(model, field: str, user):
     """When `user` saved the row's item; NULL when they did not."""
@@ -20,19 +33,19 @@ def _saved_at(model, field: str, user):
     return Subquery(rows.values("created_at")[:1])
 
 
-def liked_songs(user) -> QuerySet[Song]:
-    """Same list and order as GET /api/catalogue/songs/liked/."""
-    return (
+def liked_songs(user, ordering: str = "recent") -> QuerySet[Song]:
+    """Same list as GET /api/catalogue/songs/liked/ (newest like first by default)."""
+    songs = (
         Song.objects.visible_to(user)
         .with_like_info(user)
         .annotate(liked_at=_saved_at(SongLike, "song", user))
         .filter(liked_at__isnull=False)
-        .order_by("-liked_at", "-id")
     )
+    return _ordered(songs, ordering, "liked_at", "title", "artist__username")
 
 
-def saved_albums(user) -> QuerySet[Album]:
-    return (
+def saved_albums(user, ordering: str = "recent") -> QuerySet[Album]:
+    albums = (
         visible_albums(user)
         .select_related("artist")
         .annotate(
@@ -40,8 +53,8 @@ def saved_albums(user) -> QuerySet[Album]:
             song_count=Count("songs", filter=Q(songs__is_published=True)),
         )
         .filter(saved_at__isnull=False)
-        .order_by("-saved_at", "-id")
     )
+    return _ordered(albums, ordering, "saved_at", "title", "artist__username")
 
 
 def savable_playlists(user) -> QuerySet[Playlist]:
@@ -49,8 +62,8 @@ def savable_playlists(user) -> QuerySet[Playlist]:
     return Playlist.objects.filter(is_public=True, owner__is_active=True).exclude(owner=user)
 
 
-def saved_playlists(user) -> QuerySet[Playlist]:
-    return (
+def saved_playlists(user, ordering: str = "recent") -> QuerySet[Playlist]:
+    playlists = (
         savable_playlists(user)
         .select_related("owner")
         .annotate(
@@ -58,8 +71,8 @@ def saved_playlists(user) -> QuerySet[Playlist]:
             item_count=Count("items"),
         )
         .filter(saved_at__isnull=False)
-        .order_by("-saved_at", "-id")
     )
+    return _ordered(playlists, ordering, "saved_at", "name", "owner__username")
 
 
 def own_playlists(user) -> QuerySet[Playlist]:
