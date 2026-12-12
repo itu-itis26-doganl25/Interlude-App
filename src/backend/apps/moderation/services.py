@@ -7,6 +7,10 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from apps.accounts.models import User
+from apps.catalogue.models import Song
+from apps.rooms.models import Room
+
 from .models import CopyrightReport
 
 
@@ -35,4 +39,26 @@ def reject(report: CopyrightReport, admin) -> CopyrightReport:
     """UC-22 A1: no violation. The report is closed and nothing else changes."""
     report = _lock_open_report(report)
     _close(report, CopyrightReport.Status.REJECTED, admin)
+    return report
+
+
+@transaction.atomic
+def take_down(report: CopyrightReport, admin) -> CopyrightReport:
+    """
+    UC-22 steps 3-4 (FR-11): the uploader's account closes for good, so all of their songs
+    leave the catalogue (team decision). Unpublished songs disappear from search, profiles,
+    playlists, discovery and streaming, which all read through visible_to / is_published.
+    """
+    report = _lock_open_report(report)
+    artist = report.song.artist
+    now = timezone.now()
+
+    Song.objects.filter(artist=artist).update(is_published=False)
+    User.objects.filter(pk=artist.pk).update(is_active=False, copyright_banned_at=now)
+    Room.objects.filter(current_song__artist=artist).update(current_song=None)
+    CopyrightReport.objects.filter(
+        song__artist=artist, status=CopyrightReport.Status.OPEN
+    ).update(status=CopyrightReport.Status.REMOVED, handled_by=admin, handled_at=now)
+
+    report.refresh_from_db()
     return report

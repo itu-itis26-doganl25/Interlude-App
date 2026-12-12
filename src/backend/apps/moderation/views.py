@@ -21,6 +21,7 @@ class CopyrightReportViewSet(
     GET  /api/reports/?status=open    admins: the report list (UC-22 step 2)
     GET  /api/reports/<id>/           admins
     POST /api/reports/<id>/reject/    admins: no violation (UC-22 A1)
+    POST /api/reports/<id>/remove/    admins: take the content down (UC-22 steps 3-4)
     """
 
     queryset = CopyrightReport.objects.select_related("song__artist", "reporter", "handled_by")
@@ -50,4 +51,9 @@ class CopyrightReportViewSet(
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         report = services.reject(self.get_object(), request.user)
+        return Response(ReportSerializer(report, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=["post"])
+    def remove(self, request, pk=None):
+        report = services.take_down(self.get_object(), request.user)
         return Response(ReportSerializer(report, context=self.get_serializer_context()).data)
