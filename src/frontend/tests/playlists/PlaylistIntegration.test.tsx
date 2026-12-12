@@ -38,6 +38,7 @@ const songItem: PlaylistItem = {
     title: 'Morning light',
     artist: { id: 9, username: 'artist' },
     duration_seconds: 185,
+    is_liked: false,
   },
   is_playable: true,
   added_at: '2026-12-05T10:00:00Z',
@@ -991,5 +992,102 @@ describe('Playlist-to-player integration (WBS-8.2 / WBS-8.4)', () => {
       .toHaveTextContent('playing');
 
     expect(testStreamResolver).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Copy link, hearts and library filters', () => {
+  const publicDetail = { ...detail, is_public: true };
+
+  it('copies the link of a public playlist', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    mockFetch(() => json(publicDetail));
+    openAt('/playlists/42', '99');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }));
+
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/playlists/42`);
+  });
+
+  it('shows the link to copy by hand when the clipboard is unavailable', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+    mockFetch(() => json(publicDetail));
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }));
+
+    expect(await screen.findByRole('textbox', { name: 'Playlist link' }))
+      .toHaveValue(`${window.location.origin}/playlists/42`);
+  });
+
+  it('offers no link for a private playlist', async () => {
+    mockFetch(() => json(detail));
+    openAt('/playlists/42');
+
+    await screen.findByRole('heading', { name: 'Study music' });
+    expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
+  });
+
+  it('likes a song from its playlist row', async () => {
+    const mock = mockFetch((url) => (url.includes('/like/')
+      ? json({ liked: true, like_count: 4 })
+      : json(detail)));
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Like Morning light' }));
+
+    expect(await screen.findByRole('button', { name: 'Unlike Morning light' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/catalogue/songs/11/like/'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+    // Unavailable songs get no heart.
+    expect(screen.getAllByRole('button', { name: /^(Un)?[Ll]ike / })).toHaveLength(1);
+  });
+
+  it('filters My library by Playlists, Albums and Saved', async () => {
+    const savedAlbum: SavedAlbum = {
+      id: 2, title: 'In Rainbows', artist: { id: 5, username: 'radiohead' }, description: '',
+      cover: null, release_date: null, song_count: 10, created_at: '2026-11-28T17:00:00Z',
+      saved_at: '2026-12-09T10:00:00Z',
+    };
+    const savedPlaylist: SavedPlaylist = {
+      ...playlist, id: 50, name: 'Mert mix', owner: { id: 8, username: 'mert' }, is_public: true,
+      saved_at: '2026-12-08T10:00:00Z',
+    };
+    mockFetch(() => json({}), () => json(overviewOf({
+      playlists: [playlist], albums: [savedAlbum], saved: [savedPlaylist],
+    })));
+    openAt('/playlists');
+
+    const titles = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    const chip = (name: string) => screen.getByRole('button', { name });
+
+    await screen.findByRole('list', { name: 'Your library' });
+    expect(chip('All')).toHaveAttribute('aria-pressed', 'true');
+    expect(titles()).toEqual(['Liked songs', 'Study music', 'In Rainbows', 'Mert mix']);
+
+    fireEvent.click(chip('Playlists'));
+    expect(chip('Playlists')).toHaveAttribute('aria-pressed', 'true');
+    expect(titles()).toEqual(['Liked songs', 'Study music', 'Mert mix']);
+
+    fireEvent.click(chip('Albums'));
+    expect(titles()).toEqual(['In Rainbows']);
+
+    fireEvent.click(chip('Saved'));
+    expect(titles()).toEqual(['In Rainbows', 'Mert mix']);
+  });
+
+  it('says when a filter has nothing to show', async () => {
+    mockFetch(() => json({}));
+    openAt('/playlists');
+
+    await screen.findByRole('list', { name: 'Your library' });
+    fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+
+    expect(screen.queryByRole('list', { name: 'Your library' })).not.toBeInTheDocument();
+    expect(screen.getByText(/No saved albums yet/)).toBeInTheDocument();
   });
 });

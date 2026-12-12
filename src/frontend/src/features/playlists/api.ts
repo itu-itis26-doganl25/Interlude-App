@@ -10,6 +10,8 @@ export interface PlaylistSong {
   title: string;
   artist: PlaylistOwner;
   duration_seconds: number;
+  /** Whether the viewer likes the song (the heart on each row). */
+  is_liked: boolean;
 }
 
 export interface PlaylistItem {
@@ -78,6 +80,12 @@ export const playlistApi = {
       song: songId,
     }),
 
+  /** Appends the album's songs in track order; songs already there are skipped. */
+  addAlbum: (id: number, albumId: number) =>
+    api.post<AddAlbumResult>(`/playlists/${id}/albums/`, {
+      album: albumId,
+    }),
+
   removeSong: (id: number, itemId: number) =>
     api.delete<void>(`/playlists/${id}/items/${itemId}/`),
 
@@ -95,6 +103,11 @@ export function getPlayableSongIds(
     .flatMap((item) =>
       item.is_playable && item.song ? [item.song.id] : [],
     );
+}
+
+export interface AddAlbumResult {
+  added: PlaylistItem[];
+  skipped: number;
 }
 
 export function playlistErrorMessage(error: unknown): string {

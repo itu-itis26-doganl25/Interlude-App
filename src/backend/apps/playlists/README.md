@@ -14,6 +14,7 @@ UC-18. Consumed by the playlist UI and player queue (WBS-8.4) and profile pages
 | PATCH | `/api/playlists/{id}/` | owner | Rename and/or change `is_public` ("Public") and `is_displayed` ("Show on my profile") |
 | DELETE | `/api/playlists/{id}/` | owner | Delete the playlist |
 | POST | `/api/playlists/{id}/items/` | owner | Append `{"song": <id>}` |
+| POST | `/api/playlists/{id}/albums/` | owner | Append a whole album `{"album": <id>}` in track order; songs already in the playlist are skipped. Answers `{"added": [items], "skipped": n}` (201, or 200 when nothing was new) |
 | DELETE | `/api/playlists/{id}/items/{item_id}/` | owner | Remove one item |
 | GET | `/api/playlists/users/{user_id}/` | logged in | A user's displayed playlists (profile, FR-48) |
 
@@ -32,7 +33,9 @@ UC-18. Consumed by the playlist UI and player queue (WBS-8.4) and profile pages
   also sets `is_displayed: false`. Changing someone else's playlist returns `404`.
 - `name` must not be blank (`400`, UC-18 E1). `PUT` is not supported; use `PATCH`.
 - Only songs the user can play may be added (published, or the musician's own draft —
-  the catalogue visibility rule). The same song can be added more than once.
+  the catalogue visibility rule). The same song can be added more than once with
+  `items/`; adding an album skips songs that are already there.
+- Each item's `song` has `is_liked`: whether the viewer likes it (for the heart).
 - Items keep the order they were added in (`position` ascending; removing an item
   leaves a gap, which does not change the order).
 - **Playing a playlist:** queue `items` in order and skip items with

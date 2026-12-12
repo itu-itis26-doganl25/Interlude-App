@@ -91,6 +91,8 @@ def match_rank(field: str, query: str) -> Case:
 class SongResultSerializer(serializers.ModelSerializer):
     artist = ArtistSerializer(read_only=True)
     album_title = serializers.CharField(source="album.title", read_only=True, default=None)
+    # For the heart on each result row (annotated by with_like_info).
+    is_liked = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = Song
@@ -103,6 +105,7 @@ class SongResultSerializer(serializers.ModelSerializer):
             "genre",
             "cover",
             "duration_seconds",
+            "is_liked",
         ]
         read_only_fields = fields
 
@@ -204,6 +207,7 @@ class CombinedSearchResponse(serializers.Serializer):
 def search_songs(query, user):
     return (
         Song.objects.visible_to(user)
+        .with_like_info(user)
         .filter(matches(query, ["title", "artist__username", "album__title", "genre"]))
         .annotate(rank=match_rank("title", query))
         .order_by("rank", "title", "id")

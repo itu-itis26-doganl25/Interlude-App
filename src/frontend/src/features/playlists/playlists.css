@@ -714,9 +714,14 @@
 
 /* A heading row with only buttons (My library: Refresh on the right) */
 
-.playlist-section-heading-end {
-  justify-content: flex-end;
+/* Filter chips on My library (All · Playlists · Albums · Saved) */
+.playlist-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.playlist-filter-chip {
+  padding: 7px 14px; border: 1px solid #837098; border-radius: 999px;
+  background: transparent; color: #ede5f8; font-family: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
 }
+.playlist-filter-chip:hover { background: rgba(255, 255, 255, .08); }
+.playlist-filter-chip-on, .playlist-filter-chip-on:hover { border-color: #c2a8ff; background: #c2a8ff; color: #1b1428; }
 
 /* "Liked songs" card: a heart on a warmer gradient */
 
@@ -724,3 +729,10 @@
   background: linear-gradient(150deg, #7b4fd6, #3b2a6b 60%, #241d3d);
   color: #f6edff;
 }
+
+/* Copy link (CopyLinkButton) */
+.playlist-copy-fallback { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.playlist-form-row .playlist-copy-fallback input { flex: none; min-width: 0; width: 260px; }
+
+/* Heart on playlist rows */
+.playlist-track .cat-heart-wrap { flex: none; }

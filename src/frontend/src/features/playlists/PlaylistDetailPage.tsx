@@ -12,7 +12,9 @@ import {
 } from './api';
 import type { PlaylistDetail } from './api';
 import { SavePlaylistButton } from '../library/SaveButton';
+import { LikeHeart } from '../catalogue/LikeHeart';
 import { AddSongs } from './AddSongs';
+import { CopyLinkButton } from './CopyLinkButton';
 import { ConfirmDialog, PlaylistNameDialog } from './PlaylistDialogs';
 import './playlists.css';
 
@@ -194,6 +196,7 @@ function PlaylistDetails({ id }: { id: number }) {
         >
           Refresh
         </button>
+        {playlist.is_public && <CopyLinkButton playlistId={playlist.id} />}
         {isOwner && (
           <>
             <button
@@ -304,9 +307,16 @@ function PlaylistDetails({ id }: { id: number }) {
                 </div>
 
                 {item.is_playable && item.song && (
-                  <span>
-                    {formatDuration(item.song.duration_seconds)}
-                  </span>
+                  <>
+                    <LikeHeart
+                      songId={item.song.id}
+                      title={item.song.title}
+                      liked={item.song.is_liked}
+                    />
+                    <span>
+                      {formatDuration(item.song.duration_seconds)}
+                    </span>
+                  </>
                 )}
 
                 {isOwner && (

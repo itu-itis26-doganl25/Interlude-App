@@ -10,6 +10,7 @@ import type { IconName } from '../../components/Icon';
 import type { Artist } from './api';
 import { formatDuration, releaseYear } from './format';
 import { TrackActions } from '../player/TrackActions';
+import { LikeHeart } from './LikeHeart';
 
 export function Cover({ src, alt = '', icon = 'music', size = 'md' }: {
   src: string | null;
@@ -45,6 +46,8 @@ export interface SongRowData {
   track_number?: number | null;
   /** Only full song objects have it; false marks the owner's draft. */
   is_published?: boolean;
+  /** Whether the user likes it; when present, the row shows a heart. */
+  is_liked?: boolean;
 }
 
 /** One song in a list. `index` shows a number (album track or position) instead of the cover. */
@@ -90,8 +93,18 @@ export function SongRow({ song, index, showAlbum = true }: {
 
       <span className="cat-song-genre">{song.genre}</span>
 
-      <span className="cat-song-duration">
-        {formatDuration(song.duration_seconds)}
+      <span className="cat-song-end">
+        {song.is_liked !== undefined && (
+          <LikeHeart
+            songId={song.id}
+            title={song.title}
+            liked={song.is_liked}
+            disabled={song.is_published === false}
+          />
+        )}
+        <span className="cat-song-duration">
+          {formatDuration(song.duration_seconds)}
+        </span>
       </span>
 
       <TrackActions

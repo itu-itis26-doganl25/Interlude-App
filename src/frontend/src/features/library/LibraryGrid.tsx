@@ -37,6 +37,25 @@ function libraryEntries(overview: LibraryOverview): Entry[] {
   return [liked, ...own, ...saved];
 }
 
+type Filter = 'all' | 'playlists' | 'albums' | 'saved';
+
+const FILTERS: { value: Filter; label: string; empty: string }[] = [
+  { value: 'all', label: 'All', empty: '' },
+  { value: 'playlists', label: 'Playlists', empty: 'No playlists yet.' },
+  { value: 'albums', label: 'Albums', empty: 'No saved albums yet. Open an album and choose “Save to my library”.' },
+  { value: 'saved', label: 'Saved', empty: 'Nothing saved yet. Save albums or other people’s playlists to see them here.' },
+];
+
+/** Playlists: liked songs, yours and saved ones. Albums: saved albums. Saved: everything you saved. */
+function matches(entry: Entry, filter: Filter): boolean {
+  switch (filter) {
+    case 'playlists': return entry.kind !== 'album';
+    case 'albums': return entry.kind === 'album';
+    case 'saved': return entry.kind === 'album' || entry.kind === 'saved-playlist';
+    default: return true;
+  }
+}
+
 function songs(count: number) {
   return `${count} ${count === 1 ? 'song' : 'songs'}`;
 }
@@ -102,6 +121,7 @@ export function LibraryGrid() {
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
     let active = true;
@@ -122,14 +142,29 @@ export function LibraryGrid() {
     };
   }, [revision]);
 
-  const entries = overview ? libraryEntries(overview) : [];
+  const allEntries = overview ? libraryEntries(overview) : [];
+  const entries = allEntries.filter((entry) => matches(entry, filter));
+  const emptyText = FILTERS.find((option) => option.value === filter)?.empty;
   const truncated = overview !== null && [
     overview.playlists, overview.saved_albums, overview.saved_playlists,
   ].some((section) => section.count > section.results.length);
 
   return (
     <section aria-label="Playlists and albums">
-      <div className="playlist-section-heading playlist-section-heading-end">
+      <div className="playlist-section-heading">
+        <div className="playlist-filter-chips" role="group" aria-label="Show in your library">
+          {FILTERS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={`playlist-filter-chip${filter === option.value ? ' playlist-filter-chip-on' : ''}`}
+              aria-pressed={filter === option.value}
+              onClick={() => setFilter(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
         <button
           className="playlist-button"
           type="button"
@@ -151,17 +186,21 @@ export function LibraryGrid() {
         </div>
       ) : (
         <>
-          <ul className="playlist-grid playlist-library-grid" aria-label="Your library">
-            {entries.map((entry) => (
-              <li key={entry.key}><Card entry={entry} /></li>
-            ))}
-          </ul>
+          {entries.length > 0 ? (
+            <ul className="playlist-grid playlist-library-grid" aria-label="Your library">
+              {entries.map((entry) => (
+                <li key={entry.key}><Card entry={entry} /></li>
+              ))}
+            </ul>
+          ) : (
+            <p className="playlist-library-note">{emptyText}</p>
+          )}
           {truncated && (
             <p className="playlist-library-note">
               Showing up to {OVERVIEW_LIMIT} of each: your newest playlists, saved albums and saved playlists.
             </p>
           )}
-          {entries.length === 1 && (
+          {filter === 'all' && allEntries.length === 1 && (
             <p className="playlist-library-note">
               Choose “New playlist” to make one, or open an album or someone else's playlist
               and choose “Save to my library”.

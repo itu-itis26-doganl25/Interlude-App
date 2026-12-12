@@ -309,3 +309,84 @@ describe('Album playback integration (WBS-8.2)', () => {
       .toBeEmptyDOMElement();
   });
 });
+describe('Hearts and adding the album to a playlist', () => {
+  const playlist = {
+    id: 42, name: 'Study music', owner: { id: 7, username: 'listener' }, is_public: false,
+    is_displayed: false, item_count: 0, created_at: '2026-12-05T10:00:00Z', updated_at: '2026-12-05T10:00:00Z',
+  };
+
+  function mockAll(addAlbum: () => Response = () => json({ added: [{ id: 1 }, { id: 2 }], skipped: 1 }, 201)) {
+    const mock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, 'http://test').pathname;
+      if (path === '/api/catalogue/albums/2/') {
+        return json(album({ songs: [song(1, '15 Step', { is_liked: true }), song(2, 'Bodysnatchers')] }));
+      }
+      if (path === '/api/catalogue/songs/2/like/') return json({ liked: true, like_count: 1 });
+      if (path === '/api/playlists/42/albums/' && init?.method === 'POST') return addAlbum();
+      if (path === '/api/playlists/') return json({ count: 1, next: null, previous: null, results: [playlist] });
+      return json({ saved: false, can_save: false });
+    });
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  }
+
+  it('shows a heart on each track and likes a song from its row', async () => {
+    const mock = mockAll();
+    openAt('/albums/2');
+
+    expect(await screen.findByRole('button', { name: 'Unlike 15 Step' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Like Bodysnatchers' }));
+
+    expect(await screen.findByRole('button', { name: 'Unlike Bodysnatchers' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/catalogue/songs/2/like/'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('goes back to unliked when liking fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const path = new URL(input, 'http://test').pathname;
+      if (path === '/api/catalogue/albums/2/') return json(album());
+      if (path.endsWith('/like/')) return json({ error: { code: 'error', message: 'Down' } }, 500);
+      return json({ saved: false, can_save: false });
+    }));
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Like Nude' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t update your like');
+    expect(screen.getByRole('button', { name: 'Like Nude' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('adds every song of the album to a chosen playlist', async () => {
+    const mock = mockAll();
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add album to playlist' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Choose a playlist' }), {
+      target: { value: '42' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add album' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Added 2 songs; 1 already in the playlist.');
+    const request = mock.mock.calls.find(([url]) => url.includes('/api/playlists/42/albums/'));
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ album: 2 });
+  });
+
+  it('says when the whole album is already in the playlist', async () => {
+    mockAll(() => json({ added: [], skipped: 2 }));
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add album to playlist' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Choose a playlist' }), {
+      target: { value: '42' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add album' }));
+
+    expect(await screen.findByRole('status'))
+      .toHaveTextContent('All of this album’s songs are already in that playlist.');
+  });
+});

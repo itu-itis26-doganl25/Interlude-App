@@ -14,6 +14,7 @@ import './catalogue.css';
 
 import { usePlayer } from '../player/PlayerContext';
 import { SaveAlbumButton } from '../library/SaveButton';
+import { AddAlbumToPlaylist } from '../playlists/AddToPlaylist';
 import '../player/player.css';
 
 export function AlbumPage() {
@@ -101,6 +102,11 @@ function Album({ album }: { album: AlbumDetail }) {
               Add album to queue
             </button>
 
+            <AddAlbumToPlaylist
+              albumId={album.id}
+              disabled={playableSongs.length === 0}
+              className="player-control-button"
+            />
             <SaveAlbumButton albumId={album.id} />
           </div>
         </div>

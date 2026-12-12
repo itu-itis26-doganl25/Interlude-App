@@ -176,3 +176,21 @@
       width: 100%;
     }
   }
+/* Heart on song rows (LikeHeart): shares the last column with the duration. */
+.cat-song-row { grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 84px; }
+.cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1fr) 84px; }
+.cat-song-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.cat-heart-wrap { display: inline-flex; }
+.cat-heart {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.cat-heart svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.cat-heart:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: #ede5f8; }
+.cat-heart:disabled { opacity: .4; cursor: default; }
+.cat-heart.cat-like-on { color: #c2a8ff; }
+.cat-heart.cat-like-on svg { fill: #c2a8ff; }
+.cat-heart-problem { color: #f3c3c3; }
+@media (max-width: 760px) {
+  .cat-song-row, .cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 1fr) 78px; }
+}
