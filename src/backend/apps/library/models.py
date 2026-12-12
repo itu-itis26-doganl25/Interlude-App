@@ -27,9 +27,10 @@ class SavedAlbum(models.Model):
 
 class SavedPlaylist(models.Model):
     """
-    Someone else's playlist kept in the user's library. Only playlists shown on
-    their owner's profile (Playlist.is_displayed) can be saved; if the owner hides
-    it later it drops out of the library, and comes back if shown again.
+    Someone else's playlist kept in the user's library. Only public playlists
+    (Playlist.is_public) can be saved, whether or not they are on the owner's
+    profile; if the owner makes it private it drops out of the library, and
+    comes back if made public again.
     """
 
     user = models.ForeignKey(

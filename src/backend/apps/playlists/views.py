@@ -2,13 +2,16 @@
 Playlist rules (WBS-8.3, FR-47, FR-48). Enforced server-side. Every action needs a
 logged-in user (NFR-02: only registration and login are public); anonymous → 401.
 
-| Action                         | Owner | Other logged-in user             |
-|--------------------------------|-------|----------------------------------|
-| List own, create               | yes   | no                               |
-| Retrieve                       | yes   | only if displayed, else 404      |
-| Rename, display toggle, delete | yes   | no (404, existence is not shown) |
-| Add / remove songs             | yes   | no (404)                         |
-| A user's displayed playlists   | yes   | yes                              |
+| Action                            | Owner | Other logged-in user             |
+|-----------------------------------|-------|----------------------------------|
+| List own, create                  | yes   | no                               |
+| Retrieve                          | yes   | only if public, else 404         |
+| Rename, visibility toggles, delete| yes   | no (404, existence is not shown) |
+| Add / remove songs                | yes   | no (404)                         |
+| A user's displayed playlists      | yes   | yes                              |
+
+Visibility: private (default) → public (anyone logged in can open and save it,
+e.g. from a link) → public and shown on the profile (FR-48).
 """
 
 from django.db.models import Count, Prefetch, Q, QuerySet
@@ -51,7 +54,7 @@ class PlaylistViewSet(viewsets.ModelViewSet):
         if self.action == "retrieve":
             items = PlaylistItem.objects.select_related("song__artist")
             qs = qs.prefetch_related(Prefetch("items", queryset=items))
-            return qs.filter(Q(is_displayed=True) | Q(owner=user))
+            return qs.filter(Q(is_public=True) | Q(owner=user))
         # Listing and every write are limited to the user's own playlists.
         return qs.filter(owner=user)
 

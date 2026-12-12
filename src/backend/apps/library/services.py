@@ -45,8 +45,8 @@ def saved_albums(user) -> QuerySet[Album]:
 
 
 def savable_playlists(user) -> QuerySet[Playlist]:
-    """Other people's playlists the user may open: shown on an active owner's profile."""
-    return Playlist.objects.filter(is_displayed=True, owner__is_active=True).exclude(owner=user)
+    """Other people's playlists the user may open: public, with an active owner."""
+    return Playlist.objects.filter(is_public=True, owner__is_active=True).exclude(owner=user)
 
 
 def saved_playlists(user) -> QuerySet[Playlist]:

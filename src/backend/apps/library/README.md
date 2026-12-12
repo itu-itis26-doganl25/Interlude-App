@@ -45,12 +45,12 @@ profile's following list.
 
 - **Albums:** an album can be saved when it has at least one song you may
   see (the same rule as search). Unknown or draft-only albums are 404.
-- **Playlists:** only someone else's playlist that is shown on their profile
-  (`is_displayed`) can be saved. Hidden ones are 404, so their existence is
-  not revealed. Your own playlists are already in your library: saving one is
+- **Playlists:** only someone else's public playlist (`is_public`) can be
+  saved, whether or not it is shown on their profile. Private ones are 404, so
+  their existence is not revealed. Your own playlists are already in your library: saving one is
   400.
 - **When something becomes hidden** (an album's songs are unpublished, a
-  playlist is hidden, its owner is deactivated), it drops out of the library
+  playlist is made private, its owner is deactivated), it drops out of the library
   but the save is kept, so it comes back if it is shown again. It can still be
   unsaved with DELETE.
 - Deleting an album or playlist deletes its saves.

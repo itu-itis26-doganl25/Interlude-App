@@ -46,13 +46,35 @@ class PlaylistItemSerializer(serializers.ModelSerializer):
 
 
 class PlaylistSerializer(serializers.ModelSerializer):
+    """
+    Visibility: `is_public` (any logged-in user can open and save it) and
+    `is_displayed` (also listed on the owner's profile). Showing on the profile
+    needs a public playlist; making a playlist private also takes it off the
+    profile.
+    """
+
     owner = OwnerSerializer(read_only=True)
     item_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Playlist
-        fields = ["id", "name", "is_displayed", "owner", "item_count", "created_at", "updated_at"]
+        fields = [
+            "id", "name", "is_public", "is_displayed", "owner", "item_count",
+            "created_at", "updated_at",
+        ]
         read_only_fields = ["id", "owner", "item_count", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        current = self.instance
+        if attrs.get("is_public") is False and "is_displayed" not in attrs:
+            attrs["is_displayed"] = False  # private: off the profile too
+        public = attrs.get("is_public", current.is_public if current else False)
+        displayed = attrs.get("is_displayed", current.is_displayed if current else False)
+        if displayed and not public:
+            raise serializers.ValidationError(
+                {"is_displayed": ["Make the playlist public before showing it on your profile."]}
+            )
+        return attrs
 
 
 class PlaylistDetailSerializer(PlaylistSerializer):

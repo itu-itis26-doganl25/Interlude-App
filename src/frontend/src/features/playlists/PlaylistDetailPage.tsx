@@ -84,16 +84,16 @@ function PlaylistDetails({ id }: { id: number }) {
     setDialog(null);
   }
 
-  async function toggleVisibility() {
+  async function changeVisibility(
+    changes: { is_public: boolean } | { is_displayed: boolean },
+  ) {
     if (!isOwner || !playlist || busy) return;
 
     setBusy(true);
     setActionError('');
 
     try {
-      const updated = await playlistApi.update(id, {
-        is_displayed: !playlist.is_displayed,
-      });
+      const updated = await playlistApi.update(id, changes);
       setPlaylist((current) =>
         current ? { ...current, ...updated } : current,
       );
@@ -212,15 +212,29 @@ function PlaylistDetails({ id }: { id: number }) {
             </button>
             <label
               className="playlist-button playlist-toggle-chip"
-              title={playlist.is_displayed
-                ? 'Other signed-in users can view and save this playlist.'
+              title={playlist.is_public
+                ? 'Anyone signed in can open this playlist and save it.'
                 : 'Only you can view this playlist.'}
             >
               <input
                 type="checkbox"
-                checked={playlist.is_displayed}
+                checked={playlist.is_public}
                 disabled={busy}
-                onChange={toggleVisibility}
+                onChange={() => changeVisibility({ is_public: !playlist.is_public })}
+              />
+              Public
+            </label>
+            <label
+              className="playlist-button playlist-toggle-chip"
+              title={playlist.is_public
+                ? 'Also list this playlist on your profile.'
+                : 'Make the playlist public first.'}
+            >
+              <input
+                type="checkbox"
+                checked={playlist.is_displayed}
+                disabled={busy || !playlist.is_public}
+                onChange={() => changeVisibility({ is_displayed: !playlist.is_displayed })}
               />
               Show on my profile
             </label>

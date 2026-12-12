@@ -35,8 +35,9 @@ def album(artist, title="LP", published_songs=1):
     return created
 
 
-def playlist(owner, name="Mix", displayed=True, songs=()):
-    created = Playlist.objects.create(owner=owner, name=name, is_displayed=displayed)
+def playlist(owner, name="Mix", public=True, songs=()):
+    """Public (anyone logged in can open and save it) unless `public=False`."""
+    created = Playlist.objects.create(owner=owner, name=name, is_public=public)
     for position, track in enumerate(songs):
         PlaylistItem.objects.create(playlist=created, song=track, position=position)
     return created
@@ -149,7 +150,7 @@ class TestSavedAlbums:
 # Saved playlists (other people's)
 # --------------------------------------------------------------------------
 class TestSavedPlaylists:
-    def test_save_someone_elses_displayed_playlist(self, listener_client, listener, musician):
+    def test_save_someone_elses_public_playlist(self, listener_client, listener, musician):
         mix = playlist(musician, "Road Trip", songs=[song(musician), song(musician)])
         first = listener_client.post(f"{PLAYLISTS}{mix.id}/")
         again = listener_client.post(f"{PLAYLISTS}{mix.id}/")
@@ -173,23 +174,29 @@ class TestSavedPlaylists:
         assert listener_client.get(url).json() == {"saved": False, "can_save": True}
         listener_client.post(url)
         assert listener_client.get(url).json() == {"saved": True, "can_save": True}
-        Playlist.objects.filter(pk=mix.pk).update(is_displayed=False)
+        Playlist.objects.filter(pk=mix.pk).update(is_public=False)
         assert listener_client.get(url).json() == {"saved": False, "can_save": False}
 
     def test_own_playlist_cannot_be_saved_says_status(self, listener_client, listener):
-        for displayed in (True, False):
-            mine = playlist(listener, displayed=displayed)
+        for public in (True, False):
+            mine = playlist(listener, public=public)
             response = listener_client.get(f"{PLAYLISTS}{mine.id}/")
             assert response.status_code == 200
             assert response.json() == {"saved": False, "can_save": False}
 
+    def test_public_playlist_not_on_profile_can_be_saved(self, listener_client, musician):
+        mix = playlist(musician)  # public, but not shown on the owner's profile
+        assert not mix.is_displayed
+        assert listener_client.post(f"{PLAYLISTS}{mix.id}/").status_code == 201
+        assert names(results(listener_client.get(PLAYLISTS)), "name") == ["Mix"]
+
     def test_hidden_playlist_cannot_be_saved(self, listener_client, musician):
-        hidden = playlist(musician, displayed=False)
+        hidden = playlist(musician, public=False)
         assert listener_client.post(f"{PLAYLISTS}{hidden.id}/").status_code == 404
         assert listener_client.post(f"{PLAYLISTS}999999/").status_code == 404
 
     def test_own_playlist_cannot_be_saved(self, listener_client, listener):
-        mine = playlist(listener, displayed=False)
+        mine = playlist(listener, public=False)
         response = listener_client.post(f"{PLAYLISTS}{mine.id}/")
         assert response.status_code == 400
         assert "own playlist" in response.json()["error"]["fields"]["playlist"][0]
@@ -198,7 +205,7 @@ class TestSavedPlaylists:
     def test_playlist_hidden_later_drops_out_and_comes_back(self, listener_client, musician):
         mix = playlist(musician)
         listener_client.post(f"{PLAYLISTS}{mix.id}/")
-        Playlist.objects.filter(pk=mix.pk).update(is_displayed=False)
+        Playlist.objects.filter(pk=mix.pk).update(is_public=False)
         assert results(listener_client.get(PLAYLISTS)) == []
         assert listener_client.delete(f"{PLAYLISTS}{mix.id}/").status_code == 200
         assert not SavedPlaylist.objects.exists()
@@ -206,8 +213,8 @@ class TestSavedPlaylists:
     def test_hidden_then_shown_again_returns(self, listener_client, musician):
         mix = playlist(musician)
         listener_client.post(f"{PLAYLISTS}{mix.id}/")
-        Playlist.objects.filter(pk=mix.pk).update(is_displayed=False)
-        Playlist.objects.filter(pk=mix.pk).update(is_displayed=True)
+        Playlist.objects.filter(pk=mix.pk).update(is_public=False)
+        Playlist.objects.filter(pk=mix.pk).update(is_public=True)
         assert names(results(listener_client.get(PLAYLISTS)), "name") == ["Mix"]
 
     def test_deactivated_owners_playlists_drop_out(self, listener_client, musician):
@@ -242,7 +249,7 @@ class TestOverview:
             follower=listener,
             followee=User.objects.create_user("friend", "friend@example.com", "pw-123456!"),
         )
-        playlist(listener, "My hidden mix", displayed=False)
+        playlist(listener, "My hidden mix", public=False)
         SavedPlaylist.objects.create(user=listener, playlist=playlist(other_musician, "Theirs"))
 
     def test_lists_every_section(self, listener_client, library, musician):

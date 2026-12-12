@@ -23,6 +23,9 @@ export interface PlaylistItem {
 export interface Playlist {
   id: number;
   name: string;
+  /** Any signed-in user can open it (e.g. from a link) and save it. */
+  is_public: boolean;
+  /** Also listed on the owner's profile; only a public playlist can be. */
   is_displayed: boolean;
   owner: PlaylistOwner;
   item_count: number;
@@ -43,6 +46,8 @@ export interface PlaylistPage {
 
 interface PlaylistChanges {
   name?: string;
+  /** false also takes it off the profile (the server does that). */
+  is_public?: boolean;
   is_displayed?: boolean;
 }
 
@@ -58,6 +63,7 @@ export const playlistApi = {
   create: (name: string) =>
     api.post<Playlist>('/playlists/', {
       name,
+      is_public: false,
       is_displayed: false,
     }),
 

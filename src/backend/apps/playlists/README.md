@@ -9,9 +9,9 @@ UC-18. Consumed by the playlist UI and player queue (WBS-8.4) and profile pages
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | GET | `/api/playlists/` | logged in | Own playlists (paginated) |
-| POST | `/api/playlists/` | logged in | Create `{"name", "is_displayed"?}` |
-| GET | `/api/playlists/{id}/` | owner; any logged-in user if displayed | Playlist with its items in order |
-| PATCH | `/api/playlists/{id}/` | owner | Rename and/or `is_displayed` ("Show on my profile") |
+| POST | `/api/playlists/` | logged in | Create `{"name", "is_public"?, "is_displayed"?}` |
+| GET | `/api/playlists/{id}/` | owner; any logged-in user if public | Playlist with its items in order |
+| PATCH | `/api/playlists/{id}/` | owner | Rename and/or change `is_public` ("Public") and `is_displayed` ("Show on my profile") |
 | DELETE | `/api/playlists/{id}/` | owner | Delete the playlist |
 | POST | `/api/playlists/{id}/items/` | owner | Append `{"song": <id>}` |
 | DELETE | `/api/playlists/{id}/items/{item_id}/` | owner | Remove one item |
@@ -19,9 +19,17 @@ UC-18. Consumed by the playlist UI and player queue (WBS-8.4) and profile pages
 
 ## Rules
 
-- New playlists are hidden (`is_displayed: false`). Hidden playlists are visible only
-  to their owner; for everyone else they return `404`, so their existence is not shown.
-  Changing someone else's playlist also returns `404`.
+- **Visibility** has three states:
+
+  | State | `is_public` | `is_displayed` | Who can open it |
+  |---|---|---|---|
+  | Private (default for new playlists) | false | false | Only the owner; `404` for everyone else, so its existence is not shown |
+  | Public | true | false | Any logged-in user, e.g. from a link; they can save it to their library |
+  | Public, on profile | true | true | Same, and it is listed on the owner's profile (FR-48) |
+
+  Showing a private playlist on the profile is `400` (`is_displayed`: "Make the
+  playlist public before showing it on your profile."). Setting `is_public: false`
+  also sets `is_displayed: false`. Changing someone else's playlist returns `404`.
 - `name` must not be blank (`400`, UC-18 E1). `PUT` is not supported; use `PATCH`.
 - Only songs the user can play may be added (published, or the musician's own draft —
   the catalogue visibility rule). The same song can be added more than once.
@@ -35,7 +43,7 @@ UC-18. Consumed by the playlist UI and player queue (WBS-8.4) and profile pages
 ```json
 GET /api/playlists/7/
 {
-  "id": 7, "name": "Road trip", "is_displayed": true,
+  "id": 7, "name": "Road trip", "is_public": true, "is_displayed": true,
   "owner": {"id": 3, "username": "elif"}, "item_count": 2,
   "created_at": "...", "updated_at": "...",
   "items": [
@@ -53,7 +61,7 @@ see the backend README): `{"error": {"code": "...", "message": "..."}}`.
 
 | Status | `error.code` | When (this app) |
 |---|---|---|
-| 400 | `validation_error` | Blank `name`, or adding a song the user cannot play; the message names the field |
+| 400 | `validation_error` | Blank `name`, showing a private playlist on the profile, or adding a song the user cannot play; the message names the field |
 | 401 | `not_authenticated` | Not logged in (every endpoint) |
 | 404 | `not_found` | Unknown playlist, someone else's private playlist, or changing someone else's playlist |
 | 405 | `method_not_allowed` | `PUT` (use `PATCH`) |

@@ -110,8 +110,8 @@ export function PlaylistListPage() {
                 </p>
                 <span className="playlist-visibility">
                   {playlist.is_displayed
-                    ? 'Shown on profile'
-                    : 'Hidden from profile'}
+                    ? 'Public · on your profile'
+                    : playlist.is_public ? 'Public' : 'Private'}
                 </span>
               </Link>
             ))}

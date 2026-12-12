@@ -22,6 +22,7 @@ const playlist: Playlist = {
   id: 42,
   name: 'Study music',
   owner: { id: 7, username: 'listener' },
+  is_public: false,
   is_displayed: false,
   item_count: 2,
   created_at: '2026-12-05T10:00:00Z',
@@ -166,7 +167,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText('Hidden from profile'),
+      screen.getByText('Private'),
     ).toBeInTheDocument();
   });
 
@@ -253,6 +254,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({
       name: 'New playlist',
+      is_public: false,
       is_displayed: false,
     });
   });
@@ -354,34 +356,71 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     });
   });
 
-  it('updates playlist visibility', async () => {
+  it('makes a playlist public, then shows it on the profile', async () => {
+    let current = { ...detail };
     const mock = mockFetch((_url, init) => {
       if (init?.method === 'PATCH') {
-        return json({ ...playlist, is_displayed: true });
+        const changes = JSON.parse(String(init.body));
+        current = { ...current, ...changes };
+        return json({ ...playlist, is_public: current.is_public, is_displayed: current.is_displayed });
       }
-
-      return json(detail);
+      return json(current);
     });
 
     openAt('/playlists/42');
 
-    const checkbox = await screen.findByRole('checkbox', {
-      name: 'Show on my profile',
-    });
+    const publicBox = await screen.findByRole('checkbox', { name: 'Public' });
+    const profileBox = screen.getByRole('checkbox', { name: 'Show on my profile' });
+    expect(publicBox).not.toBeChecked();
+    // A private playlist cannot be shown on the profile.
+    expect(profileBox).toBeDisabled();
 
-    expect(checkbox).not.toBeChecked();
+    fireEvent.click(publicBox);
+    await waitFor(() => expect(publicBox).toBeChecked());
+    expect(profileBox).toBeEnabled();
+    expect(profileBox).not.toBeChecked();
 
-    fireEvent.click(checkbox);
+    fireEvent.click(profileBox);
+    await waitFor(() => expect(profileBox).toBeChecked());
 
-    await waitFor(() => expect(checkbox).toBeChecked());
+    const bodies = mock.mock.calls
+      .filter(([, init]) => init?.method === 'PATCH')
+      .map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([{ is_public: true }, { is_displayed: true }]);
+  });
 
-    const request = mock.mock.calls.find(
-      ([, init]) => init?.method === 'PATCH',
-    );
+  it('making a playlist private also unticks Show on my profile', async () => {
+    mockFetch((_url, init) => (init?.method === 'PATCH'
+      // The server takes it off the profile too.
+      ? json({ ...playlist, is_public: false, is_displayed: false })
+      : json({ ...detail, is_public: true, is_displayed: true })));
 
-    expect(JSON.parse(String(request?.[1]?.body))).toEqual({
-      is_displayed: true,
-    });
+    openAt('/playlists/42');
+
+    const publicBox = await screen.findByRole('checkbox', { name: 'Public' });
+    const profileBox = screen.getByRole('checkbox', { name: 'Show on my profile' });
+    expect(profileBox).toBeChecked();
+
+    fireEvent.click(publicBox);
+    await waitFor(() => expect(publicBox).not.toBeChecked());
+    expect(profileBox).not.toBeChecked();
+    expect(profileBox).toBeDisabled();
+  });
+
+  it('labels each playlist card with its visibility', async () => {
+    mockFetch((url) => (url.includes('/api/library/')
+      ? json(pageOf([]))
+      : json(pageOf([
+        { ...playlist, id: 1, name: 'A' },
+        { ...playlist, id: 2, name: 'B', is_public: true },
+        { ...playlist, id: 3, name: 'C', is_public: true, is_displayed: true },
+      ]))));
+
+    openAt('/playlists');
+
+    expect(await screen.findByText('Private')).toBeInTheDocument();
+    expect(screen.getByText('Public')).toBeInTheDocument();
+    expect(screen.getByText('Public · on your profile')).toBeInTheDocument();
   });
 
   it('removes songs using playlist item IDs', async () => {
@@ -677,7 +716,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
       if (init?.method === 'DELETE') saved = false;
       return json({ saved, can_save: true }, init?.method === 'POST' ? 201 : 200);
     });
-    mockFetch(() => json({ ...detail, is_displayed: true }), library);
+    mockFetch(() => json({ ...detail, is_public: true, is_displayed: true }), library);
 
     openAt('/playlists/42', '99');
 
@@ -695,7 +734,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
   it('shows an already saved playlist as saved', async () => {
     mockFetch(
-      () => json({ ...detail, is_displayed: true }),
+      () => json({ ...detail, is_public: true, is_displayed: true }),
       () => json({ saved: true, can_save: true }),
     );
 
@@ -707,7 +746,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
   it('hides the save button when the server says it cannot be saved', async () => {
     // E.g. your own playlist while the page cannot tell (dev preview session).
     const library = vi.fn(() => json({ saved: false, can_save: false }));
-    mockFetch(() => json({ ...detail, is_displayed: true }), library);
+    mockFetch(() => json({ ...detail, is_public: true, is_displayed: true }), library);
 
     openAt('/playlists/42', '99');
 
@@ -728,7 +767,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
   it('loads displayed playlists for a public profile', async () => {
     const mock = mockFetch(() => json(pageOf([
-      { ...playlist, is_displayed: true },
+      { ...playlist, is_public: true, is_displayed: true },
     ])));
 
     render(
