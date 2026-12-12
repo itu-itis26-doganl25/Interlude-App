@@ -12,6 +12,7 @@ import { playlistRoutes } from '../../src/features/playlists/routes';
 import { AddToPlaylist } from '../../src/features/playlists/AddToPlaylist';
 import { PublicPlaylists } from '../../src/features/playlists/PublicPlaylists';
 import { getPlayableSongIds } from '../../src/features/playlists/api';
+import type { SavedAlbum, SavedPlaylist } from '../../src/features/library/api';
 import type {
   Playlist,
   PlaylistDetail,
@@ -90,7 +91,24 @@ type Handler = (url: string, init?: RequestInit) => Response;
 const isLibraryList = (url: string, kind: 'albums' | 'playlists') =>
   url.includes(`/api/library/${kind}/?`);
 
+/** GET /api/library/ (the overview "My library" loads). */
+const isOverview = (url: string) => url.includes('/api/library/?');
+
+function overviewOf({ playlists = [], albums = [], saved = [], counts = {} }: {
+  playlists?: Playlist[];
+  albums?: SavedAlbum[];
+  saved?: SavedPlaylist[];
+  counts?: Partial<Record<'playlists' | 'saved_albums' | 'saved_playlists', number>>;
+} = {}) {
+  return {
+    playlists: { count: counts.playlists ?? playlists.length, results: playlists },
+    saved_albums: { count: counts.saved_albums ?? albums.length, results: albums },
+    saved_playlists: { count: counts.saved_playlists ?? saved.length, results: saved },
+  };
+}
+
 const emptyLibrary: Handler = (url, init) => {
+  if (isOverview(url)) return json(overviewOf());
   if (isLibraryList(url, 'albums') || isLibraryList(url, 'playlists')) return json(pageOf([]));
   if (init?.method === 'POST') return json({ saved: true }, 201);
   if (init?.method === 'DELETE') return json({ saved: false });
@@ -155,60 +173,6 @@ afterEach(() => {
 });
 
 describe('Playlist integration (FR-47, FR-48)', () => {
-  it('lists the user playlists', async () => {
-    mockFetch(() => json(pageOf([playlist])));
-
-    openAt('/playlists');
-
-    expect(
-      await screen.findByRole('heading', {
-        name: 'Study music',
-      }),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText('Private'),
-    ).toBeInTheDocument();
-  });
-
-  it('handles an empty playlist collection', async () => {
-    mockFetch(() => json(pageOf([])));
-
-    openAt('/playlists');
-
-    expect(
-      await screen.findByText('No playlists yet'),
-    ).toBeInTheDocument();
-  });
-
-  it('loads the next page of playlists', async () => {
-    const mock = mockFetch((url) => {
-      if (url.includes('page=2')) {
-        return json(pageOf([
-          { ...playlist, id: 43, name: 'Evening music' },
-        ], null, '/api/playlists/?page=1'));
-      }
-
-      return json(pageOf(
-        [playlist],
-        '/api/playlists/?page=2',
-      ));
-    });
-
-    openAt('/playlists');
-
-    await screen.findByText('Study music');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-
-    expect(
-      await screen.findByText('Evening music'),
-    ).toBeInTheDocument();
-
-    expect(mock.mock.calls.some(
-      ([url]) => url.includes('page=2'),
-    )).toBe(true);
-  });
-
   it('creates a hidden playlist and opens its details', async () => {
     const mock = mockFetch((url, init) => {
       if (init?.method === 'POST') {
@@ -405,22 +369,6 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     await waitFor(() => expect(publicBox).not.toBeChecked());
     expect(profileBox).not.toBeChecked();
     expect(profileBox).toBeDisabled();
-  });
-
-  it('labels each playlist card with its visibility', async () => {
-    mockFetch((url) => (url.includes('/api/library/')
-      ? json(pageOf([]))
-      : json(pageOf([
-        { ...playlist, id: 1, name: 'A' },
-        { ...playlist, id: 2, name: 'B', is_public: true },
-        { ...playlist, id: 3, name: 'C', is_public: true, is_displayed: true },
-      ]))));
-
-    openAt('/playlists');
-
-    expect(await screen.findByText('Private')).toBeInTheDocument();
-    expect(screen.getByText('Public')).toBeInTheDocument();
-    expect(screen.getByText('Public · on your profile')).toBeInTheDocument();
   });
 
   it('removes songs using playlist item IDs', async () => {
@@ -640,75 +588,6 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     });
   });
 
-  it('shows saved playlists of other people under My library', async () => {
-    mockFetch(
-      () => json(pageOf([playlist])),
-      (url) => (isLibraryList(url, 'playlists')
-        ? json(pageOf([{
-          ...playlist,
-          id: 50,
-          name: 'Road trip',
-          owner: { id: 8, username: 'mert' },
-          is_displayed: true,
-          item_count: 1,
-          saved_at: '2026-12-10T10:00:00Z',
-        } as Playlist]))
-        : json(pageOf([]))),
-    );
-
-    openAt('/playlists');
-
-    expect(screen.getByRole('heading', { name: 'My library', level: 1 })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Road trip' })).toBeInTheDocument();
-    expect(screen.getByText('by mert')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Study music' })).toBeInTheDocument();
-  });
-
-  it('explains how to save when nothing is saved', async () => {
-    mockFetch(() => json(pageOf([playlist])));
-
-    openAt('/playlists');
-
-    expect(await screen.findByText('No saved albums yet')).toBeInTheDocument();
-    expect(await screen.findByText('No saved playlists yet')).toBeInTheDocument();
-  });
-
-  it('shows saved albums under My library', async () => {
-    mockFetch(
-      () => json(pageOf([playlist])),
-      (url) => (isLibraryList(url, 'albums')
-        ? json({
-          count: 1, next: null, previous: null,
-          results: [{
-            id: 2, title: 'In Rainbows', artist: { id: 5, username: 'radiohead' },
-            description: '', cover: null, release_date: '2007-10-10', song_count: 10,
-            created_at: '2026-11-28T17:00:00Z', saved_at: '2026-12-10T10:00:00Z',
-          }],
-        })
-        : json(pageOf([]))),
-    );
-
-    openAt('/playlists');
-
-    const link = await screen.findByRole('link', { name: 'In Rainbows' });
-    expect(link).toHaveAttribute('href', '/albums/2');
-    expect(screen.getByText('radiohead · 2007 · 10 songs')).toBeInTheDocument();
-  });
-
-  it('keeps the page working when saved albums cannot be loaded', async () => {
-    mockFetch(
-      () => json(pageOf([playlist])),
-      (url) => (isLibraryList(url, 'albums')
-        ? json({ detail: 'Server error' }, 500)
-        : json(pageOf([]))),
-    );
-
-    openAt('/playlists');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load your saved albums.");
-    expect(screen.getByRole('heading', { name: 'Study music' })).toBeInTheDocument();
-  });
-
   it("saves and unsaves someone else's playlist", async () => {
     let saved = false;
     const library = vi.fn((_url: string, init?: RequestInit) => {
@@ -801,31 +680,6 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     expect(getPlayableSongIds(items)).toEqual([11, 12, 11]);
   });
 
-  it('handles an API error and allows retry', async () => {
-    let attempts = 0;
-
-    mockFetch(() => {
-      attempts += 1;
-
-      return attempts === 1
-        ? json({ detail: 'Server error' }, 500)
-        : json(pageOf([playlist]));
-    });
-
-    openAt('/playlists');
-
-    expect(await screen.findByRole('alert'))
-      .toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Try again' }),
-    );
-
-    expect(
-      await screen.findByText('Study music'),
-    ).toBeInTheDocument();
-  });
-
   it('rejects an invalid playlist ID without an API request', () => {
     const mock = mockFetch(() => json(detail));
 
@@ -836,6 +690,101 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     ).toBeInTheDocument();
 
     expect(mock).not.toHaveBeenCalled();
+  });
+});
+
+describe('My library grid', () => {
+  const album = (id: number, title: string, savedAt: string): SavedAlbum => ({
+    id, title, artist: { id: 5, username: 'radiohead' }, description: '', cover: null,
+    release_date: '2007-10-10', song_count: 10, created_at: '2026-11-28T17:00:00Z', saved_at: savedAt,
+  });
+  const saved = (id: number, name: string, savedAt: string): SavedPlaylist => ({
+    ...playlist, id, name, owner: { id: 8, username: 'mert' }, is_public: true,
+    item_count: 3, saved_at: savedAt,
+  });
+
+  const cardTitles = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+  it('shows own playlists first, then saved albums and playlists, newest save first', async () => {
+    const library = vi.fn<(url: string) => Response>(() => json(overviewOf({
+      playlists: [playlist, { ...playlist, id: 43, name: 'Second own' }],
+      albums: [album(2, 'Old album', '2026-12-01T10:00:00Z'), album(3, 'New album', '2026-12-09T10:00:00Z')],
+      saved: [saved(50, 'Middle saved', '2026-12-05T10:00:00Z')],
+    })));
+    mockFetch(() => json({}), library);
+
+    openAt('/playlists');
+
+    const grid = await screen.findByRole('list', { name: 'Your library' });
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(5);
+    expect(cardTitles()).toEqual([
+      'Study music', 'Second own', 'New album', 'Middle saved', 'Old album',
+    ]);
+    // One request for the whole page.
+    expect(library).toHaveBeenCalledTimes(1);
+    expect(library.mock.calls[0][0]).toContain('/api/library/?limit=50');
+  });
+
+  it('says what each card is', async () => {
+    mockFetch(() => json({}), () => json(overviewOf({
+      playlists: [
+        { ...playlist, id: 1, name: 'A' },
+        { ...playlist, id: 2, name: 'B', is_public: true },
+        { ...playlist, id: 3, name: 'C', is_public: true, is_displayed: true },
+      ],
+      albums: [album(2, 'In Rainbows', '2026-12-09T10:00:00Z')],
+      saved: [saved(50, 'Road trip', '2026-12-05T10:00:00Z')],
+    })));
+
+    openAt('/playlists');
+
+    expect(await screen.findByText('Private')).toBeInTheDocument();
+    expect(screen.getByText('Public')).toBeInTheDocument();
+    expect(screen.getByText('Public · on your profile')).toBeInTheDocument();
+    expect(screen.getAllByText('Playlist · 2 songs')).toHaveLength(3);
+    expect(screen.getByText('Album · radiohead')).toBeInTheDocument();
+    expect(screen.getByText('Playlist · by mert')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /In Rainbows/ })).toHaveAttribute('href', '/albums/2');
+    expect(screen.getByRole('link', { name: /Road trip/ })).toHaveAttribute('href', '/playlists/50');
+  });
+
+  it('explains how to fill an empty library', async () => {
+    mockFetch(() => json({}));
+    openAt('/playlists');
+    expect(await screen.findByText('Your library is empty')).toBeInTheDocument();
+  });
+
+  it('says when only the newest items are shown', async () => {
+    mockFetch(() => json({}), () => json(overviewOf({ playlists: [playlist], counts: { playlists: 60 } })));
+    openAt('/playlists');
+    expect(await screen.findByText(/Showing up to 50 of each/)).toBeInTheDocument();
+  });
+
+  it('handles an API error and allows retry', async () => {
+    let attempts = 0;
+    mockFetch(() => json({}), () => {
+      attempts += 1;
+      return attempts === 1
+        ? json({ detail: 'Server error' }, 500)
+        : json(overviewOf({ playlists: [playlist] }));
+    });
+
+    openAt('/playlists');
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Study music')).toBeInTheDocument();
+  });
+
+  it('reloads with Refresh', async () => {
+    const library = vi.fn(() => json(overviewOf({ playlists: [playlist] })));
+    mockFetch(() => json({}), library);
+
+    openAt('/playlists');
+    await screen.findByText('Study music');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => expect(library).toHaveBeenCalledTimes(2));
   });
 });
 

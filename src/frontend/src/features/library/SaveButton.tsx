@@ -1,5 +1,6 @@
 // "Save to my library" toggle for an album or someone else's playlist.
 import { useEffect, useState } from 'react';
+import { libraryApi } from './api';
 import type { SaveState, SaveStatus } from './api';
 
 /**
@@ -67,5 +68,31 @@ export function SaveButton({ itemKey, load, save, unsave, className }: {
       </button>
       {error && <p role="alert">{error}</p>}
     </>
+  );
+}
+
+/** Save / unsave button for someone else's playlist (its detail page). */
+export function SavePlaylistButton({ playlistId }: { playlistId: number }) {
+  return (
+    <SaveButton
+      itemKey={`playlist-${playlistId}`}
+      load={() => libraryApi.playlistSaved(playlistId)}
+      save={() => libraryApi.savePlaylist(playlistId)}
+      unsave={() => libraryApi.unsavePlaylist(playlistId)}
+      className="playlist-button"
+    />
+  );
+}
+
+/** Save / unsave button on an album page. */
+export function SaveAlbumButton({ albumId }: { albumId: number }) {
+  return (
+    <SaveButton
+      itemKey={`album-${albumId}`}
+      load={() => libraryApi.albumSaved(albumId)}
+      save={() => libraryApi.saveAlbum(albumId)}
+      unsave={() => libraryApi.unsaveAlbum(albumId)}
+      className="player-control-button"
+    />
   );
 }

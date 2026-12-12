@@ -13,7 +13,7 @@ import { useLoad } from './useLoad';
 import './catalogue.css';
 
 import { usePlayer } from '../player/PlayerContext';
-import { SaveAlbumButton } from '../library/SavedAlbums';
+import { SaveAlbumButton } from '../library/SaveButton';
 import '../player/player.css';
 
 export function AlbumPage() {

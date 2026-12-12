@@ -19,6 +19,22 @@ export interface SavedPlaylistPage extends Omit<PlaylistPage, 'results'> {
   results: SavedPlaylist[];
 }
 
+/** One section of the overview: the newest `limit` items and the full count. */
+export interface LibrarySection<T> {
+  count: number;
+  results: T[];
+}
+
+/** GET /api/library/: the sections "My library" shows (liked songs and artists are left out here). */
+export interface LibraryOverview {
+  playlists: LibrarySection<Playlist>;
+  saved_albums: LibrarySection<SavedAlbum>;
+  saved_playlists: LibrarySection<SavedPlaylist>;
+}
+
+/** The most the overview returns per section. */
+export const OVERVIEW_LIMIT = 50;
+
 /** Answer of save and unsave. */
 export interface SaveStatus {
   saved: boolean;
@@ -33,6 +49,9 @@ export interface SaveState extends SaveStatus {
 }
 
 export const libraryApi = {
+  overview: (limit = OVERVIEW_LIMIT) =>
+    api.get<LibraryOverview>('/library/', { query: { limit } }),
+
   savedAlbums: (page = 1) =>
     api.get<Page<SavedAlbum>>('/library/albums/', { query: { page } }),
 

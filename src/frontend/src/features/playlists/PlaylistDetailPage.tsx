@@ -11,7 +11,7 @@ import {
   getPlayableSongIds,
 } from './api';
 import type { PlaylistDetail } from './api';
-import { SavePlaylistButton } from '../library/SavedPlaylists';
+import { SavePlaylistButton } from '../library/SaveButton';
 import { AddSongs } from './AddSongs';
 import { ConfirmDialog, PlaylistNameDialog } from './PlaylistDialogs';
 import './playlists.css';
