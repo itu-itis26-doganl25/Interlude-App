@@ -14,7 +14,9 @@ REASON = "This is my song; it was uploaded without my permission."
 def report(api_client, user, song_id, description=REASON):
     api_client.force_authenticate(user)
     return api_client.post(
-        reverse("moderation:report-list"), {"song": song_id, "description": description}, format="json"
+        reverse("moderation:report-list"),
+        {"song": song_id, "description": description},
+        format="json"
     )
 
 
@@ -26,7 +28,11 @@ def test_listener_reports_a_song(api_client, listener, musician, make_song):
     assert response.status_code == status.HTTP_201_CREATED
     assert response.data["status"] == "open"
     saved = CopyrightReport.objects.get()
-    assert (saved.reporter, saved.song, saved.status) == (listener, song, CopyrightReport.Status.OPEN)
+    assert (saved.reporter, saved.song, saved.status) == (
+        listener,
+        song,
+        CopyrightReport.Status.OPEN
+        )
 
 
 def test_report_needs_a_description(api_client, listener, musician, make_song):
@@ -38,7 +44,9 @@ def test_report_needs_a_description(api_client, listener, musician, make_song):
     assert not CopyrightReport.objects.exists()
 
 
-def test_unpublished_or_unknown_songs_cannot_be_reported(api_client, listener, musician, make_song):
+def test_unpublished_or_unknown_songs_cannot_be_reported(
+        api_client, listener, musician, make_song
+):
     draft = make_song(musician, published=False)
 
     for song_id in (draft.id, 999_999):
@@ -67,7 +75,10 @@ def test_musicians_cannot_report_their_own_song(api_client, musician, make_song)
 
 def test_guests_cannot_report(api_client, musician, make_song):
     response = api_client.post(
-        reverse("moderation:report-list"), {"song": make_song(musician).id, "description": REASON}, format="json"
+        reverse("moderation:report-list"), 
+        {"song": make_song(musician).id,
+        "description": REASON},
+        format="json"
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED

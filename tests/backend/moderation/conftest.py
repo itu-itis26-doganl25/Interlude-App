@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.catalogue.models import Song
+from apps.moderation.models import CopyrightReport
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +57,21 @@ def make_song():
             audio_file=SimpleUploadedFile("t.mp3", b"\x00" * 16, content_type="audio/mpeg"),
             rights_confirmed=published,
             is_published=published,
+        )
+
+    return _make
+
+
+@pytest.fixture
+def other_listener(db):
+    return _user("listener2")
+
+
+@pytest.fixture
+def make_report():
+    def _make(reporter, song, status=CopyrightReport.Status.OPEN):
+        return CopyrightReport.objects.create(
+            reporter=reporter, song=song, description="Uploaded without permission.", status=status
         )
 
     return _make

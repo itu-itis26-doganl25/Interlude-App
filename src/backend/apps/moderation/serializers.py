@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.catalogue.models import Song
+from apps.profiles.serializers import PersonSerializer
 
 from .models import CopyrightReport
 
@@ -29,3 +30,26 @@ class ReportCreateSerializer(serializers.ModelSerializer):
         ).exists():
             raise serializers.ValidationError("You have already reported this song.")
         return song
+
+
+class ReportedSongSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    is_published = serializers.BooleanField()
+    artist = PersonSerializer()
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    """A report as admins see it (UC-22 step 2)."""
+
+    song = ReportedSongSerializer()
+    reporter = PersonSerializer()
+    handled_by = PersonSerializer(allow_null=True)
+
+    class Meta:
+        model = CopyrightReport
+        fields = (
+            "id", "song", "reporter", "description", 
+            "status", "created_at", "handled_by", "handled_at"
+            )
+        read_only_fields = fields
