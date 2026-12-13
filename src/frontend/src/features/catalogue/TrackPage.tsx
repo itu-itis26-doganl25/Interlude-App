@@ -76,7 +76,6 @@ function Track({ song }: { song: Song }) {
               <>
                 <span aria-hidden="true"> · </span>
                 <Link to={links.album(String(song.album))}>{song.album_title}</Link>
-                {song.track_number && <span className="cat-muted"> (track {song.track_number})</span>}
               </>
             )}
           </p>

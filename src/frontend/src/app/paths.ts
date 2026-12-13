@@ -11,6 +11,7 @@ export const paths = {
   likedSongs: '/playlists/liked',
   playlist: '/playlists/:playlistId',
   rooms: '/rooms',
+  friends: '/friends',
   room: '/rooms/:roomId',
   login: '/login',
   register: '/register',
@@ -18,10 +19,15 @@ export const paths = {
   editProfile: '/profile/edit',
   followers: '/profile/followers',
   following: '/profile/following',
+  userFollowers: '/users/:userId/followers',
+  userFollowing: '/users/:userId/following',
   user: '/users/:userId',
   musician: '/musicians/:musicianId',
   reportMusician: '/musicians/:musicianId/report',
   dashboard: '/dashboard',
+  studio: '/studio',
+  studioUpload: '/studio/upload',
+  studioEditSong: '/studio/songs/:songId/edit',
   adminReports: '/admin/reports',
 } as const;
 
@@ -32,6 +38,9 @@ export const links = {
   room: (id: string) => `/rooms/${encodeURIComponent(id)}`,
   user: (id: string) => `/users/${encodeURIComponent(id)}`,
   musician: (id: string) => `/musicians/${encodeURIComponent(id)}`,
+  userFollowers: (id: string) => `/users/${encodeURIComponent(id)}/followers`,
+  userFollowing: (id: string) => `/users/${encodeURIComponent(id)}/following`,
   reportMusician: (id: string) => `/musicians/${encodeURIComponent(id)}/report`,
   search: (query: string) => `/search?q=${encodeURIComponent(query)}`,
+  studioEditSong: (id: string) => `/studio/songs/${encodeURIComponent(id)}/edit`,
 };

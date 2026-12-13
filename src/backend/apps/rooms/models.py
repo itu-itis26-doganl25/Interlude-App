@@ -12,6 +12,8 @@ from django.db import models
 
 class Room(models.Model):
     name = models.CharField(max_length=100)
+    # Optional line from the host about the room (FR-26); empty when not given.
+    description = models.CharField(max_length=200, blank=True, default="")
     host = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hosted_rooms"
     )
