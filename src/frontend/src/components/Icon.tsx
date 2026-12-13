@@ -22,7 +22,7 @@ export type IconName =
   | 'trash'
   | 'globe'
   | 'plus'
-  | 'upload';
+  | 'upload'
   | 'leave';
 
 const shapes: Record<IconName, ReactNode> = {
