@@ -54,11 +54,14 @@ class RoomSerializer(serializers.ModelSerializer):
     participant_count = serializers.IntegerField(read_only=True)
     capacity = serializers.SerializerMethodField()
     invite_token = serializers.SerializerMethodField()
+    description = serializers.CharField(
+        max_length=200, required=False, allow_blank=True, allow_null=True, default="",
+    )
 
     class Meta:
         model = Room
         fields = [
-            "id", "name", "host", "participant_count", "capacity", "current_song",
+            "id", "name", "description", "host", "participant_count", "capacity", "current_song",
             "is_private", "auto_approve", "invite_token", "created_at",
         ]
         read_only_fields = ["created_at"]
@@ -75,6 +78,9 @@ class RoomSerializer(serializers.ModelSerializer):
         if not value:
             raise serializers.ValidationError("Enter a room name.")
         return value
+
+    def validate_description(self, value: str | None) -> str:
+        return (value or "").strip()
 
 
 class RoomDetailSerializer(RoomSerializer):

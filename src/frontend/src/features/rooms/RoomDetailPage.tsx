@@ -508,6 +508,10 @@ function RoomDetailContent({
             {room.participant_count}/{room.capacity} participants
           </p>
 
+          {room.description && (
+            <p className="room-description">{room.description}</p>
+          )}
+
           <div className="room-actions">
             {isHost && (
               <span className="room-label">You are the host</span>

@@ -139,6 +139,7 @@ class RoomViewSet(
         room = services.create_room(
             host=request.user,
             name=serializer.validated_data["name"],
+            description=serializer.validated_data.get("description") or "",
             is_private=serializer.validated_data.get("is_private", False),
             auto_approve=serializer.validated_data.get("auto_approve", True),
         )

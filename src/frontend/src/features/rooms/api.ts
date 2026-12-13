@@ -20,6 +20,8 @@ export interface RoomParticipant {
 export interface Room {
   id: number;
   name: string;
+  /** Optional line from the host; empty when not given (max 200). */
+  description?: string;
   host: RoomUser;
   participant_count: number;
   capacity: number;
@@ -80,13 +82,12 @@ export const roomsApi = {
       query: { invite },
     }),
 
-  create: (name: string, isPrivate = false, autoApprove = true) =>
-    api.post<RoomWithMedia>(
-      'rooms/',
-      isPrivate
-        ? { name, is_private: true, auto_approve: autoApprove }
-        : { name },
-    ),
+  create: (name: string, isPrivate = false, autoApprove = true, description = '') =>
+    api.post<RoomWithMedia>('rooms/', {
+      name,
+      ...(description ? { description } : {}),
+      ...(isPrivate ? { is_private: true, auto_approve: autoApprove } : {}),
+    }),
 
   join: (id: string | number, invite?: string) =>
     api.post<RoomWithMedia | PendingJoin>(
@@ -129,6 +130,7 @@ export interface ChatHistory {
 /** The snapshot carries the last this-many messages. */
 export const CHAT_PAGE_SIZE = 50;
 export const CHAT_MAX_LENGTH = 500;
+export const ROOM_DESCRIPTION_MAX_LENGTH = 200;
 
 export interface JoinRequest {
   id: number;

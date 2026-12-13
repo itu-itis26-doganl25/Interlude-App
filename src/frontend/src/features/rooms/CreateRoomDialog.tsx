@@ -6,12 +6,13 @@ import { useNavigate } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import { DialogShell } from '../playlists/PlaylistDialogs';
-import { roomsApi } from './api';
+import { ROOM_DESCRIPTION_MAX_LENGTH, roomsApi } from './api';
 
 /** On success it opens the new room. */
 export function CreateRoomDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
   const [autoApprove, setAutoApprove] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function CreateRoomDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError('');
     try {
-      const room = await roomsApi.create(trimmed, isPrivate, autoApprove);
+      const room = await roomsApi.create(trimmed, isPrivate, autoApprove, description.trim());
       navigate(links.room(String(room.id)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create room.');
@@ -55,6 +56,20 @@ export function CreateRoomDialog({ onClose }: { onClose: () => void }) {
             disabled={busy}
             onChange={(event) => setName(event.target.value)}
           />
+          <div className="room-dialog-description">
+            <textarea
+              aria-label="Description (optional)"
+              placeholder="Description (optional)"
+              value={description}
+              rows={2}
+              maxLength={ROOM_DESCRIPTION_MAX_LENGTH}
+              disabled={busy}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+            <small aria-hidden="true">
+              {description.length}/{ROOM_DESCRIPTION_MAX_LENGTH}
+            </small>
+          </div>
           <label className="room-dialog-option">
             <input
               type="checkbox"
