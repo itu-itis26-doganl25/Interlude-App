@@ -5,7 +5,7 @@ import type { Person } from './api';
 
 type AvatarProps = {
   person: Pick<Person, 'display_name' | 'username' | 'avatar_url'>;
-  size?: 'small' | 'large';
+  size?: 'small' | 'large' | 'xl';
 };
 
 function initials(name: string): string {
