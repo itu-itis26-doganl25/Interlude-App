@@ -57,3 +57,26 @@ Use the app's shared button styles, not page-specific ones:
 leave, private rooms, approval), `RoomDialogs.test.tsx` (the pop-up and
 buttons), `RoomChat.test.tsx` (chat) and `RoomDescription.test.tsx` (room
 description). Run with `npm test` in `src/frontend`.
+
+## Song Requests UI (WBS-9.7)
+
+The SongRequestsPanel provides:
+
+- Catalogue-backed song search and selection.
+- Song request submission interface.
+- Request status display from loaded room chat messages.
+- Host-only approval and rejection controls.
+- Loading, empty, error and disconnected states.
+- Callback-based integration with the song request workflow.
+
+### Backend dependency
+
+WBS-9.6 is required for request submission, host decisions,
+real-time request status updates and room queue integration.
+
+Until the backend contract is available, catalogue browsing remains
+functional, while unsupported request actions are disabled.
+No mock requests are submitted in the deployed application.
+
+The current panel displays requests from loaded chat messages;
+it does not represent a complete server-side pending request list.
