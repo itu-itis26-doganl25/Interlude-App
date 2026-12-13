@@ -105,7 +105,7 @@ function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean })
   const [following, setFollowing] = useState(profile.following_count);
 
   return (
-    <section className="page-container profile" aria-labelledby="profile-name">
+    <section className="page-container cat-page" aria-labelledby="profile-name">
       {saved && profile.is_me && (
         <p className="auth-banner auth-banner-success" role="status">Your profile was saved.</p>
       )}
@@ -121,7 +121,9 @@ function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean })
               if (count === undefined) setFollowing((current) => current + (isFollowing ? 1 : -1));
             }} />
         )}
-      <PublicPlaylists userId={profile.user.id} />
+       <div className="profile-section">
+        <PublicPlaylists userId={profile.user.id} />
+      </div>
     </section>
   );
 }

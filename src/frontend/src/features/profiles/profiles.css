@@ -9,7 +9,11 @@
 .profile-hero .cat-hero-meta a:hover { color: #d9caff; text-decoration: underline; }
 
 .profile-section { margin-top: 34px; }
-.profile-section h2 { margin: 0 0 12px; font-size: 18px; letter-spacing: -.02em; }
+.profile-section > h2 { margin: 0 0 16px; font-size: 20px; letter-spacing: -.03em; }
+/* Inside a profile section the heading already gives the space above an empty message. */
+.profile-section .cat-state { padding: 0; }
+/* Lara's public playlists block (WBS-8.4): same heading spacing as the other sections. */
+.profile-section > .playlist-page { gap: 16px; }
 
 .avatar { flex: none; border-radius: 50%; object-fit: cover; background: #342949; }
 .avatar-small { width: 42px; height: 42px; font-size: 13px; }
@@ -18,9 +22,6 @@
   display: grid; place-items: center;
   background: #29243e; color: #c4a9ff; font-weight: 750;
 }
-
-.profile-section { margin-top: 34px; }
-.profile-section h2 { margin: 0 0 14px; font-size: 20px; letter-spacing: -.03em; }
 
 .person-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .person-row {
