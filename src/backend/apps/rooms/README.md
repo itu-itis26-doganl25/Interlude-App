@@ -12,7 +12,7 @@ Requirements: FR-26–FR-29, FR-49–FR-51, FR-57, FR-65, NFR-13. Full REST sche
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/rooms/?search=<text>` | Active **public** rooms, newest first (paginated); `search` matches part of the name, ignoring case |
-| POST | `/api/rooms/` | Create a room `{"name", "is_private"?, "auto_approve"?}`; you become host and first participant |
+| POST | `/api/rooms/` | Create a room `{"name", "description"?, "is_private"?, "auto_approve"?}`; you become host and first participant |
 | GET | `/api/rooms/<id>/` | The room page: room plus participants in join order. Private rooms: participants, or `?invite=<token>` |
 | POST | `/api/rooms/<id>/join/` | Join `{"invite"?}` (joining a room you are in is harmless) |
 | DELETE | `/api/rooms/<id>/join/` | Withdraw your pending join request |
@@ -23,8 +23,11 @@ Requirements: FR-26–FR-29, FR-49–FR-51, FR-57, FR-65, NFR-13. Full REST sche
 All need a logged-in user. Create and join also return `media`
 (`{url, token, expires_at}`, or `null` without a media server) for room audio.
 
-Every room has `is_private`, `auto_approve`, `capacity` (10) and
-`invite_token`, which is only filled in for the host of a private room.
+Every room has `description`, `is_private`, `auto_approve`, `capacity` (10)
+and `invite_token`, which is only filled in for the host of a private room.
+`description` is optional: up to 200 characters, trimmed, `""` when not given
+(blank or `null` also become `""`). It is set when the room is created and
+cannot be changed afterwards. The socket snapshot carries it too.
 
 ### Access and capacity (WBS-9.3)
 
@@ -273,13 +276,12 @@ WebSockets too. In production run the ASGI app: `daphne config.asgi:application`
 ## Tests
 
 `tests/backend/rooms/`: `test_room_api.py`, `test_services.py`,
-`test_media_token.py`, `test_access.py` (WBS-9.3 over REST), and the WebSocket
-tests `test_presence.py`, `test_join_requests.py` and `test_playback.py`
-(through the full ASGI app, with the media server replaced by a recorder);
-`test_media_control.py` tests the real HTTP call against a local server. The race for the last place in `test_access.py` needs PostgreSQL
-
-tests `test_presence.py`, `test_join_requests.py` and `test_chat.py` (through
-the full ASGI app). The race for the last place in `test_access.py` needs PostgreSQL
+`test_media_token.py`, `test_access.py` (WBS-9.3 over REST),
+`test_description.py` (room description), and the WebSocket tests
+`test_presence.py`, `test_join_requests.py`, `test_chat.py` and
+`test_playback.py` (through the full ASGI app, with the media server replaced
+by a recorder); `test_media_control.py` tests the real HTTP call against a
+local server. The race for the last place in `test_access.py` needs PostgreSQL
 (`DATABASE_URL`) and is skipped on SQLite. From `src/backend`, run plain `pytest` (it reads `pytest.ini`), or only
 the room tests with:
 

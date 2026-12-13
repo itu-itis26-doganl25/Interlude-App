@@ -167,6 +167,9 @@ export function RoomListPage() {
                     </span>
 
                     <strong>{room.name}</strong>
+                    {room.description && (
+                      <p className="room-description">{room.description}</p>
+                    )}
                     <p>Hosted by {room.host.username}</p>
 
                     <p>
