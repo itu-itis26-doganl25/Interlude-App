@@ -143,4 +143,13 @@ describe('EditProfilePage (FR-12, UC-05)', () => {
     await screen.findByText('Your profile was saved.');
     expect(api.updateMyProfile).toHaveBeenCalledWith(expect.objectContaining({ remove_avatar: true }));
   });
+
+  it('offers to try again when the profile cannot be loaded', async () => {
+    api.getMyProfile.mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(listener);
+    openEdit();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByLabelText('Display name')).toHaveValue('Sudi H');
+  });
 });
