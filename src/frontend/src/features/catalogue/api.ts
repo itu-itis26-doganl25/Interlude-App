@@ -15,7 +15,8 @@ export interface Song {
   album: number | null;
   album_title: string | null;
   track_number: number | null;
-  genre: string;
+  /** Names from the fixed genre list, sorted, e.g. ["Jazz", "Soul"]; may be empty. */
+  genres: string[];
   cover: string | null;
   duration_seconds: number | null;
   is_published: boolean;
@@ -37,6 +38,12 @@ export interface Album {
 
 export interface AlbumDetail extends Album {
   songs: Song[];
+}
+
+/** One entry of the fixed list songs pick their genres from. */
+export interface Genre {
+  id: number;
+  name: string;
 }
 
 export interface Page<T> {
@@ -71,9 +78,10 @@ export interface SongResult {
   artist: Artist;
   album: number | null;
   album_title: string | null;
-  genre: string;
+  genres: string[];
   cover: string | null;
   duration_seconds: number | null;
+  is_liked: boolean;
 }
 
 export interface AlbumResult {
@@ -160,7 +168,11 @@ export const catalogueApi = {
   album: (id: string | number) =>
     api.get<AlbumDetail>(`catalogue/albums/${encodeURIComponent(id)}/`),
 
+  /** Genres that have published songs: the browse filter's options. */
   genres: () => api.get<string[]>('catalogue/songs/genres/'),
+
+  /** Every genre a song can have: the options for an upload/edit genre picker. */
+  allGenres: () => api.get<Genre[]>('catalogue/genres/'),
 
   search: (q: string, limit = 5) =>
     api.get<SearchResponse>('search/', { query: { q: q.trim(), limit } }),

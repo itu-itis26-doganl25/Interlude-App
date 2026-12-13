@@ -13,6 +13,9 @@ import { useLoad } from './useLoad';
 import './catalogue.css';
 
 import { usePlayer } from '../player/PlayerContext';
+import { SaveAlbumButton } from '../library/SaveButton';
+import { AddAlbumToPlaylist } from '../playlists/AddToPlaylist';
+import { Icon } from '../../components/Icon';
 import '../player/player.css';
 
 export function AlbumPage() {
@@ -84,21 +87,34 @@ function Album({ album }: { album: AlbumDetail }) {
           <div className="cat-hero-actions">
             <button
               type="button"
-              className="player-control-button player-play-button"
+              className="round-button round-button-play"
               disabled={playableSongs.length === 0}
               onClick={() => player.playTracks(playableSongs)}
+              aria-label="Play album"
+              data-tooltip="Play"
             >
-              Play album
+              <Icon name="play" className="icon-filled" />
             </button>
 
             <button
               type="button"
-              className="player-control-button"
+              className="round-button"
               disabled={playableSongs.length === 0}
               onClick={() => player.enqueue(playableSongs)}
+              aria-label="Add album to queue"
+              data-tooltip="Add to queue"
             >
-              Add album to queue
+              <Icon name="queue" />
             </button>
+
+            <AddAlbumToPlaylist
+              albumId={album.id}
+              disabled={playableSongs.length === 0}
+              className="round-button"
+              icon={<Icon name="playlist-add" />}
+              tooltip="Add every song of the album to one of your playlists"
+            />
+            <SaveAlbumButton albumId={album.id} />
           </div>
         </div>
       </div>

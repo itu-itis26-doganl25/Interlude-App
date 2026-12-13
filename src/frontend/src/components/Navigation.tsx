@@ -13,7 +13,7 @@ const primary: NavItem[] = [
   { to: paths.catalogue, label: 'Music catalogue', icon: 'music' },
   { to: paths.search, label: 'Search', icon: 'search' },
   { to: paths.rooms, label: 'Listening rooms', icon: 'rooms' },
-  { to: paths.playlists, label: 'My playlists', icon: 'disc' },
+  { to: paths.playlists, label: 'My library', icon: 'disc' },
 ];
 const personal: NavItem[] = [
   { to: paths.profile, label: 'My profile', icon: 'user' },

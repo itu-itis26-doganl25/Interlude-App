@@ -5,7 +5,7 @@ genre first, then trending. A simple rule, no model or training (Charter: no AI
 recommendation engine). Everything is an aggregate; no listener is exposed (NFR-14).
 """
 
-from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, Value, When
 from django.utils import timezone
 
 from apps.catalogue.models import Song
@@ -23,12 +23,18 @@ SAME_ARTIST_AND_GENRE, SAME_ARTIST, SAME_GENRE, TRENDING_ONLY = range(4)
 def up_next(seed: Song, exclude: list[int], limit: int = UP_NEXT_LIMIT) -> list[Song]:
     """
     Published songs other than the seed and the excluded ones, ranked by tier:
-    same artist and genre, same artist, same genre (ignoring case), then any other
-    song played this week. Inside a tier, more plays this week (FR-36 rule) first,
-    then the oldest song. Songs in no tier are not recommended.
+    same artist and genre, same artist, same genre (sharing at least one of the
+    seed's genres), then any other song played this week. Inside a tier, more
+    plays this week (FR-36 rule) first, then the oldest song. Songs in no tier
+    are not recommended.
     """
     same_artist = Q(artist_id=seed.artist_id)
-    same_genre = Q(genre__iexact=seed.genre) if seed.genre.strip() else Q(pk__in=[])
+    # Shares at least one of the seed's genres. Exists, not a join, so a song
+    # sharing two genres is not counted twice; the seed's genres are read inside
+    # the same query. A seed without genres matches nothing here.
+    tags = Song.genres.through.objects
+    seed_genres = tags.filter(song_id=seed.pk).values("genre_id")
+    same_genre = Exists(tags.filter(song=OuterRef("pk"), genre_id__in=seed_genres))
     since = timezone.now() - TRENDING_WINDOW
     weekly = Q(listening_events__created_at__gte=since) & counted_play("listening_events__")
 
@@ -36,6 +42,7 @@ def up_next(seed: Song, exclude: list[int], limit: int = UP_NEXT_LIMIT) -> list[
         Song.objects.filter(is_published=True)
         .exclude(pk__in=[seed.pk, *exclude])
         .select_related("artist", "album")
+        .prefetch_related("genres")
         .annotate(
             tier=Case(
                 When(same_artist & same_genre, then=Value(SAME_ARTIST_AND_GENRE)),

@@ -14,7 +14,11 @@ class Playlist(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="playlists"
     )
     name = models.CharField(max_length=100)
-    # FR-48 "Show on my profile": hidden playlists are visible only to their owner.
+    # "Public": any logged-in user can open the playlist (e.g. from a link) and
+    # save it to their library. Private playlists are visible only to their owner.
+    is_public = models.BooleanField(default=False)
+    # FR-48 "Show on my profile": also listed on the owner's profile. Only a
+    # public playlist can be shown there (see the check constraint).
     is_displayed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -25,6 +29,10 @@ class Playlist(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=~models.Q(name=""), name="playlists_playlist_name_not_blank"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_displayed=False) | models.Q(is_public=True),
+                name="playlists_displayed_playlist_is_public",
             ),
         ]
 

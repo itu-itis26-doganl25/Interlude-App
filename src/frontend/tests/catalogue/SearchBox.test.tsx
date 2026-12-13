@@ -23,7 +23,7 @@ function mockApi() {
       const q = url.searchParams.get('q') ?? '';
       const song = {
         id: 1, title: `Song for ${q}`, artist: { id: 5, username: 'britney' }, album: null,
-        album_title: null, genre: 'pop', cover: null, duration_seconds: 200,
+        album_title: null, genres: ['Pop'], cover: null, duration_seconds: 200,
       };
       if (url.searchParams.has('type')) return json({ count: 1, next: null, previous: null, results: [song] });
       const none = { count: 0, results: [] };
@@ -121,7 +121,7 @@ describe('Top-bar search box (WBS-7.2)', { timeout: 15_000 }, () => {
     const none = { count: 0, results: [] };
     answer(json({ query: 'brit', songs: { count: 1, results: [{
       id: 2, title: 'Song for brit', artist: { id: 5, username: 'britney' }, album: null,
-      album_title: null, genre: 'pop', cover: null, duration_seconds: 200,
+      album_title: null, genres: ['Pop'], cover: null, duration_seconds: 200,
     }] }, albums: none, artists: none, rooms: none, users: none }));
     const fresh = await screen.findByRole('link', { name: 'Song for brit' });
     expect(fresh.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');

@@ -3,7 +3,7 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Album, Song, SongLike
+from .models import Album, Genre, Song, SongLike
 
 _UNSET = object()
 
@@ -19,6 +19,47 @@ class ArtistSerializer(serializers.ModelSerializer):
     class Meta:
         model = get_user_model()
         fields = ["id", "username"]
+        read_only_fields = fields
+
+
+MAX_GENRES_PER_SONG = 6
+
+
+class GenreNameField(serializers.SlugRelatedField):
+    """
+    A genre given by its name, ignoring case ("jazz" finds "Jazz"). Only names
+    on the fixed list are accepted; the list is at /api/catalogue/genres/.
+    """
+
+    default_error_messages = {
+        "does_not_exist": '"{value}" is not a known genre. Pick one from /api/catalogue/genres/.',
+        "invalid": "Each genre must be a name (text).",
+    }
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("slug_field", "name")
+        if not kwargs.get("read_only"):
+            kwargs.setdefault("queryset", Genre.objects.all())
+        super().__init__(**kwargs)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        try:
+            return self.get_queryset().get(name__iexact=data.strip())
+        except Genre.DoesNotExist:
+            self.fail("does_not_exist", value=data)
+
+
+def genre_names_field(**kwargs):
+    """Read and write a song's genres as a list of names, e.g. ["Jazz", "Soul"]."""
+    return GenreNameField(many=True, **kwargs)
+
+
+class GenreSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Genre
+        fields = ["id", "name"]
         read_only_fields = fields
 
 
@@ -47,6 +88,7 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
         queryset=Album.objects.all(), required=False, allow_null=True
     )
     album_title = serializers.CharField(source="album.title", read_only=True)
+    genres = genre_names_field(required=False)
     like_count = serializers.SerializerMethodField()
     is_liked = serializers.SerializerMethodField()
 
@@ -59,7 +101,7 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
             "album",
             "album_title",
             "track_number",
-            "genre",
+            "genres",
             "audio_file",
             "cover",
             "duration_seconds",
@@ -117,6 +159,14 @@ class SongSerializer(ReplaceFilesMixin, serializers.ModelSerializer):
         if name in attrs:
             return attrs[name]
         return getattr(self.instance, name) if self.instance else None
+
+    def validate_genres(self, genres):
+        unique = list(dict.fromkeys(genres))  # "jazz" and "Jazz" count once
+        if len(unique) > MAX_GENRES_PER_SONG:
+            raise serializers.ValidationError(
+                f"A song can have at most {MAX_GENRES_PER_SONG} genres."
+            )
+        return unique
 
     def validate(self, attrs):
         artist = self.instance.artist if self.instance else self.context["request"].user
