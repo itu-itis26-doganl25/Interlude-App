@@ -24,6 +24,9 @@ class Room(models.Model):
     invite_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
     # Private rooms only: off means the host approves each joiner (FR-65).
     auto_approve = models.BooleanField(default=True)
+    # The host's song and whether it is playing (WBS-11.2). The position lives
+    # on the media server, which streams the audio.
+    is_playing = models.BooleanField(default=False)
     # Closed rooms are kept (not deleted) so listening events can still point at them.
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)

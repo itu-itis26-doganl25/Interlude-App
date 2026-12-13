@@ -22,9 +22,9 @@ from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Count
 
-from . import realtime, services
+from . import media, playback, realtime, services
 from .models import JoinRequest, Room, RoomConnection, RoomParticipant
-from .serializers import JoinRequestSerializer, RoomDetailSerializer
+from .serializers import JoinRequestSerializer, RoomDetailSerializer, playback_state
 
 # Close codes (4000-4999 are free for applications).
 NOT_LOGGED_IN = 4401
@@ -143,11 +143,44 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except services.RoomFull:
             await self._error("room_full", "The room is full.")
 
+    # Playback (WBS-11.2): host only; see playback.py.
+    async def on_load(self, payload):
+        await self._playback(playback.load, song_id=_field(payload, "song_id"))
+
+    async def on_play(self, payload):
+        await self._playback(playback.play)
+
+    async def on_pause(self, payload):
+        await self._playback(playback.pause)
+
+    async def on_seek(self, payload):
+        await self._playback(playback.seek, position=_field(payload, "position"))
+
+    async def _playback(self, command, **fields):
+        try:
+            await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
+        except services.NotHost:
+            await self._error("not_host", "Only the host controls playback.")
+        except playback.SongUnavailable:
+            await self._error("song_unavailable", "This song can't be played in a room.")
+        except playback.NothingLoaded:
+            await self._error("nothing_loaded", "Choose a song first.")
+        except playback.InvalidPosition:
+            await self._error("message_invalid", "Seek to a position within the song.")
+        except media.MediaServerError:
+            await self._error("media_unavailable", "Room audio is not available right now.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     client_messages = {
         "ping": on_ping,
         "room.leave": on_leave,
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
+        "playback.load": on_load,
+        "playback.play": on_play,
+        "playback.pause": on_pause,
+        "playback.seek": on_seek,
     }
 
     # ----------------------------------------------------------------------
@@ -179,6 +212,9 @@ class RoomConsumer(AsyncWebsocketConsumer):
             if event["new_host"]["id"] == self.user.id:
                 # You are the host now: a fresh snapshot brings the pending requests.
                 await self._send("room.snapshot", await self._snapshot())
+
+    async def room_playback(self, event):
+        await self._send("playback.changed", {"song": event["song"], "playing": event["playing"]})
 
     async def room_request_created(self, event):
         if event["host_id"] == self.user.id:
@@ -260,6 +296,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         data = RoomDetailSerializer(room, context={"user": self.user}).data
         for participant in data["participants"]:
             participant["online"] = participant["user"]["id"] in online
+        data["playback"] = playback_state(room.current_song, room.is_playing)
         if room.host_id == self.user.id:
             data["pending_requests"] = JoinRequestSerializer(
                 room.join_requests.select_related("user"), many=True
@@ -274,3 +311,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
             services.leave_room(room_id=self.room_id, user=self.user)
         except Room.DoesNotExist:
             pass
+
+
+def _field(payload, name):
+    return payload.get(name) if isinstance(payload, dict) else None
