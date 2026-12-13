@@ -89,7 +89,7 @@ export function RoomInvitePanel({
 
       <div className="room-invite-actions">
         <button
-          className="button button-primary"
+          className="playlist-button playlist-button-primary"
           disabled={busy || !token}
           onClick={handleCopy}
         >
@@ -97,7 +97,7 @@ export function RoomInvitePanel({
         </button>
 
         <button
-          className="button button-ghost"
+          className="playlist-button"
           disabled={busy}
           onClick={handleRegenerate}
         >
