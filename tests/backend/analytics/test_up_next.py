@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.analytics.models import ListeningEvent
-from apps.catalogue.models import Song
+from apps.catalogue.models import Genre
 
 pytestmark = pytest.mark.django_db
 
@@ -17,10 +17,9 @@ COMPLETE = ListeningEvent.EventType.COMPLETE
 
 @pytest.fixture
 def song(make_song):
-    def _make(artist, title, genre="", published=True):
+    def _make(artist, title, genres=(), published=True):
         created = make_song(artist, title, published=published)
-        Song.objects.filter(pk=created.pk).update(genre=genre)
-        created.genre = genre
+        created.genres.set([Genre.objects.get(name__iexact=name) for name in genres])
         return created
 
     return _make
@@ -42,12 +41,12 @@ def get(client, **params):
 def test_ranks_same_artist_and_genre_then_artist_then_genre_then_trending(
     api_client, listener, musician, other_musician, song, make_event
 ):
-    seed = song(musician, "Seed", "indie")
-    song(musician, "Artist+Genre", "Indie")  # genre match ignores case
-    song(musician, "Artist only", "jazz")
-    song(other_musician, "Genre only", "indie")
-    trending = song(other_musician, "Trending", "rock")
-    song(other_musician, "Unrelated, never played", "rock")
+    seed = song(musician, "Seed", ["indie"])
+    song(musician, "Artist+Genre", ["Indie"])
+    song(musician, "Artist only", ["jazz"])
+    song(other_musician, "Genre only", ["indie"])
+    trending = song(other_musician, "Trending", ["rock"])
+    song(other_musician, "Unrelated, never played", ["rock"])
     plays(make_event, trending, listener, 1)
     api_client.force_authenticate(listener)
 
@@ -82,11 +81,23 @@ def test_seed_queued_and_unpublished_songs_are_never_recommended(api_client, mus
     assert titles(response) == ["Fresh"]
 
 
+def test_sharing_any_one_genre_counts_as_same_genre(
+    api_client, listener, musician, other_musician, song
+):
+    seed = song(musician, "Seed", ["indie", "folk"])
+    song(other_musician, "Shares folk", ["folk", "country"])
+    song(other_musician, "Shares both", ["indie", "folk"])  # still listed once
+    song(other_musician, "Shares none", ["metal"])
+    api_client.force_authenticate(listener)
+
+    assert titles(get(api_client, seed=seed.id)) == ["Shares folk", "Shares both"]
+
+
 def test_blank_genre_does_not_match_other_blank_genres(
     api_client, listener, musician, other_musician, song
 ):
-    seed = song(musician, "Seed", "")
-    song(other_musician, "Also blank", "")
+    seed = song(musician, "Seed", [])
+    song(other_musician, "Also blank", [])
     api_client.force_authenticate(listener)
 
     assert titles(get(api_client, seed=seed.id)) == []
@@ -176,5 +187,6 @@ def test_two_queries_whatever_the_catalogue_size(
         plays(make_event, song(musician, f"S{i}"), listener, 1)
     api_client.force_authenticate(listener)
 
-    with django_assert_max_num_queries(2):  # the seed, then the ranked list (NFR-06)
+    # the seed, the ranked list (NFR-06), then the listed songs' genres
+    with django_assert_max_num_queries(3):
         assert get(api_client, seed=seed.id).status_code == 200

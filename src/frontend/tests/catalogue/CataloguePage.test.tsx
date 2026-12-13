@@ -13,7 +13,7 @@ const artist = { id: 9, username: 'radiohead' };
 function song(id: number, title: string, extra: Partial<Song> = {}): Song {
   return {
     id, title, artist, album: null, album_title: null, track_number: null,
-    genre: 'rock', cover: null, duration_seconds: 245, is_published: true,
+    genres: ['Rock'], cover: null, duration_seconds: 245, is_published: true,
     like_count: 0, is_liked: false, created_at: '2026-12-01T10:00:00Z', ...extra,
   };
 }

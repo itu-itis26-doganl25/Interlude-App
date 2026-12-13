@@ -5,7 +5,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.accounts.models import User
-from apps.catalogue.models import Album, Song
+from apps.catalogue.models import Album, Genre, Song
 
 pytestmark = pytest.mark.django_db
 
@@ -13,11 +13,13 @@ SONGS = "/api/catalogue/songs/"
 ALBUMS = "/api/catalogue/albums/"
 
 
-def song(artist, title, **kwargs):
+def song(artist, title, genres=(), **kwargs):
     kwargs.setdefault("is_published", True)
     kwargs.setdefault("rights_confirmed", kwargs["is_published"])
     audio = SimpleUploadedFile("t.mp3", b"\x00", content_type="audio/mpeg")
-    return Song.objects.create(artist=artist, title=title, audio_file=audio, **kwargs)
+    created = Song.objects.create(artist=artist, title=title, audio_file=audio, **kwargs)
+    created.genres.set([Genre.objects.get(name__iexact=name) for name in genres])
+    return created
 
 
 def titles(response):
@@ -31,10 +33,10 @@ def catalogue(musician, other_musician):
     album = Album.objects.create(title="Night Drive", artist=musician)
     return {
         "album": album,
-        "blue": song(musician, "Blue Hour", genre="Jazz", album=album, track_number=1),
-        "red": song(musician, "Red Lights", genre="rock", album=album, track_number=2),
-        "sun": song(other_musician, "Sunrise", genre="jazz"),
-        "draft": song(musician, "Blue Draft", genre="jazz", is_published=False),
+        "blue": song(musician, "Blue Hour", genres=["Jazz"], album=album, track_number=1),
+        "red": song(musician, "Red Lights", genres=["rock"], album=album, track_number=2),
+        "sun": song(other_musician, "Sunrise", genres=["jazz"]),
+        "draft": song(musician, "Blue Draft", genres=["jazz"], is_published=False),
     }
 
 
@@ -176,21 +178,21 @@ class TestAlbumSearch:
 # --------------------------------------------------------------------------
 # Genres list and performance
 # --------------------------------------------------------------------------
-def test_genres_lists_published_genres_once_lowercased(api_client, catalogue):
+def test_genres_lists_published_genres_once(api_client, catalogue):
     response = api_client.get(f"{SONGS}genres/")
     assert response.status_code == 200
-    assert response.json() == ["jazz", "rock"]
+    assert response.json() == ["Jazz", "Rock"]
 
 
 def test_genres_hides_genres_that_only_have_drafts(api_client, musician):
-    song(musician, "Secret", genre="ambient", is_published=False)
+    song(musician, "Secret", genres=["ambient"], is_published=False)
     assert api_client.get(f"{SONGS}genres/").json() == []
 
 
 def test_search_query_count_does_not_grow(api_client, musician, django_assert_max_num_queries):
     album = Album.objects.create(title="Big", artist=musician)
     for i in range(30):
-        song(musician, f"Track {i}", album=album, track_number=i + 1, genre="pop")
+        song(musician, f"Track {i}", album=album, track_number=i + 1, genres=["pop"])
     with django_assert_max_num_queries(3):
         api_client.get(SONGS, {"search": "track", "genre": "pop", "ordering": "title"})
 
@@ -204,7 +206,7 @@ def test_search_responds_under_500ms_with_demo_sized_catalogue(api_client, music
         for i in range(10)
     ]
     for i in range(300):
-        song(artists[i % 10], f"Track {i}", genre=["pop", "rock", "jazz"][i % 3])
+        song(artists[i % 10], f"Track {i}", genres=[["pop", "rock", "jazz"][i % 3]])
     start = time.perf_counter()
     response = api_client.get(SONGS, {"search": "track 1", "genre": "rock"})
     elapsed = time.perf_counter() - start
