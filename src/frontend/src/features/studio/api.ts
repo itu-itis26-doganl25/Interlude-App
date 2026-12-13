@@ -11,7 +11,8 @@ export const MAX_IMAGE_MB = 5;
 export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'flac', 'm4a'];
 export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 export const TITLE_MAX = 200;
-export const GENRE_MAX = 50;
+/** Same as MAX_GENRES_PER_SONG in catalogue/serializers.py. */
+export const MAX_GENRES = 6;
 
 export const STUDIO_PAGE_SIZE = 20;
 
@@ -25,7 +26,8 @@ export interface SongInput {
   title: string;
   albumId: number | null;
   trackNumber: number | null;
-  genre: string;
+  /** Names from the fixed genre list (/api/catalogue/genres/). */
+  genres: string[];
   rightsConfirmed: boolean;
   publish: boolean;
   audio?: File | null;
@@ -45,7 +47,8 @@ function songForm(input: SongInput): FormData {
   // Empty album / track number mean "none" (the API reads '' as null).
   form.set('album', input.albumId ? String(input.albumId) : '');
   form.set('track_number', input.albumId && input.trackNumber ? String(input.trackNumber) : '');
-  form.set('genre', input.genre.trim());
+  // A list in a form is the same key repeated: genres=Jazz&genres=Soul.
+  for (const name of input.genres) form.append('genres', name);
   form.set('rights_confirmed', String(input.rightsConfirmed));
   form.set('is_published', String(input.publish));
   if (input.audio) form.set('audio_file', input.audio);
@@ -77,8 +80,18 @@ export const studioApi = {
   uploadSong: (input: SongInput) =>
     apiRequest<StudioSong>('/catalogue/songs/', { method: 'POST', body: songForm(input) }),
 
-  updateSong: (id: number, input: SongInput) =>
-    apiRequest<StudioSong>(`/catalogue/songs/${id}/`, { method: 'PATCH', body: songForm(input) }),
+  updateSong: async (id: number, input: SongInput) => {
+    const saved = await apiRequest<StudioSong>(`/catalogue/songs/${id}/`, {
+      method: 'PATCH',
+      body: songForm(input),
+    });
+    // A form can't carry an empty list (no `genres` key means "unchanged"),
+    // so clearing every genre takes one more, JSON request.
+    if (input.genres.length === 0 && saved.genres.length > 0) {
+      return api.patch<StudioSong>(`/catalogue/songs/${id}/`, { genres: [] });
+    }
+    return saved;
+  },
 
   setPublished: (id: number, published: boolean) =>
     api.patch<StudioSong>(`/catalogue/songs/${id}/`, { is_published: published }),

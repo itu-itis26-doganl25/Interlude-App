@@ -10,7 +10,7 @@ const me = { id: 5, username: 'radiohead' };
 
 function song(id: number, title: string, extra: Partial<StudioSong> = {}): StudioSong {
   return {
-    id, title, artist: me, album: null, album_title: null, track_number: null, genre: 'rock',
+    id, title, artist: me, album: null, album_title: null, track_number: null, genres: ['Rock'],
     cover: null, duration_seconds: 200, is_published: true, rights_confirmed: true,
     like_count: 0, is_liked: false, created_at: '2026-12-01T10:00:00Z', ...extra,
   };
@@ -40,7 +40,9 @@ function mockApi(handler: Handler = () => undefined, data: { songs?: StudioSong[
     if (answer) return answer;
     if (path === '/api/catalogue/songs/mine/') return json(page(data.songs ?? []));
     if (path === '/api/catalogue/albums/mine/') return json(page(data.albums ?? []));
-    if (path === '/api/catalogue/songs/genres/') return json(['indie', 'rock']);
+    if (path === '/api/catalogue/genres/') {
+      return json(['Indie', 'Jazz', 'Rock', 'Shoegaze'].map((name, i) => ({ id: i + 1, name })));
+    }
     return json({ error: { code: 'not_found', message: 'Not found.' } }, 404);
   });
   vi.stubGlobal('fetch', mock);
@@ -233,16 +235,20 @@ describe('Upload a song', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night Drive' } });
     fireEvent.change(screen.getByLabelText('Album'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText(/Track number/), { target: { value: '4' } });
-    fireEvent.change(screen.getByLabelText(/Genre/), { target: { value: 'indie' } });
+    const addGenre = screen.getByRole('combobox', { name: 'Add a genre' });
+    fireEvent.change(addGenre, { target: { value: 'Indie' } });
+    fireEvent.change(addGenre, { target: { value: 'Shoegaze' } });
     fireEvent.click(screen.getByLabelText(/I own this song/));
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/studio'));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/studio'));
     const body = calls(mock, 'POST')[0][1]?.body as FormData;
-    expect(Object.fromEntries([...body.entries()].filter(([key]) => key !== 'audio_file'))).toEqual({
-      title: 'Night Drive', album: '3', track_number: '4', genre: 'indie',
+    const fields = [...body.entries()].filter(([key]) => key !== 'audio_file' && key !== 'genres');
+    expect(Object.fromEntries(fields)).toEqual({
+      title: 'Night Drive', album: '3', track_number: '4',
       rights_confirmed: 'true', is_published: 'true',
     });
+    expect(body.getAll('genres')).toEqual(['Indie', 'Shoegaze']);
     expect((body.get('audio_file') as File).name).toBe('night_drive-final.mp3');
     expect(await screen.findByRole('status')).toHaveTextContent('Uploaded and published “Night Drive”.');
   });
@@ -337,7 +343,7 @@ describe('Edit a song', () => {
     const mock = mockApi((path, init) => {
       if (path === '/api/catalogue/songs/2/' && init.method === 'PATCH') return json(song(2, 'Demo v2'));
       if (path === '/api/catalogue/songs/2/') {
-        return json(song(2, 'Demo', { album: 3, album_title: 'OK Computer', track_number: 2, genre: 'indie' }));
+        return json(song(2, 'Demo', { album: 3, album_title: 'OK Computer', track_number: 2, genres: ['Indie'] }));
       }
       return undefined;
     }, { albums: [album(3, 'OK Computer')] });
@@ -357,6 +363,56 @@ describe('Edit a song', () => {
     expect(body.get('title')).toBe('Demo v2');
     expect(body.get('is_published')).toBe('true');
     expect(body.has('audio_file')).toBe(false);
+    expect(body.getAll('genres')).toEqual(['Indie']);
+  });
+
+  it('picks up to 6 genres and removes them with ×', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const path = new URL(input, 'http://test').pathname;
+      if (path === '/api/catalogue/genres/') {
+        return json(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name, i) => ({ id: i + 1, name })));
+      }
+      return json(page([]));
+    }));
+    openAt('/studio/upload');
+
+    const addGenre = await screen.findByRole('combobox', { name: 'Add a genre' });
+    await waitFor(() => expect(within(addGenre).getAllByRole('option')).toHaveLength(8));
+    for (const name of ['A', 'B', 'C', 'D', 'E', 'F']) {
+      fireEvent.change(addGenre, { target: { value: name } });
+    }
+
+    const chosen = screen.getByRole('list', { name: 'Chosen genres' });
+    expect(within(chosen).getAllByRole('listitem')).toHaveLength(6);
+    expect(addGenre).toBeDisabled();
+    // A chosen genre is no longer offered.
+    expect(within(addGenre).queryByRole('option', { name: 'A' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove C' }));
+    expect(within(chosen).getAllByRole('listitem')).toHaveLength(5);
+    expect(addGenre).toBeEnabled();
+  });
+
+  it('clears every genre with a second request', async () => {
+    const mock = mockApi((path, init) => {
+      if (path === '/api/catalogue/songs/2/' && init.method === 'PATCH') {
+        // The form PATCH can't empty the list; the JSON one does.
+        const isJson = typeof init.body === 'string';
+        return json(song(2, 'Demo', { genres: isJson ? [] : ['Indie'] }));
+      }
+      if (path === '/api/catalogue/songs/2/') return json(song(2, 'Demo', { genres: ['Indie'] }));
+      return undefined;
+    });
+    openAt('/studio/songs/2/edit');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Indie' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved “Demo”.');
+    const patches = calls(mock, 'PATCH');
+    expect(patches).toHaveLength(2);
+    expect((patches[0][1]?.body as FormData).has('genres')).toBe(false);
+    expect(JSON.parse(String(patches[1][1]?.body))).toEqual({ genres: [] });
   });
 
   it('says when the song no longer exists', async () => {

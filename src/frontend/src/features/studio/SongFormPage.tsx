@@ -8,16 +8,16 @@ import type { Album } from '../catalogue/api';
 import '../catalogue/catalogue.css';
 import { AlbumDialog } from './AlbumDialog';
 import {
-  AUDIO_EXTENSIONS, GENRE_MAX, IMAGE_EXTENSIONS, MAX_AUDIO_MB, MAX_IMAGE_MB, TITLE_MAX,
+  AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_AUDIO_MB, MAX_GENRES, MAX_IMAGE_MB, TITLE_MAX,
   fieldErrors, studioApi, studioErrorMessage, titleFromFileName,
 } from './api';
 import type { StudioSong } from './api';
-import { CoverPreview, FilePicker } from './StudioFields';
+import { CoverPreview, FilePicker, GenrePicker } from './StudioFields';
 import './studio.css';
 
 type Loaded = { albums: Album[]; genres: string[]; song: StudioSong | null };
 
-/** Loads what the form needs (your albums, known genres, the song when editing), then shows it. */
+/** Loads what the form needs (your albums, the genre list, the song when editing), then shows it. */
 export function SongFormPage({ editing = false }: { editing?: boolean }) {
   const { songId } = useParams();
   const id = Number(songId);
@@ -36,7 +36,10 @@ export function SongFormPage({ editing = false }: { editing?: boolean }) {
     Promise.all([
       studioApi.myAlbums(),
       // Only suggestions: the form works without them.
-      catalogueApi.genres().catch(() => [] as string[]),
+      // The fixed genre list; without it the form still works, minus genres.
+      catalogueApi.allGenres()
+        .then((list) => list.map((genre) => genre.name))
+        .catch(() => [] as string[]),
       editing ? studioApi.song(id) : Promise.resolve(null),
     ])
       .then(([albums, genres, song]) => {
@@ -86,7 +89,9 @@ function SongForm({ albums: initialAlbums, genres, song }: Loaded) {
   const [title, setTitle] = useState(song?.title ?? '');
   const [albumId, setAlbumId] = useState(song?.album ? String(song.album) : '');
   const [trackNumber, setTrackNumber] = useState(song?.track_number ? String(song.track_number) : '');
-  const [genre, setGenre] = useState(song?.genre ?? '');
+  const [chosenGenres, setChosenGenres] = useState<string[]>(song?.genres ?? []);
+  // A song's genres are on the list, but keep them even if the list failed to load.
+  const genreOptions = [...new Set([...genres, ...(song?.genres ?? [])])];
   const [audio, setAudio] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
   const [rights, setRights] = useState(song?.rights_confirmed ?? false);
@@ -135,7 +140,7 @@ function SongForm({ albums: initialAlbums, genres, song }: Loaded) {
       title,
       albumId: albumId ? Number(albumId) : null,
       trackNumber: trackNumber ? Number(trackNumber) : null,
-      genre,
+      genres: chosenGenres,
       rightsConfirmed: rights,
       publish,
       audio,
@@ -154,7 +159,7 @@ function SongForm({ albums: initialAlbums, genres, song }: Loaded) {
     } catch (err) {
       const fields = fieldErrors(err);
       setErrors(fields);
-      const known = ['title', 'album', 'track_number', 'genre', 'audio_file', 'cover', 'rights_confirmed'];
+      const known = ['title', 'album', 'track_number', 'genres', 'audio_file', 'cover', 'rights_confirmed'];
       const other = Object.entries(fields).filter(([name]) => !known.includes(name));
       setFormError(other.length ? other.map(([, message]) => message).join(' ') : studioErrorMessage(err));
       setBusy(null);
@@ -278,24 +283,17 @@ function SongForm({ albums: initialAlbums, genres, song }: Loaded) {
             </label>
           )}
 
-          <label className="studio-field">
-            <span>Genre <small>(optional)</small></span>
-            <input
-              list="studio-genres"
-              value={genre}
-              maxLength={GENRE_MAX}
-              placeholder="e.g. indie, jazz, shoegaze"
-              disabled={disabled}
-              onChange={(event) => {
-                setGenre(event.target.value);
-                clearError('genre');
-              }}
-            />
-            <datalist id="studio-genres">
-              {genres.map((name) => <option key={name} value={name} />)}
-            </datalist>
-            {fieldError('genre')}
-          </label>
+          <GenrePicker
+            options={genreOptions}
+            value={chosenGenres}
+            max={MAX_GENRES}
+            error={errors.genres}
+            disabled={disabled}
+            onChange={(next) => {
+              setChosenGenres(next);
+              clearError('genres');
+            }}
+          />
 
           <label className="studio-check">
             <input

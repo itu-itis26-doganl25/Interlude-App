@@ -91,3 +91,17 @@
   .studio-row-actions { grid-column: 2 / -1; }
   .studio-album-form { grid-template-columns: 1fr; }
 }
+
+/* Genre picker */
+.studio-genres { margin: 0; padding: 0; border: 0; min-width: 0; }
+.studio-genres legend { margin-bottom: 7px; padding: 0; }
+.studio-genre-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; }
+.studio-genre-chips li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 999px;
+  background: rgba(194, 168, 255, .16); color: #e6dcfb; font-size: 12px; font-weight: 650;
+}
+.studio-genre-chips button {
+  display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+}
+.studio-genre-chips button:hover { background: rgba(255, 255, 255, .12); }

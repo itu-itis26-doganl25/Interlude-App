@@ -229,7 +229,7 @@ function SongList({ onDelete }: { onDelete: (song: StudioSong) => void }) {
             <div className="studio-row-main">
               <Link className="studio-row-title" to={links.track(String(song.id))}>{song.title}</Link>
               <span className="cat-muted">
-                {[song.album_title ?? 'Single', song.genre, formatDuration(song.duration_seconds)]
+                {[song.album_title ?? 'Single', song.genres.join(', '), formatDuration(song.duration_seconds)]
                   .filter(Boolean).join(' · ')}
               </span>
             </div>
