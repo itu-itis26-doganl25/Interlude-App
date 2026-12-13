@@ -28,6 +28,8 @@ env = environ.Env(
     REDIS_URL=(str, ""),
     ROOM_RECONNECT_GRACE_SECONDS=(float, 30),
     ROOM_CAPACITY=(int, 10),
+    ROOM_CHAT_MAX_MESSAGES=(int, 5),
+    ROOM_CHAT_WINDOW_SECONDS=(float, 5),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -62,6 +64,7 @@ LOCAL_APPS = [
     "apps.analytics",  # owner: E/F — listening events, metrics
     "apps.playlists",  # owner: E — playlists (WBS-8.3)
     "apps.profiles",   # owner: C — profile pages and editing (WBS-4.x)
+    "apps.moderation", # owner: C — copyright reports and takedowns (WBS-3.3)
     "apps.library",    # owner: A — saved albums and playlists, library overview
 ]
 # daphne must come before django.contrib.staticfiles: it replaces runserver with
@@ -199,6 +202,10 @@ ROOM_RECONNECT_GRACE_SECONDS = env("ROOM_RECONNECT_GRACE_SECONDS")
 
 # At most this many people in a room, host included (FR-49, WBS-9.3).
 ROOM_CAPACITY = env("ROOM_CAPACITY")
+
+# Chat flood limit (WBS-10.2): at most this many messages per socket per window.
+ROOM_CHAT_MAX_MESSAGES = env("ROOM_CHAT_MAX_MESSAGES")
+ROOM_CHAT_WINDOW_SECONDS = env("ROOM_CHAT_WINDOW_SECONDS")
 
 # --------------------------------------------------------------------------
 # Static & media storage

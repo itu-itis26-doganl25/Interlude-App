@@ -11,7 +11,7 @@ format is described in apps/rooms/README.md.
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
-from .serializers import JoinRequestSerializer, RoomUserSerializer
+from .serializers import ChatMessageSerializer, JoinRequestSerializer, RoomUserSerializer
 
 
 def group_name(room_id: int) -> str:
@@ -80,4 +80,14 @@ def join_request_resolved(room_id: int, request_id: int, user, outcome: str, hos
         "type": "room.request_decided",
         "request_id": request_id,
         "outcome": outcome,
+    })
+
+
+def chat_message(room_id: int, message, *, client_id=None, sender=None) -> None:
+    """A new chat message for everyone in the room (WBS-10.2)."""
+    _send(group_name(room_id), {
+        "type": "room.chat",
+        "message": dict(ChatMessageSerializer(message).data),
+        "client_id": client_id,
+        "sender": sender,
     })

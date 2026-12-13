@@ -74,6 +74,9 @@ class User(AbstractUser):
     avatar = models.FileField(upload_to=avatar_upload_path, blank=True)
     bio = models.CharField(max_length=160, blank=True)
     links = models.JSONField(default=list, blank=True)  # musicians: [{"label", "url"}]
+    # Set when an admin removes this user's content for copyright (WBS-3.3). The account is
+    # deactivated with it and can never be reactivated (FR-11, UC-22 E2).
+    copyright_banned_at = models.DateTimeField(null=True, blank=True)
 
     objects = UserManager()
 
@@ -82,6 +85,11 @@ class User(AbstractUser):
             models.CheckConstraint(
                 condition=models.Q(role__in=Role.values),
                 name="accounts_user_role_valid",
+            ),
+            # A copyright ban is permanent: a banned account is never active (FR-11, UC-22 E2).
+            models.CheckConstraint(
+                condition=models.Q(copyright_banned_at__isnull=True) | models.Q(is_active=False),
+                name="accounts_user_banned_is_inactive",
             ),
         ]
 

@@ -17,13 +17,15 @@ from drf_spectacular.utils import (
 )
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from . import media, services
-from .models import JoinRequest, Room
+from .models import ChatMessage, JoinRequest, Room
 from .serializers import (
+    ChatHistorySerializer,
+    ChatMessageSerializer,
     MediaAccessSerializer,
     RoomDetailSerializer,
     RoomSerializer,
@@ -31,6 +33,7 @@ from .serializers import (
 )
 
 ROOM_GONE = "This room is no longer available."
+CHAT_PAGE_SIZE = 50
 ROOM_PRIVATE = "This room is private. Ask the host for an invite link."
 
 
@@ -222,6 +225,32 @@ class RoomViewSet(
             {"invite_token": token},
             headers={"Cache-Control": "no-store"},
         )
+
+    @extend_schema(
+        summary="Older chat messages, newest first (participants only)",
+        parameters=[OpenApiParameter(
+            "before", int, description="Only messages with a smaller id (next_before)"
+        )],
+        responses=ChatHistorySerializer,
+    )
+    @action(detail=True, methods=["get"])
+    def messages(self, request, pk=None):
+        room = self.get_object()  # active rooms only
+        if not room.participants.filter(user=request.user).exists():
+            raise NotFound(ROOM_GONE)
+        messages = ChatMessage.objects.filter(room=room).select_related("author", "song")
+        before = request.query_params.get("before")
+        if before is not None:
+            if not before.isdigit() or int(before) < 1:
+                raise ValidationError({"before": "Must be a message id."})
+            messages = messages.filter(pk__lt=int(before))
+        page = list(messages.order_by("-id")[: CHAT_PAGE_SIZE + 1])
+        has_more = len(page) > CHAT_PAGE_SIZE
+        page = page[:CHAT_PAGE_SIZE]
+        return Response({
+            "results": ChatMessageSerializer(page, many=True).data,
+            "next_before": page[-1].pk if has_more else None,
+        })
 
     @action(detail=True, methods=["post"], url_path="media-token")
     def media_token(self, request, pk=None):
