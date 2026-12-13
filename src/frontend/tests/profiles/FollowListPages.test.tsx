@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider } from '../../src/auth/SessionContext';
 import { ApiError } from '../../src/lib/api/client';
+import type { PersonCard } from '../../src/features/profiles/api';
 import * as followApi from '../../src/features/profiles/followApi';
 import { FollowListPage } from '../../src/features/profiles/FollowListPage';
 import { FriendsPage } from '../../src/features/profiles/FriendsPage';
@@ -16,7 +17,7 @@ const me = { id: 7, username: 'sudi', display_name: 'Sudi H', avatar_url: null, 
 const band = { id: 12, username: 'band', display_name: 'The Band', avatar_url: null, role: 'musician' as const };
 const deniz = { id: 21, username: 'deniz', display_name: '', avatar_url: null, role: 'listener' as const };
 
-function pageOf(results: object[], next: string | null = null) {
+function pageOf<T extends PersonCard>(results: T[], next: string | null = null) {
   return { count: results.length, next, previous: null, results };
 }
 

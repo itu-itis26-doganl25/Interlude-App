@@ -15,7 +15,10 @@ const primary: NavItem[] = [
   { to: paths.rooms, label: 'Listening rooms', icon: 'rooms' },
   { to: paths.playlists, label: 'My playlists', icon: 'disc' },
 ];
-const personal: NavItem[] = [{ to: paths.profile, label: 'My profile', icon: 'user' }];
+const personal: NavItem[] = [
+  { to: paths.profile, label: 'My profile', icon: 'user' },
+  { to: paths.friends, label: 'Friends', icon: 'user' },
+];
 const musician: NavItem[] = [{ to: paths.dashboard, label: 'Musician dashboard', icon: 'chart' }];
 const admin: NavItem[] = [{ to: paths.adminReports, label: 'Copyright reports', icon: 'chart' }];
 

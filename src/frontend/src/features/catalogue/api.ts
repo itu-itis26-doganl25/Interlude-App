@@ -85,7 +85,15 @@ export interface AlbumResult {
   song_count: number;
 }
 
-export interface ArtistResult {
+/** Extra fields of a person row (WBS-4.3); the caller is never in the results. */
+export interface PersonFields {
+  display_name?: string;
+  avatar_url?: string | null;
+  role?: 'listener' | 'musician' | 'admin';
+  is_following?: boolean;
+}
+
+export interface ArtistResult extends PersonFields {
   id: number;
   username: string;
   song_count: number;
@@ -100,7 +108,7 @@ export interface RoomResult {
   current_song: { id: number; title: string } | null;
 }
 
-export interface UserResult {
+export interface UserResult extends PersonFields {
   id: number;
   username: string;
 }

@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/Icon';
+import { FollowButton } from '../profiles/FollowButton';
 import { catalogueApi, PAGE_SIZE } from './api';
 import type {
   AlbumResult, ArtistResult, RoomResult, SearchResponse, SearchType, SongResult, UserResult,
@@ -168,7 +169,9 @@ function Results({ type, results }: { type: SearchType; results: unknown[] }) {
         <PersonList label="Artists">
           {(results as ArtistResult[]).map((artist) => (
             <Person key={artist.id} icon="music" to={links.musician(String(artist.id))} name={artist.username}
-              detail={`Artist · ${artist.song_count} ${artist.song_count === 1 ? 'song' : 'songs'}`} />
+              detail={`Artist · ${artist.song_count} ${artist.song_count === 1 ? 'song' : 'songs'}`}
+              action={<FollowButton userId={artist.id} name={artist.display_name || artist.username}
+                following={artist.is_following ?? false} />} />
           ))}
         </PersonList>
       );
@@ -176,7 +179,9 @@ function Results({ type, results }: { type: SearchType; results: unknown[] }) {
       return (
         <PersonList label="People">
           {(results as UserResult[]).map((user) => (
-            <Person key={user.id} icon="user" to={links.user(String(user.id))} name={user.username} detail="Listener" />
+            <Person key={user.id} icon="user" to={links.user(String(user.id))} name={user.username} detail="Listener"
+              action={<FollowButton userId={user.id} name={user.display_name || user.username}
+                following={user.is_following ?? false} />} />
           ))}
         </PersonList>
       );
@@ -200,7 +205,13 @@ function PersonList({ label, children }: { label: string; children: ReactNode })
   return <ul className="cat-person-list" aria-label={label}>{children}</ul>;
 }
 
-function Person({ icon, to, name, detail }: { icon: IconName; to: string; name: string; detail: string }) {
+function Person({ icon, to, name, detail, action }: {
+  icon: IconName;
+  to: string;
+  name: string;
+  detail: string;
+  action?: ReactNode;
+}) {
   return (
     <li className="cat-person">
       <span className="cat-avatar" aria-hidden="true"><Icon name={icon} width="18" height="18" /></span>
@@ -208,6 +219,7 @@ function Person({ icon, to, name, detail }: { icon: IconName; to: string; name: 
         <Link className="cat-song-title" to={to}>{name}</Link>
         <span className="cat-muted">{detail}</span>
       </span>
+      {action}
     </li>
   );
 }
