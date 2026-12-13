@@ -16,8 +16,14 @@ class CopyrightReport(models.Model):
         REMOVED = "removed", "Content removed"
         REJECTED = "rejected", "Rejected"
 
+    # SET_NULL: a report outlives its reporter, so an open complaint is still reviewed
+    # if the reporter deletes their account (WBS-4.5).
     reporter = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="copyright_reports"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="copyright_reports",
     )
     song = models.ForeignKey(
         "catalogue.Song", on_delete=models.CASCADE, related_name="copyright_reports"

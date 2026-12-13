@@ -140,3 +140,14 @@ class AdminUserSerializer(serializers.ModelSerializer):
                 "               and cannot be reactivated."}
             )
         return attrs
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    """FR-63: deleting the account needs the current password."""
+
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Incorrect password.")
+        return value

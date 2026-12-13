@@ -43,7 +43,7 @@ class ReportSerializer(serializers.ModelSerializer):
     """A report as admins see it (UC-22 step 2)."""
 
     song = ReportedSongSerializer()
-    reporter = PersonSerializer()
+    reporter = PersonSerializer(allow_null=True)
     handled_by = PersonSerializer(allow_null=True)
 
     class Meta:
