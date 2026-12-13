@@ -41,6 +41,8 @@ Without them, the app uses SQLite and stores media on local disk.
 | `apps/catalogue` | A | 5–8 | `Album`, `Song`, upload validation |
 | `apps/rooms` | D | 9–11 | `Room`, participants, REST API and room WebSocket (`ws/rooms/<id>/`); see `apps/rooms/README.md` |
 | `apps/analytics` | E | 12 | `ListeningEvent` (stub) |
+| `apps/profiles` | C | 4.x | profile view/edit, follows; see the profile API |
+| `apps/moderation` | C | 3.3 | copyright reports and takedowns; see `apps/moderation/README.md` |
 
 ## Conventions
 

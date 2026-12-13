@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.catalogue.models import Song
 
-from .models import JoinRequest, Room, RoomParticipant
+from .models import ChatMessage, JoinRequest, Room, RoomParticipant
 
 
 class RoomUserSerializer(serializers.ModelSerializer):
@@ -101,3 +101,26 @@ class RoomWithMediaSerializer(RoomDetailSerializer):
 
     class Meta(RoomDetailSerializer.Meta):
         fields = RoomDetailSerializer.Meta.fields + ["media"]
+
+
+class ChatMessageSerializer(serializers.ModelSerializer):
+    """A chat message as clients see it (WBS-10.2)."""
+
+    author = RoomUserSerializer(read_only=True, allow_null=True)
+    song = RoomSongSerializer(read_only=True, allow_null=True)
+    request_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ChatMessage
+        fields = ["id", "kind", "author", "text", "song", "request_status", "created_at"]
+        read_only_fields = fields
+
+    def get_request_status(self, message) -> str | None:
+        return message.request_status or None  # only song requests have one
+
+
+class ChatHistorySerializer(serializers.Serializer):
+    """A page of older messages, newest first; pass next_before to get the page after."""
+
+    results = ChatMessageSerializer(many=True)
+    next_before = serializers.IntegerField(allow_null=True)

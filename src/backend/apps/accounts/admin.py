@@ -16,8 +16,16 @@ class InterludeUserAdmin(UserAdmin):
             },
         ),
     )
-    list_display = ("username", "email", "role", "is_active")
+    list_display = ("username", "email", "role", "is_active", "copyright_banned_at")
     list_filter = ("role", "is_active")
     # is_staff is derived from the role in User.save(); change the role instead.
     readonly_fields = ("is_staff", "last_login", "date_joined")
+
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        # A copyright ban is permanent (WBS-3.3): the status is shown but cannot be changed.
+        if obj is not None and obj.copyright_banned_at:
+            return (*fields, "is_active", "copyright_banned_at")
+        return fields
     
