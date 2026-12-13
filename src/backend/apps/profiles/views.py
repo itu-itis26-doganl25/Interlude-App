@@ -12,6 +12,11 @@ GET    /api/profiles/{user_id}/followers/  paginated person cards, newest follow
 GET    /api/profiles/{user_id}/following/  paginated person cards, newest follow first
 GET    /api/me/friends/                    mutual follows, paginated (config/urls.py)
 
+Live status (WBS-10.3, Kağan; see live_status.py):
+`now_playing` on friends and on a friend's profile: null, or
+{"song": <song card>, "room": null | {"visibility": "public", "id", "name"}
+                                    | {"visibility": "private"}}
+GET/PATCH /api/me/privacy/  {"show_listening_now": bool}, default true
 """
 
 # --- UI ve mobil entegrasyon notları (WBS-4.4 web arayüzü, WBS-14.3 mobil) ---
@@ -27,9 +32,15 @@ GET    /api/me/friends/                    mutual follows, paginated (config/url
 #   - Her satır kişi kartı + is_following (BAKAN kişi takip ediyor mu). Bakan kendi
 #     satırında false görür, orada Follow düğmesi gösterme.
 # Arkadaşlar (/api/me/friends/):
-#   - Karşılıklı takip. now_playing şimdilik hep null; "Şu an dinliyor" ve
-#     showListeningNow gizlilik ayarı ayrı bir işte (varlık/presence kaynağı gerekir).
-#     Mobil null ile zaten çalışıyor, ekranlar bozulmaz.
+#   - Karşılıklı takip. now_playing (WBS-10.3): arkadaş şu an ne dinliyor.
+#     Odadaysa (açık soket, şarkı çalıyor) room dolu gelir; özel odanın adı ve id'si
+#     asla gelmez, sadece {"visibility": "private"}. Tek başına dinliyorsa room null.
+#     Dinlemiyorsa veya gizlediyse null; uygulama hangisi olduğunu bilemez (bilerek).
+#   - Canlı itme yok: ekran açılınca / aşağı çekince listeyi yeniden iste.
+#   - Profil yanıtında da now_playing var; sadece arkadaşlara dolu, diğerlerine null.
+# Gizlilik (/api/me/privacy/):
+#   - GET -> {"show_listening_now": true}; PATCH aynı alanla. Mobil
+#     PrivacySettings.showListeningNow buna eşlenir. showRecentlyPlayed henüz yok.
 # Mobil userService eşlemesi (src/mobile/src/services/userService.ts):
 #   setFollowing -> follow/ (POST|DELETE), getConnections -> followers/ | following/,
 #   getFriends -> /api/me/friends/, getProfile -> follower_count, following_count,
