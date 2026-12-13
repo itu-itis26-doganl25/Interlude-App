@@ -14,6 +14,8 @@ Owner: C (Sudenaz). Requirements: FR-11, FR-52, UC-22.
 
 Rules for reporting: the description is required, only published songs can be reported,
 musicians cannot report their own songs, and a user has at most one open report per song.
+If the reporter deletes their account, the report stays (its reporter becomes empty) so the
+complaint is still reviewed.
 
 Handling a report that is no longer open returns **409** with the code
 `report_already_handled` (for example when two admins act at the same time).
