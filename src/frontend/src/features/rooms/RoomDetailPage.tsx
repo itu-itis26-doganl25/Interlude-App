@@ -10,8 +10,11 @@ import {
 import { paths } from '../../app/paths';
 import { useSession } from '../../auth/SessionContext';
 import { Icon } from '../../components/Icon';
-import { roomsApi } from './api';
+import { CHAT_PAGE_SIZE, roomsApi } from './api';
+import { RoomChat } from './RoomChat';
+import type { PendingChatMessage } from './RoomChat';
 import type {
+  ChatMessage,
   JoinRequest,
   RoomDetail,
   RoomSnapshot,
@@ -84,6 +87,16 @@ function RoomDetailContent({
   const [actionError, setActionError] = useState('');
   const [reload, setReload] = useState(0);
 
+  // Chat (WBS-10.2)
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [outgoing, setOutgoing] = useState<PendingChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [chatNotice, setChatNotice] = useState('');
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const nextClientId = useRef(0);
+  const lastSentRef = useRef('');
+
   const userId = session.status === 'authenticated'
     ? String(session.userId)
     : null;
@@ -137,6 +150,15 @@ function RoomDetailContent({
 
         setRoom(snapshot);
         setRequests(snapshot.pending_requests ?? []);
+        if (Array.isArray(snapshot.recent_messages)) {
+          const recent = snapshot.recent_messages;
+          // Keep earlier pages already loaded; the snapshot fills any gap.
+          setMessages((current) => mergeMessages(
+            current.filter((m) => recent.length > 0 && m.id < recent[0].id),
+            recent,
+          ));
+          setHasEarlier((current) => current || recent.length >= CHAT_PAGE_SIZE);
+        }
         setDecisionId(null);
         setPending(null);
         setActionError('');
@@ -252,7 +274,31 @@ function RoomDetailContent({
         setError('This room is no longer available.');
         break;
 
+      case 'chat.message': {
+        const message = payload.message as ChatMessage | undefined;
+        if (!message || typeof message.id !== 'number') break;
+        // The sender's socket gets its client_id back, inside the message.
+        const echoed = (message as { client_id?: unknown }).client_id ?? payload.client_id;
+        if (typeof echoed === 'string') {
+          const clientId = echoed;
+          setOutgoing((current) => current.filter((m) => m.clientId !== clientId));
+        }
+        setMessages((current) => mergeMessages(current, [message]));
+        break;
+      }
+
       case 'error':
+        if (payload.code === 'slow_down' || payload.code === 'message_invalid') {
+          // The message was not posted: take it back into the box.
+          setOutgoing((current) => current.slice(0, -1));
+          setDraft((text) => text || lastSentRef.current);
+          setChatNotice(
+            payload.code === 'slow_down'
+              ? 'You are sending messages too fast. Wait a moment.'
+              : 'Messages must be 1 to 500 characters.',
+          );
+          break;
+        }
         setDecisionId(null);
         setActionError(
           payload.code === 'room_full'
@@ -305,6 +351,35 @@ function RoomDetailContent({
     onMessage: handleSocketMessage,
     onClose: handleSocketClose,
   });
+
+  function handleSendChat() {
+    const text = draft.trim();
+    if (!text) return;
+    nextClientId.current += 1;
+    const clientId = `c${nextClientId.current}`;
+    if (!send('chat.send', { text, client_id: clientId })) {
+      setChatNotice('Not connected. Try again in a moment.');
+      return;
+    }
+    lastSentRef.current = text;
+    setOutgoing((current) => [...current, { clientId, text }]);
+    setDraft('');
+    setChatNotice('');
+  }
+
+  async function handleLoadEarlier() {
+    if (loadingEarlier || messages.length === 0) return;
+    setLoadingEarlier(true);
+    try {
+      const page = await roomsApi.messages(roomId, messages[0].id);
+      setMessages((current) => mergeMessages(page.results, current));
+      setHasEarlier(page.next_before !== null);
+    } catch {
+      setChatNotice('Could not load earlier messages.');
+    } finally {
+      setLoadingEarlier(false);
+    }
+  }
 
   async function handleCancelJoin() {
     if (busy || pending === null) return;
@@ -433,6 +508,10 @@ function RoomDetailContent({
             {room.participant_count}/{room.capacity} participants
           </p>
 
+          {room.description && (
+            <p className="room-description">{room.description}</p>
+          )}
+
           <div className="room-actions">
             {isHost && (
               <span className="room-label">You are the host</span>
@@ -536,51 +615,9 @@ function RoomDetailContent({
             />
           )}
 
-          {isHost && room.is_private && !room.auto_approve && (
-            <section className="room-panel room-approval-panel">
-              <h2>Join requests ({requests.length})</h2>
-
-              {requests.length === 0 ? (
-                <p>No pending join requests.</p>
-              ) : (
-                <ul className="room-participants">
-                  {requests.map((request) => (
-                    <li key={request.id}>
-                      <span>{request.user.username}</span>
-
-                      <div className="room-request-actions">
-                        <button
-                          className="playlist-button playlist-button-primary"
-                          disabled={
-                            socketStatus !== 'connected' ||
-                            decisionId !== null ||
-                            room.participant_count >= room.capacity
-                          }
-                          onClick={() => handleDecision(request.id, 'approve')}
-                        >
-                          Approve
-                        </button>
-
-                        <button
-                          className="playlist-button playlist-danger"
-                          disabled={
-                            socketStatus !== 'connected' ||
-                            decisionId !== null
-                          }
-                          onClick={() => handleDecision(request.id, 'decline')}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-
           {pending === null && (
           <div className="room-detail-grid">
+            <div className="room-main">
             <section
               className="room-panel"
               aria-labelledby="now-playing-title"
@@ -595,6 +632,33 @@ function RoomDetailContent({
                 {room.current_song?.title ?? 'No track playing'}
               </p>
             </section>
+
+
+              {isParticipant ? (
+                <RoomChat
+                  messages={messages}
+                  pending={outgoing}
+                  joinRequests={isHost ? requests : []}
+                  userId={userId}
+                  connected={socketStatus === 'connected'}
+                  draft={draft}
+                  notice={chatNotice}
+                  canLoadEarlier={hasEarlier}
+                  loadingEarlier={loadingEarlier}
+                  canApprove={room.participant_count < room.capacity}
+                  deciding={decisionId !== null}
+                  onDraftChange={(text) => {
+                    setDraft(text);
+                    setChatNotice('');
+                  }}
+                  onSend={handleSendChat}
+                  onLoadEarlier={handleLoadEarlier}
+                  onDecide={handleDecision}
+                />
+              ) : (
+                <p className="room-panel room-chat-locked">Join the room to chat.</p>
+              )}
+            </div>
 
             <section
               className="room-panel"
@@ -628,4 +692,12 @@ function RoomDetailContent({
       )}
     </div>
   );
+}
+
+
+/** Messages by id, oldest first, without duplicates. */
+function mergeMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessage[] {
+  const byId = new Map<number, ChatMessage>();
+  for (const message of [...a, ...b]) byId.set(message.id, message);
+  return [...byId.values()].sort((x, y) => x.id - y.id);
 }

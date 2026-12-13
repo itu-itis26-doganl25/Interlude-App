@@ -1,5 +1,7 @@
 import { ProfilePage } from './ProfilePage';
 import { EditProfilePage } from './EditProfilePage';
+import { FollowListPage } from './FollowListPage';
+import { FriendsPage } from './FriendsPage';
 import './profiles.css';
 import { Route } from 'react-router-dom';
 import { paths } from '../../app/paths';
@@ -9,16 +11,11 @@ import { FeaturePlaceholder } from '../../components/FeaturePlaceholder';
 export const profileRoutes = [
   <Route key="profile" path={paths.profile} element={<ProfilePage />} />,
   <Route key="edit-profile" path={paths.editProfile} element={<EditProfilePage />} />,
-  <Route key="followers" path={paths.followers} element={
-    <FeaturePlaceholder label="YOUR SPACE" title="Followers" icon="user"
-      description="See who follows you."
-      detail="The profiles owner will implement follower listing (FR-45/46)." />
-  } />,
-  <Route key="following" path={paths.following} element={
-    <FeaturePlaceholder label="YOUR SPACE" title="Following" icon="user"
-      description="See the people you follow."
-      detail="The profiles owner will implement following and unfollowing (FR-45/46)." />
-  } />,
+  <Route key="followers" path={paths.followers} element={<FollowListPage kind="followers" />} />,
+  <Route key="following" path={paths.following} element={<FollowListPage kind="following" />} />,
+  <Route key="user-followers" path={paths.userFollowers} element={<FollowListPage kind="followers" />} />,
+  <Route key="user-following" path={paths.userFollowing} element={<FollowListPage kind="following" />} />,
+  <Route key="friends" path={paths.friends} element={<FriendsPage />} />,
   <Route key="user" path={paths.user} element={<ProfilePage />} />,
   <Route key="musician" path={paths.musician} element={<ProfilePage />} />,
   <Route key="report-musician" path={paths.reportMusician} element={

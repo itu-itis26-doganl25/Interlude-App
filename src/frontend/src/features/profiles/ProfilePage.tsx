@@ -7,6 +7,7 @@ import { PublicPlaylists } from '../playlists/PublicPlaylists';
 import { getMyProfile, getProfile, isMusicianProfile } from './api';
 import type { AlbumCard, ListenerProfile, MusicianProfile, PopularSong, Profile, SongCard } from './api';
 import { Avatar } from './Avatar';
+import { FollowButton } from './FollowButton';
 import { PersonRow } from './PersonRow';
 
 type LoadState =
@@ -70,24 +71,48 @@ function ProfileView({ id, saved }: { id: string | undefined; saved: boolean }) 
     );
   }
 
-  const { profile } = state;
+  return <LoadedProfile profile={state.profile} saved={saved} />;
+}
+
+function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean }) {
+  // Kept here so the counts follow the follow buttons without reloading the profile (WBS-4.4).
+  const [followers, setFollowers] = useState(profile.follower_count);
+  const [following, setFollowing] = useState(profile.following_count);
+
   return (
     <section className="page-container profile" aria-labelledby="profile-name">
       {saved && profile.is_me && (
         <p className="auth-banner auth-banner-success" role="status">Your profile was saved.</p>
       )}
-      <ProfileHeader profile={profile} />
+      <ProfileHeader profile={profile} followers={followers} following={following}
+        onFollowChange={(isFollowing, count) =>
+          setFollowers((current) => count ?? current + (isFollowing ? 1 : -1))} />
       {isMusicianProfile(profile)
         ? <MusicianSections profile={profile} />
-        : <ListenerSections profile={profile} />}
+        : (
+          <ListenerSections profile={profile}
+            onArtistFollowChange={(isFollowing, count) => {
+              // The server's count belongs to the artist; only my own "following" moves here.
+              if (count === undefined) setFollowing((current) => current + (isFollowing ? 1 : -1));
+            }} />
+        )}
       <PublicPlaylists userId={profile.user.id} />
     </section>
   );
 }
 
-function ProfileHeader({ profile }: { profile: Profile }) {
+type FollowChange = (following: boolean, followerCount?: number) => void;
+
+function ProfileHeader({ profile, followers, following, onFollowChange }: {
+  profile: Profile;
+  followers: number;
+  following: number;
+  onFollowChange: FollowChange;
+}) {
   const { user } = profile;
   const isMusician = user.role === 'musician';
+  const followersPath = profile.is_me ? paths.followers : links.userFollowers(String(user.id));
+  const followingPath = profile.is_me ? paths.following : links.userFollowing(String(user.id));
   return (
     <header className="profile-header">
       <Avatar person={user} size="large" />
@@ -96,8 +121,8 @@ function ProfileHeader({ profile }: { profile: Profile }) {
         <h1 id="profile-name" className="profile-name">{user.display_name || user.username}</h1>
         <p className="profile-username">@{user.username}</p>
         <p className="profile-counts">
-          <span>{plural(profile.follower_count, 'follower')}</span>
-          <span>{profile.following_count} following</span>
+          <Link to={followersPath}>{plural(followers, 'follower')}</Link>
+          <Link to={followingPath}>{`${following} following`}</Link>
         </p>
         {profile.bio && <p className="profile-bio">{profile.bio}</p>}
         {profile.links.length > 0 && (
@@ -113,7 +138,10 @@ function ProfileHeader({ profile }: { profile: Profile }) {
           {profile.is_me && (
             <Link to={paths.editProfile} className="button button-primary">Edit profile</Link>
           )}
-          {/* Follow button (WBS-4.4) goes here on other people's profiles. */}
+          {!profile.is_me && (
+            <FollowButton userId={user.id} name={user.display_name || user.username}
+              following={profile.is_following} onChange={onFollowChange} />
+          )}
           {isMusician && !profile.is_me && (
             <Link to={links.reportMusician(String(user.id))} className="text-link">
               Report a copyright concern
@@ -125,7 +153,10 @@ function ProfileHeader({ profile }: { profile: Profile }) {
   );
 }
 
-function ListenerSections({ profile }: { profile: ListenerProfile }) {
+function ListenerSections({ profile, onArtistFollowChange }: {
+  profile: ListenerProfile;
+  onArtistFollowChange: FollowChange;
+}) {
   return (
     <>
       <section className="profile-section" aria-labelledby="recent-title">
@@ -138,7 +169,13 @@ function ListenerSections({ profile }: { profile: ListenerProfile }) {
         <section className="profile-section" aria-labelledby="artists-title">
           <h2 id="artists-title">Followed artists</h2>
           <ul className="person-list">
-            {profile.followed_artists.map((artist) => <PersonRow key={artist.id} person={artist} />)}
+            {profile.followed_artists.map((artist) => (
+              // Buttons only on my own page: elsewhere one of these artists could be me.
+              <PersonRow key={artist.id} person={artist} action={profile.is_me && (
+                <FollowButton userId={artist.id} name={artist.display_name || artist.username}
+                  following={artist.is_following} onChange={onArtistFollowChange} />
+              )} />
+            ))}
           </ul>
         </section>
       )}

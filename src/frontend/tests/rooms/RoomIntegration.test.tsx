@@ -706,9 +706,11 @@ describe('Room access integration (WBS-9.4)', () => {
         });
       });
 
-      expect(await screen.findByText(
-        'No pending join requests.',
-      )).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText(
+          joinRequest.user.username,
+        )).not.toBeInTheDocument();
+      });
     },
   );
 
