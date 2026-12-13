@@ -1,0 +1,87 @@
+/* Owner: D (Kağan Temur). Friends listening now (WBS-10.3). */
+.friends-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.friends-muted {
+  color: var(--muted);
+}
+
+.friends-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #ffb4c0;
+}
+
+.friends-list {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friends-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .03);
+}
+
+.friends-row-body {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.friends-row-body p {
+  margin: 0;
+}
+
+.friends-row-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.friends-row-name small,
+.friends-row-room,
+.friends-row-artist {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.friends-row-song {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.friends-row-song svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.friends-row-song span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friends-more {
+  margin-top: 16px;
+}

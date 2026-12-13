@@ -11,6 +11,7 @@ export const paths = {
   likedSongs: '/playlists/liked',
   playlist: '/playlists/:playlistId',
   rooms: '/rooms',
+  friends: '/friends',
   room: '/rooms/:roomId',
   login: '/login',
   register: '/register',
