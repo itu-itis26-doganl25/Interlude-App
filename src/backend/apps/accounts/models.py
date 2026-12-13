@@ -74,6 +74,8 @@ class User(AbstractUser):
     avatar = models.FileField(upload_to=avatar_upload_path, blank=True)
     bio = models.CharField(max_length=160, blank=True)
     links = models.JSONField(default=list, blank=True)  # musicians: [{"label", "url"}]
+    # Privacy (WBS-10.3): whether friends see what this person is listening to now.
+    show_listening_now = models.BooleanField(default=True)
 
     objects = UserManager()
 

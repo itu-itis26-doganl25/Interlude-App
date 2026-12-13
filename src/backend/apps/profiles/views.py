@@ -11,6 +11,12 @@ DELETE /api/profiles/{user_id}/follow/     unfollow, idempotent, same answer
 GET    /api/profiles/{user_id}/followers/  paginated person cards, newest follow first
 GET    /api/profiles/{user_id}/following/  paginated person cards, newest follow first
 GET    /api/me/friends/                    mutual follows, paginated (config/urls.py)
+
+Live status (WBS-10.3, Kağan; see live_status.py):
+`now_playing` on friends and on a friend's profile: null, or
+{"song": <song card>, "room": null | {"visibility": "public", "id", "name"}
+                                    | {"visibility": "private"}}
+GET/PATCH /api/me/privacy/  {"show_listening_now": bool}, default true
 """
 
 # --- UI ve mobil entegrasyon notları (WBS-4.4 web arayüzü, WBS-14.3 mobil) ---
@@ -26,9 +32,15 @@ GET    /api/me/friends/                    mutual follows, paginated (config/url
 #   - Her satır kişi kartı + is_following (BAKAN kişi takip ediyor mu). Bakan kendi
 #     satırında false görür, orada Follow düğmesi gösterme.
 # Arkadaşlar (/api/me/friends/):
-#   - Karşılıklı takip. now_playing şimdilik hep null; "Şu an dinliyor" ve
-#     showListeningNow gizlilik ayarı ayrı bir işte (varlık/presence kaynağı gerekir).
-#     Mobil null ile zaten çalışıyor, ekranlar bozulmaz.
+#   - Karşılıklı takip. now_playing (WBS-10.3): arkadaş şu an ne dinliyor.
+#     Odadaysa (açık soket, şarkı çalıyor) room dolu gelir; özel odanın adı ve id'si
+#     asla gelmez, sadece {"visibility": "private"}. Tek başına dinliyorsa room null.
+#     Dinlemiyorsa veya gizlediyse null; uygulama hangisi olduğunu bilemez (bilerek).
+#   - Canlı itme yok: ekran açılınca / aşağı çekince listeyi yeniden iste.
+#   - Profil yanıtında da now_playing var; sadece arkadaşlara dolu, diğerlerine null.
+# Gizlilik (/api/me/privacy/):
+#   - GET -> {"show_listening_now": true}; PATCH aynı alanla. Mobil
+#     PrivacySettings.showListeningNow buna eşlenir. showRecentlyPlayed henüz yok.
 # Mobil userService eşlemesi (src/mobile/src/services/userService.ts):
 #   setFollowing -> follow/ (POST|DELETE), getConnections -> followers/ | following/,
 #   getFriends -> /api/me/friends/, getProfile -> follower_count, following_count,
@@ -50,11 +62,13 @@ from apps.accounts.serializers import UserSerializer
 from apps.catalogue.pagination import CataloguePagination
 
 from . import services
+from .live_status import now_playing
 from .models import Follow
 from .serializers import (
     FollowStateSerializer,
     FriendSerializer,
     PersonCardSerializer,
+    PrivacySettingsSerializer,
     ProfileSerializer,
     ProfileUpdateSerializer,
     person_card,
@@ -141,7 +155,11 @@ class PersonListView(APIView):
     def get(self, request, user_id=None):
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(self.rows(request, user_id), request, view=self)
+        self.prepare(page, request)
         return paginator.get_paginated_response([self.build_card(row, request) for row in page])
+
+    def prepare(self, page, request):
+        """Hook: load anything the cards of this page need, in bulk."""
 
 
 class FollowersView(PersonListView):
@@ -169,7 +187,7 @@ class FollowingView(PersonListView):
 
 
 class FriendsView(PersonListView):
-    """GET /api/me/friends/: mutual follows. `now_playing` stays null until presence exists."""
+    """GET /api/me/friends/: mutual follows, with what each is listening to now (WBS-10.3)."""
 
     person_field = "followee"
 
@@ -180,5 +198,28 @@ class FriendsView(PersonListView):
     def rows(self, request, user_id):
         return services.friends_of(request.user)
 
+    def prepare(self, page, request):
+        self.statuses = now_playing([row.followee for row in page], request)
+
     def build_card(self, row, request) -> dict:
-        return {**super().build_card(row, request), "now_playing": None}
+        return {
+            **super().build_card(row, request),
+            "now_playing": self.statuses[row.followee_id],
+        }
+
+
+class PrivacySettingsView(APIView):
+    """GET/PATCH /api/me/privacy/: the "Show Listening now" setting (WBS-10.3)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses=PrivacySettingsSerializer)
+    def get(self, request):
+        return Response(PrivacySettingsSerializer(request.user).data)
+
+    @extend_schema(request=PrivacySettingsSerializer, responses=PrivacySettingsSerializer)
+    def patch(self, request):
+        serializer = PrivacySettingsSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
