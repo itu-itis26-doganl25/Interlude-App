@@ -81,6 +81,7 @@ export interface SongResult {
   genres: string[];
   cover: string | null;
   duration_seconds: number | null;
+  is_liked: boolean;
 }
 
 export interface AlbumResult {

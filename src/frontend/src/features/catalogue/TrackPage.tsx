@@ -105,6 +105,7 @@ function Track({ song }: { song: Song }) {
               key={song.id}
               track={song}
               disabled={!song.is_published}
+              size="md"
             />
           </div>
         </div>

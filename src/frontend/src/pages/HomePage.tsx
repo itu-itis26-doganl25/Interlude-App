@@ -45,7 +45,7 @@ export function HomePage() {
         </Link> : <Link to={paths.playlists} className="feature-tile">
           <span className="feature-icon feature-icon-mint"><Icon name="disc" /></span>
           <strong>Build your playlists</strong><p>Keep your favourite tracks together in your own library.</p>
-          <span className="feature-action">My playlists <Icon name="arrow" width="16" height="16" /></span>
+          <span className="feature-action">My library <Icon name="arrow" width="16" height="16" /></span>
         </Link>}
       </div>
       <p className="foundation-note"><Icon name="disc" width="16" height="16" /> Layout and navigation are functional. Feature screens are placeholders until their owners implement them.</p>

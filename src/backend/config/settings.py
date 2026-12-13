@@ -62,6 +62,7 @@ LOCAL_APPS = [
     "apps.analytics",  # owner: E/F — listening events, metrics
     "apps.playlists",  # owner: E — playlists (WBS-8.3)
     "apps.profiles",   # owner: C — profile pages and editing (WBS-4.x)
+    "apps.library",    # owner: A — saved albums and playlists, library overview
 ]
 # daphne must come before django.contrib.staticfiles: it replaces runserver with
 # an ASGI version that also serves WebSockets (WBS-10.1).

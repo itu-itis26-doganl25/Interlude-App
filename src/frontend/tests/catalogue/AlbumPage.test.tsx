@@ -167,6 +167,59 @@ describe('Album page (WBS-7.2)', () => {
   });
 });
 
+describe('Saving an album to My library', () => {
+  function mockAlbumAndLibrary(state: { saved: boolean; can_save: boolean }) {
+    const library = vi.fn((init?: RequestInit) => {
+      if (init?.method === 'POST') state.saved = true;
+      if (init?.method === 'DELETE') state.saved = false;
+      const write = init?.method === 'POST' || init?.method === 'DELETE';
+      return json(write ? { saved: state.saved } : state, init?.method === 'POST' ? 201 : 200);
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, 'http://test').pathname;
+      if (path === '/api/library/albums/2/') return library(init);
+      return path === '/api/catalogue/albums/2/' ? json(album()) : json({}, 404);
+    }));
+    return library;
+  }
+
+  it('saves and unsaves the album', async () => {
+    const library = mockAlbumAndLibrary({ saved: false, can_save: true });
+    openAt('/albums/2');
+    // Generous waits: this page is slow to render when the whole suite runs at once.
+    const slow = { timeout: 4000 };
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to my library' }, slow));
+    expect(await screen.findByRole('button', { name: 'Saved to my library' }, slow))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(library).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Saved to my library' }));
+    expect(await screen.findByRole('button', { name: 'Save to my library' }, slow))
+      .toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('shows an already saved album as saved', async () => {
+    mockAlbumAndLibrary({ saved: true, can_save: true });
+    openAt('/albums/2');
+    expect(await screen.findByRole('button', { name: 'Saved to my library' })).toBeInTheDocument();
+  });
+
+  it('offers no save button when the server says no, or the check fails', async () => {
+    const library = mockAlbumAndLibrary({ saved: false, can_save: false });
+    openAt('/albums/2');
+    await screen.findByRole('heading', { name: 'In Rainbows', level: 1 });
+    await waitFor(() => expect(library).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /to my library/ })).not.toBeInTheDocument();
+    cleanup();
+
+    mockAlbum(album()); // the library call answers 404 (e.g. logged out: 401)
+    openAt('/albums/2');
+    await screen.findByRole('heading', { name: 'In Rainbows', level: 1 });
+    expect(screen.queryByRole('button', { name: /to my library/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('totalLength', () => {
   it.each([
     [[237, 240, 255], '12 min'],
@@ -256,5 +309,86 @@ describe('Album playback integration (WBS-8.2)', () => {
 
     expect(screen.getByTestId('queue-ids'))
       .toBeEmptyDOMElement();
+  });
+});
+describe('Hearts and adding the album to a playlist', () => {
+  const playlist = {
+    id: 42, name: 'Study music', owner: { id: 7, username: 'listener' }, is_public: false,
+    is_displayed: false, item_count: 0, created_at: '2026-12-05T10:00:00Z', updated_at: '2026-12-05T10:00:00Z',
+  };
+
+  function mockAll(addAlbum: () => Response = () => json({ added: [{ id: 1 }, { id: 2 }], skipped: 1 }, 201)) {
+    const mock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, 'http://test').pathname;
+      if (path === '/api/catalogue/albums/2/') {
+        return json(album({ songs: [song(1, '15 Step', { is_liked: true }), song(2, 'Bodysnatchers')] }));
+      }
+      if (path === '/api/catalogue/songs/2/like/') return json({ liked: true, like_count: 1 });
+      if (path === '/api/playlists/42/albums/' && init?.method === 'POST') return addAlbum();
+      if (path === '/api/playlists/') return json({ count: 1, next: null, previous: null, results: [playlist] });
+      return json({ saved: false, can_save: false });
+    });
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  }
+
+  it('shows a heart on each track and likes a song from its row', async () => {
+    const mock = mockAll();
+    openAt('/albums/2');
+
+    expect(await screen.findByRole('button', { name: 'Unlike 15 Step' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Like Bodysnatchers' }));
+
+    expect(await screen.findByRole('button', { name: 'Unlike Bodysnatchers' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/catalogue/songs/2/like/'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('goes back to unliked when liking fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const path = new URL(input, 'http://test').pathname;
+      if (path === '/api/catalogue/albums/2/') return json(album());
+      if (path.endsWith('/like/')) return json({ error: { code: 'error', message: 'Down' } }, 500);
+      return json({ saved: false, can_save: false });
+    }));
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Like Nude' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t update your like');
+    expect(screen.getByRole('button', { name: 'Like Nude' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('adds every song of the album to a chosen playlist', async () => {
+    const mock = mockAll();
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add album to playlist' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Choose a playlist' }), {
+      target: { value: '42' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add album' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Added 2 songs; 1 already in the playlist.');
+    const request = mock.mock.calls.find(([url]) => url.includes('/api/playlists/42/albums/'));
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ album: 2 });
+  });
+
+  it('says when the whole album is already in the playlist', async () => {
+    mockAll(() => json({ added: [], skipped: 2 }));
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add album to playlist' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Choose a playlist' }), {
+      target: { value: '42' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add album' }));
+
+    expect(await screen.findByRole('status'))
+      .toHaveTextContent('All of this album’s songs are already in that playlist.');
   });
 });

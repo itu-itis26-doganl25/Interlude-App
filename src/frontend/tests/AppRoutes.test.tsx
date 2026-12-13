@@ -37,7 +37,7 @@ describe('shared layout and routing (FR-01)', () => {
     ['/rooms', 'Listening rooms'],
     ['/rooms/example-room', 'Room not found'],
     //['/profile', 'My profile'],
-    ['/playlists', 'My playlists'],
+    ['/playlists', 'My library'],
     ['/playlists/id', 'Playlist not found'],
     ['/profile/followers', 'Followers'],
     ['/profile/following', 'Following'],
