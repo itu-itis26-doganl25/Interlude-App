@@ -73,10 +73,13 @@ def regenerate_invite_token(*, room_id: int, host) -> str:
 
 
 @transaction.atomic
-def create_room(*, host, name: str, is_private: bool = False, auto_approve: bool = True) -> Room:
+def create_room(
+    *, host, name: str, description: str = "", is_private: bool = False, auto_approve: bool = True,
+) -> Room:
     """Create a room; its creator becomes host and first participant (FR-26, FR-50)."""
     room = Room.objects.create(
         name=name,
+        description=description,
         host=host,
         is_private=is_private,
         auto_approve=auto_approve,
