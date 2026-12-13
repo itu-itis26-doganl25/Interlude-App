@@ -100,13 +100,13 @@ function RoomDetailContent({
 
   // Clear temporary atmosphere effects.
   useEffect(() => {
-    if (atmosphere !== 'party' && atmosphere !== 'cat') {
+    if (atmosphere !== 'party' && atmosphere !== 'fireworks' && atmosphere !== 'newyear' && atmosphere !== 'cat') {
       return;
     }
 
     const timer = window.setTimeout(
       () => setAtmosphere(null),
-      atmosphere === 'party' ? 6000 : 12000
+      atmosphere === 'party' ? 6000 : atmosphere === 'newyear' ? 10000 : atmosphere === 'fireworks' ? 6500 : 12000
     );
 
     return () => window.clearTimeout(timer);
@@ -388,6 +388,8 @@ function RoomDetailContent({
       case '/bubbles':
       case '/lofi':
       case '/party':
+      case '/fireworks':
+      case '/newyear':
       case '/cat':
         setAtmosphere(
           text.toLowerCase().slice(1) as Atmosphere
@@ -423,7 +425,7 @@ function RoomDetailContent({
       case '/effects':
         setDraft('');
         setChatNotice(
-          'Secret commands: /snow, /rain, /stars, /flowers, /fireflies, /bubbles, /lofi, /party, /surprise, /off'
+          'Secret commands: /snow, /rain, /stars, /flowers, /fireflies, /bubbles, /lofi, /party, /fireworks, /newyear, /surprise, /off'
         );
         return;
     }

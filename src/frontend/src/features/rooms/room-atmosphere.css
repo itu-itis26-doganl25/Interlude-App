@@ -301,3 +301,126 @@
         opacity: 0.9;
     }
 }
+
+
+/* Fireworks atmosphere */
+.atmosphere-fireworks span {
+    top: var(--top);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ffd580;
+    opacity: 0;
+    animation: interlude-fireworks 2.4s ease-out var(--party-delay) infinite;
+}
+
+.atmosphere-fireworks span:nth-child(5n) {
+    background: #ff9ecf;
+}
+.atmosphere-fireworks span:nth-child(5n + 1) {
+    background: #c8a2ff;
+}
+.atmosphere-fireworks span:nth-child(5n + 2) {
+    background: #8ee3f5;
+}
+.atmosphere-fireworks span:nth-child(5n + 3) {
+    background: #ffe38a;
+}
+.atmosphere-fireworks span:nth-child(5n + 4) {
+    background: #9df0b8;
+}
+
+.atmosphere-fireworks span:nth-child(8n) {
+    animation-name: interlude-fireworks-a;
+}
+.atmosphere-fireworks span:nth-child(8n + 1) {
+    animation-name: interlude-fireworks-b;
+}
+.atmosphere-fireworks span:nth-child(8n + 2) {
+    animation-name: interlude-fireworks-c;
+}
+.atmosphere-fireworks span:nth-child(8n + 3) {
+    animation-name: interlude-fireworks-d;
+}
+.atmosphere-fireworks span:nth-child(8n + 4) {
+    animation-name: interlude-fireworks-e;
+}
+.atmosphere-fireworks span:nth-child(8n + 5) {
+    animation-name: interlude-fireworks-f;
+}
+.atmosphere-fireworks span:nth-child(8n + 6) {
+    animation-name: interlude-fireworks-g;
+}
+.atmosphere-fireworks span:nth-child(8n + 7) {
+    animation-name: interlude-fireworks-h;
+}
+
+@keyframes interlude-fireworks-a {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(42px, -56px, 0); }
+}
+@keyframes interlude-fireworks-b {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(-48px, -42px, 0); }
+}
+@keyframes interlude-fireworks-c {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(56px, 14px, 0); }
+}
+@keyframes interlude-fireworks-d {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(-54px, 22px, 0); }
+}
+@keyframes interlude-fireworks-e {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(0, -64px, 0); }
+}
+@keyframes interlude-fireworks-f {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(0, 56px, 0); }
+}
+@keyframes interlude-fireworks-g {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(34px, 44px, 0); }
+}
+@keyframes interlude-fireworks-h {
+    0%   { opacity: 0; transform: scale(.2) translate3d(0, 0, 0); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translate3d(-36px, 46px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .atmosphere-fireworks span {
+        animation: none;
+        opacity: 0.2;
+        top: var(--top);
+    }
+}
+
+
+/* New Year atmosphere */
+.atmosphere-newyear {
+    background:
+        radial-gradient(
+            ellipse at 15% 15%,
+            #f2c66d24,
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse at 85% 20%,
+            #b38aff30,
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse at 50% 90%,
+            #eab4d417,
+            transparent 60%
+        );
+}

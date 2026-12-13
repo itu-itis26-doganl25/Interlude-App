@@ -10,6 +10,8 @@ export type Atmosphere =
   | 'bubbles'
   | 'lofi'
   | 'party'
+  | 'fireworks'
+  | 'newyear'
   | 'cat';
 
 const particles = Array.from({ length: 40 }, (_, i) => ({
@@ -24,6 +26,19 @@ const particles = Array.from({ length: 40 }, (_, i) => ({
 export function RoomAtmosphere({ effect }: {
   effect: Atmosphere;
 }) {
+  if (effect === 'newyear') {
+    return (
+      <>
+        <div
+          className="room-atmosphere atmosphere-newyear"
+          aria-hidden="true"
+        />
+        <RoomAtmosphere effect="snow" />
+        <RoomAtmosphere effect="fireworks" />
+      </>
+    );
+  }
+
   return (
     <div
       className={`room-atmosphere atmosphere-${effect}`}
