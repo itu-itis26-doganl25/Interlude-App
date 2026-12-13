@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('rooms', '0004_access'),
+        ('rooms', '0005_chat'),
     ]
 
     operations = [

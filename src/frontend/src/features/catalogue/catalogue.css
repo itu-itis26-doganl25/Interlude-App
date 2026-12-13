@@ -64,7 +64,6 @@
 .cat-song-title:hover, .cat-artist:hover, .cat-song-album a:hover { color: #d9caff; text-decoration: underline; }
 .cat-artist { color: var(--muted); font-size: 12px; }
 .cat-song-album, .cat-song-genre { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-song-genre { text-transform: capitalize; }
 .cat-song-duration { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Album grid */
@@ -102,7 +101,6 @@
 .cat-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: #29243e; color: #c4a9ff; }
 
 /* Track page */
-.cat-capitalize { text-transform: capitalize; }
 .cat-hero { display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 36px); margin: 8px 0 40px; }
 .cat-hero-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .cat-hero-main .page-eyebrow { margin-bottom: 10px; }
@@ -176,3 +174,33 @@
       width: 100%;
     }
   }
+/* Heart on song rows (LikeHeart): shares the last column with the duration. */
+.cat-song-row { grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 84px; }
+.cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1fr) 84px; }
+.cat-song-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.cat-heart-wrap { display: inline-flex; }
+.cat-heart {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.cat-heart svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.cat-heart:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: #ede5f8; }
+.cat-heart:disabled { opacity: .4; cursor: default; }
+.cat-heart.cat-like-on { color: #c2a8ff; }
+.cat-heart.cat-like-on svg { fill: #c2a8ff; }
+.cat-heart-problem { color: #f3c3c3; }
+@media (max-width: 760px) {
+  .cat-song-row, .cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 1fr) 78px; }
+}
+
+
+/* Song page like button: a heart icon (count beside it) */
+.cat-like-icon svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.cat-like-icon.cat-like-on { border-color: #c2a8ff; color: #c2a8ff; }
+.cat-like-icon.cat-like-on svg { fill: #c2a8ff; }
+
+/* Row heart tooltip: same look as the icon buttons, but lined up with the
+   heart's right edge, since the heart sits at the end of the row. */
+.cat-heart { position: relative; }
+.cat-heart[data-tooltip]::after { left: auto; right: 0; transform: translateY(-4px); }
+.cat-heart[data-tooltip]:hover::after, .cat-heart[data-tooltip]:focus-visible::after { transform: translateY(0); }

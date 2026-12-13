@@ -11,7 +11,12 @@ format is described in apps/rooms/README.md.
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
-from .serializers import JoinRequestSerializer, RoomUserSerializer, playback_state
+from .serializers import (
+    ChatMessageSerializer,
+    JoinRequestSerializer,
+    RoomUserSerializer,
+    playback_state,
+)
 
 
 def group_name(room_id: int) -> str:
@@ -86,3 +91,13 @@ def join_request_resolved(room_id: int, request_id: int, user, outcome: str, hos
 def playback_changed(room_id: int, song, playing: bool) -> None:
     """The host loaded a song, or played or paused it (WBS-11.2)."""
     _send(group_name(room_id), {"type": "room.playback", **playback_state(song, playing)})
+
+
+def chat_message(room_id: int, message, *, client_id=None, sender=None) -> None:
+    """A new chat message for everyone in the room (WBS-10.2)."""
+    _send(group_name(room_id), {
+        "type": "room.chat",
+        "message": dict(ChatMessageSerializer(message).data),
+        "client_id": client_id,
+        "sender": sender,
+    })

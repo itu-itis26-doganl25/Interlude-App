@@ -97,3 +97,39 @@ class JoinRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} asks to join {self.room}"
+
+
+class ChatMessage(models.Model):
+    """
+    A message in a room's chat (WBS-10.2). People post text; the server posts
+    system messages (joins, leaves, host changes); song requests (WBS-9.6) use
+    kind "request" with a song and its status. Messages are kept when the room
+    closes and deleted with their author's account (WBS-4.5).
+    """
+
+    class Kind(models.TextChoices):
+        TEXT = "text"
+        SYSTEM = "system"
+        REQUEST = "request"
+
+    MAX_LENGTH = 500
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="messages")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="room_messages",
+    )  # empty for system messages
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.TEXT)
+    text = models.CharField(max_length=MAX_LENGTH, blank=True)
+    song = models.ForeignKey(
+        "catalogue.Song", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )  # requests only (WBS-9.6)
+    request_status = models.CharField(max_length=10, blank=True, default="")  # WBS-9.6
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        indexes = [models.Index(fields=["room", "-id"], name="rooms_chat_room_recent")]
+
+    def __str__(self) -> str:
+        return f"{self.kind} in {self.room}: {self.text[:40]}"

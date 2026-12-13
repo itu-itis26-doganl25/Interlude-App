@@ -1,8 +1,9 @@
 # Rooms
 
 Owner: D (Kağan Temur). Listening rooms: the REST API (WBS-9.1), access and
-capacity (WBS-9.3) and the room WebSocket for presence (WBS-10.1). Chat (WBS-10.2), song requests (WBS-9.6) and
-moderation (WBS-10.5) will use the same socket. Room **audio** is not here: it
+capacity (WBS-9.3), the room WebSocket for presence (WBS-10.1) and chat
+(WBS-10.2). Song requests (WBS-9.6) and moderation (WBS-10.5) will use the
+same socket. Room **audio** is not here: it
 comes from the Go media server (`src/server`, ADR 0001).
 Requirements: FR-26–FR-29, FR-49–FR-51, FR-57, FR-65, NFR-13. Full REST schema: `/api/docs/` (tag `rooms`).
 
@@ -16,6 +17,7 @@ Requirements: FR-26–FR-29, FR-49–FR-51, FR-57, FR-65, NFR-13. Full REST sche
 | POST | `/api/rooms/<id>/join/` | Join `{"invite"?}` (joining a room you are in is harmless) |
 | DELETE | `/api/rooms/<id>/join/` | Withdraw your pending join request |
 | POST | `/api/rooms/<id>/leave/` | Leave; the host role passes to the earliest joiner, the last one out closes the room |
+| GET | `/api/rooms/<id>/messages/?before=<id>` | Older chat messages, newest first, 50 per page (participants only) |
 | POST | `/api/rooms/<id>/media-token/` | A fresh token for the media server (participants only) |
 
 All need a logged-in user. Create and join also return `media`
@@ -90,23 +92,25 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `room.leave` | `{}` | Same as the REST leave; your socket is then closed with 4403. |
 | `join_request.approve` | `{request_id}` | Host only: let the person in (fails with `room_full` if there is no place) |
 | `join_request.decline` | `{request_id}` | Host only: turn the request down |
+| `chat.send` | `{text, client_id?}` | Post to the room chat (participants only); see [Chat](#chat-wbs-102) |
 
 **Server → client**
 
 | type | payload | When |
 |---|---|---|
-| `room.snapshot` | the room page (as `GET /api/rooms/<id>/`), each participant with `online`; for the host also `pending_requests` | First message on every connect and reconnect, and again for a participant who just became host. Replace your whole room state with it. |
+| `room.snapshot` | the room page (as `GET /api/rooms/<id>/`), each participant with `online`, the last 50 chat messages as `recent_messages` (oldest first); for the host also `pending_requests` | First message on every connect and reconnect, and again for a participant who just became host. Replace your whole room state with it. |
 | `participant.joined` | `{user, joined_at, online: false}` | Someone joined over REST (they are not connected yet) |
 | `participant.online` | `{user}` | Someone's first socket opened |
 | `participant.offline` | `{user}` | Someone's last socket closed (they may come back, see below) |
 | `participant.left` | `{user}` | Someone left: explicitly, or by not coming back in time |
 | `host.changed` | `{host}` | Follows `participant.left` when the host left |
 | `room.closed` | `{}` | The last participant left; the socket then closes with 4404 |
+| `chat.message` | `{message}` | A new chat message, yours included |
 | `pong` | `{}` | Reply to `ping` |
 | `join_request.created` | `{request: {id, user, created_at}}` | Host only: someone is waiting |
 | `join_request.resolved` | `{request_id, outcome}` | Host only: drop it from the list. `outcome` is `approved`, `declined` or `cancelled` |
 | `playback.changed` | `{song, playing}` | The host loaded a song, or played or paused it (see Playback) |
-| `error` | `{code, message}` | Your message was not understood (`bad_message`, `unknown_type`) or refused (`not_host`, `not_found`, `room_full`, and the playback codes below); the socket stays open |
+| `error` | `{code, message}` | Your message was not understood (`bad_message`, `unknown_type`) or refused (`not_host`, `not_found`, `room_full`, `message_invalid`, `slow_down`, `not_a_participant`, and the playback codes below); the socket stays open |
 
 `user` and `host` are `{"id": 7, "username": "ayse"}`. You do not get
 `participant.online`/`offline` about yourself.
@@ -200,18 +204,52 @@ media server.
 Not done yet: moving on to the next song when one ends follows the queue
 (WBS-9.6); until then the room stops at the end of the song.
 
+### Chat (WBS-10.2)
+
+A message (in `chat.message`, `recent_messages` and the history endpoint):
+
+```json
+{"id": 41, "kind": "text", "author": {"id": 9, "username": "mert"},
+ "text": "this song!", "song": null, "request_status": null,
+ "created_at": "2026-12-13T18:04:11Z", "client_id": "c-17"}
+```
+
+- **Kinds:** `text` (people), `system` (the server: "mert joined the room",
+  "ayse left the room", "mert is now the host"; `author` is `null`) and
+  `request` (song requests, WBS-9.6: `song` and `request_status` filled in).
+  Whispers come with WBS-10.5.
+- **Sending:** `chat.send` with `text` (trimmed; 1–500 characters, otherwise
+  `error message_invalid`). Everyone in the room, you included, gets
+  `chat.message`. Pass a `client_id` (any string up to 64 characters) to show
+  the message straight away and replace it when yours comes back: only the
+  socket that sent it gets `client_id` back.
+- **Flood limit:** more than `ROOM_CHAT_MAX_MESSAGES` (5) in
+  `ROOM_CHAT_WINDOW_SECONDS` (5) from one socket gets `error slow_down`; the
+  message is not posted.
+- **History:** every snapshot carries the last 50 messages, so a reconnect fills
+  any gap. For older ones, `GET /api/rooms/<id>/messages/` returns
+  `{"results": [...newest first], "next_before": 123}`; pass
+  `?before=<next_before>` for the next page until it is `null`. Participants of
+  open rooms only (404 otherwise); a bad `before` is a 400.
+- People waiting for approval see no chat and cannot post (`not_a_participant`).
+- Messages are kept when the room closes and deleted with their author's account
+  (WBS-4.5). System messages are plain text, so they keep the username they were
+  written with.
+
 ## How it fits together
 
 | File | Role |
 |---|---|
-| `services.py` | Join, leave, capacity and join-request rules (all lock the room row). After the change commits, they announce it to the room (`transaction.on_commit`), so REST and socket clients get the same events. |
+| `services.py` | Join, leave, capacity, join-request and chat rules (membership changes lock the room row). After the change commits, they announce it to the room (`transaction.on_commit`), so REST and socket clients get the same events. |
 | `realtime.py` | Room group name, message envelope, the events services send |
 | `consumers.py` | `RoomConsumer`: access check, snapshot, presence, ping, grace period, playback commands |
 | `playback.py` | Host-only load / play / pause / seek; sends them to the media server (WBS-11.2) |
 | `media.py` | Media tokens for listeners, and `send_control` for playback commands |
+
+| `consumers.py` | `RoomConsumer`: access check, snapshot, presence, ping, grace period, chat and its flood limit |
 | `auth.py` | Session cookie (with origin check) or `?token=` JWT |
 | `routing.py`, `config/asgi.py` | `ws/rooms/<id>/` → `RoomConsumer` |
-| `models.py` | `Room` (with access settings), `RoomParticipant`, `JoinRequest`, and `RoomConnection` (one row per open socket, used for `online`) |
+| `models.py` | `Room` (with access settings), `RoomParticipant`, `JoinRequest`, `ChatMessage`, and `RoomConnection` (one row per open socket, used for `online`) |
 
 ## Running
 
@@ -239,6 +277,9 @@ WebSockets too. In production run the ASGI app: `daphne config.asgi:application`
 tests `test_presence.py`, `test_join_requests.py` and `test_playback.py`
 (through the full ASGI app, with the media server replaced by a recorder);
 `test_media_control.py` tests the real HTTP call against a local server. The race for the last place in `test_access.py` needs PostgreSQL
+
+tests `test_presence.py`, `test_join_requests.py` and `test_chat.py` (through
+the full ASGI app). The race for the last place in `test_access.py` needs PostgreSQL
 (`DATABASE_URL`) and is skipped on SQLite. From `src/backend`, run plain `pytest` (it reads `pytest.ini`), or only
 the room tests with:
 

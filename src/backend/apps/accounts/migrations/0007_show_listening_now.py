@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0004_user_profile_fields'),
+        ('accounts', '0006_user_accounts_user_banned_is_inactive'),
     ]
 
     operations = [

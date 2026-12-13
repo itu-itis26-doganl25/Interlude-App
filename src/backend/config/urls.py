@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/me/friends/", FriendsView.as_view(), name="me-friends"),  # WBS-4.3
     path("api/me/privacy/", PrivacySettingsView.as_view(), name="me-privacy"),  # WBS-10.3
     path("api/playlists/", include("apps.playlists.urls")),  # WBS-8.3
+    path("api/library/", include("apps.library.urls")),  # saved albums/playlists
     # Each app adds its own routes here as it is built, e.g.
     path("api/catalogue/", include("apps.catalogue.urls")),   # WBS-5.1
     path("api/search/", CombinedSearchView.as_view(), name="search"),  # WBS-7.1
@@ -33,6 +34,7 @@ urlpatterns = [
     path("api/analytics/", include("apps.analytics.urls")),  # WBS-12.1 / 12.2
     path("api-auth/", include("rest_framework.urls")),   # login/logout for the browsable API
     # to try 
+    path("api/reports/", include("apps.moderation.urls")),  # WBS-3.3
 ]
 
 if settings.DEBUG:

@@ -56,6 +56,7 @@ def trending(limit: int = TRENDING_LIMIT) -> list[Song]:
     return list(
         Song.objects.filter(is_published=True)
         .select_related("artist", "album")
+        .prefetch_related("genres")
         .annotate(
             weekly_plays=Count(
                 "listening_events", filter=in_window & counted_play("listening_events__")
@@ -91,6 +92,7 @@ def history(user: AbstractBaseUser) -> QuerySet[ListeningEvent]:
             song__in=Song.objects.visible_to(user),
         )
         .select_related("song__artist", "song__album")
+        .prefetch_related("song__genres")
         .order_by("-created_at", "-id")
     )
 
@@ -113,6 +115,7 @@ def new_songs(limit: int = NEW_RELEASES_LIMIT) -> list[Song]:
     return list(
         Song.objects.filter(is_published=True)
         .select_related("artist", "album")
+        .prefetch_related("genres")
         .order_by("-created_at", "-id")[:limit]
     )
 
