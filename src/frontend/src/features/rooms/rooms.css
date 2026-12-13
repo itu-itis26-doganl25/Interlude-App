@@ -434,3 +434,146 @@
 .room-invite-panel .room-error {
   color: #f0aebe;
 }
+
+/* Room chat (WBS-10.2): like the mobile room screen, the chat is the main
+   part of the room; participants sit beside it on wide screens. */
+.room-detail-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.room-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.room-chat {
+  display: grid;
+  gap: 12px;
+}
+
+.room-chat h2 {
+  margin: 0;
+}
+
+.room-chat-earlier {
+  justify-self: center;
+}
+
+.room-chat-log {
+  max-height: 420px;
+  min-height: 160px;
+  overflow-y: auto;
+}
+
+.room-chat-log ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-chat-empty,
+.room-chat-locked {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.room-chat-message {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.room-chat-message strong {
+  color: #d9c6ff;
+  font-size: 12px;
+}
+
+.room-chat-own strong {
+  color: var(--accent);
+}
+
+.room-chat-pending {
+  opacity: .55;
+}
+
+.room-chat-system {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.room-chat-request,
+.room-chat-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+}
+
+.room-chat-request small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.room-chat-song {
+  font-weight: 700;
+}
+
+.room-chat-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.room-chat-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.room-chat-end {
+  height: 0;
+}
+
+.room-chat-notice {
+  margin: 0;
+  color: #ffb4c0;
+  font-size: 12px;
+}
+
+.room-chat-form {
+  display: flex;
+  gap: 10px;
+}
+
+.room-chat-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.room-chat-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .room-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
