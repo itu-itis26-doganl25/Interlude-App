@@ -12,6 +12,8 @@ import { useSession } from '../../auth/SessionContext';
 import { Icon } from '../../components/Icon';
 import { CHAT_PAGE_SIZE, roomsApi } from './api';
 import { RoomChat } from './RoomChat';
+import { SongRequestsPanel } from './SongRequestsPanel';
+import { searchRequestSongs } from './songRequestSearch';
 import type { PendingChatMessage } from './RoomChat';
 import type {
   ChatMessage,
@@ -633,6 +635,15 @@ function RoomDetailContent({
               </p>
             </section>
 
+
+              {isParticipant && (
+                <SongRequestsPanel
+                  messages={messages}
+                  isHost={isHost}
+                  connected={socketStatus === 'connected'}
+                    searchSongs={searchRequestSongs}
+                  />
+              )}
 
               {isParticipant ? (
                 <RoomChat
