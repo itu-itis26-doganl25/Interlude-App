@@ -21,11 +21,13 @@ export const paths = {
   following: '/profile/following',
   userFollowers: '/users/:userId/followers',
   userFollowing: '/users/:userId/following',
-  friends: '/friends',
   user: '/users/:userId',
   musician: '/musicians/:musicianId',
   reportMusician: '/musicians/:musicianId/report',
   dashboard: '/dashboard',
+  studio: '/studio',
+  studioUpload: '/studio/upload',
+  studioEditSong: '/studio/songs/:songId/edit',
   adminReports: '/admin/reports',
 } as const;
 
@@ -40,4 +42,5 @@ export const links = {
   userFollowing: (id: string) => `/users/${encodeURIComponent(id)}/following`,
   reportMusician: (id: string) => `/musicians/${encodeURIComponent(id)}/report`,
   search: (query: string) => `/search?q=${encodeURIComponent(query)}`,
+  studioEditSong: (id: string) => `/studio/songs/${encodeURIComponent(id)}/edit`,
 };
