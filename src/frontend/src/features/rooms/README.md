@@ -17,7 +17,9 @@ room UI integration: B (Lara Doğan). Backend protocol:
 `CreateRoomDialog` has the same frame and behaviour as "Create a playlist"
 (`DialogShell` from `playlists/PlaylistDialogs.tsx`): Esc, × or Cancel close it
 and focus returns to "New room"; on error the typed values stay. Options:
-name, **Private room**, and for private rooms **Auto-approve join requests**.
+name, an optional **Description** (200 characters, with a counter; sent only
+when filled in), **Private room**, and for private rooms **Auto-approve join
+requests**. The description shows under the room title and on room cards.
 On success it opens the new room.
 
 ## Chat (WBS-10.2)
@@ -53,4 +55,5 @@ Use the app's shared button styles, not page-specific ones:
 
 `src/frontend/tests/rooms/`: `RoomIntegration.test.tsx` (list, detail, join,
 leave, private rooms, approval), `RoomDialogs.test.tsx` (the pop-up and
-buttons) and `RoomChat.test.tsx` (chat). Run with `npm test` in `src/frontend`.
+buttons), `RoomChat.test.tsx` (chat) and `RoomDescription.test.tsx` (room
+description). Run with `npm test` in `src/frontend`.

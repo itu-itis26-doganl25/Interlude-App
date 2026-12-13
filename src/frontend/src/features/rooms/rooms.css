@@ -616,3 +616,52 @@
   background: none;
   color: inherit;
 }
+
+/* Optional room description (WBS-9.1) */
+.room-description {
+  max-width: 640px;
+  margin: 0 0 12px;
+  color: #d8d2e8;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.feature-tile .room-description {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.room-dialog-description {
+  position: relative;
+}
+
+.playlist-dialog .room-dialog-description textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px 22px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  color: #f4f2fc;
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.playlist-dialog .room-dialog-description textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.room-dialog-description small {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
