@@ -109,6 +109,23 @@ Module-specific error codes are preserved.
 Validation messages include the affected field names.
 Internal server errors do not expose exception details.
 
+### Account deletion (WBS-4.5, FR-63)
+
+`DELETE /api/auth/me/` with `{"password": "..."}` deletes the signed-in account (204).
+A wrong password returns 400 (`error.fields.password`); admin accounts cannot delete
+themselves (403).
+
+- **Deleted:** follows, likes, saved albums and playlists, own playlists, hosted rooms and
+  their chat, own chat messages, room memberships and join requests. For a musician also
+  their songs and albums, which removes those songs from other users' playlists and history.
+- **Kept, without the user:** listening events (play counts and trends stay correct) and
+  copyright reports the user filed (open complaints are still reviewed).
+- **Files** (avatar, a musician's audio and covers) are deleted from storage after the
+  database change is committed; the user's JWT refresh tokens are blacklisted.
+
+New models that point to `User` must choose `CASCADE` (personal data) or `SET_NULL` (data
+others rely on) with this rule in mind. Details: `apps/accounts/deletion.py`.
+
 ### Client Integration
 
 The shared web API client exposes the HTTP status, stable error code,
