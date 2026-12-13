@@ -246,4 +246,5 @@ def _close(room: Room) -> None:
     room.is_active = False
     room.closed_at = timezone.now()
     room.current_song = None
-    room.save(update_fields=["is_active", "closed_at", "current_song"])
+    room.is_playing = False
+    room.save(update_fields=["is_active", "closed_at", "current_song", "is_playing"])

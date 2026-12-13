@@ -17,6 +17,7 @@ const mediaAudience = "interlude-media"
 type Claims struct {
 	Name                 string `json:"name"` // username, shown in the listener list
 	Room                 int    `json:"room"` // Django room id
+	Role                 string `json:"role"` // "control" for Django's playback commands; empty for listeners
 	jwt.RegisteredClaims        // sub (user id), aud, iat, exp
 }
 

@@ -109,6 +109,19 @@ class RoomWithMediaSerializer(RoomDetailSerializer):
         fields = RoomDetailSerializer.Meta.fields + ["media"]
 
 
+class PlaybackSongSerializer(serializers.ModelSerializer):
+    """The room's current song, as the player bar shows it (WBS-11.2)."""
+
+    class Meta:
+        model = Song
+        fields = ["id", "title", "duration_seconds"]
+        read_only_fields = fields
+
+
+def playback_state(song, playing: bool) -> dict:
+    return {"song": PlaybackSongSerializer(song).data if song else None, "playing": playing}
+
+
 class ChatMessageSerializer(serializers.ModelSerializer):
     """A chat message as clients see it (WBS-10.2)."""
 
