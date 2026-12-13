@@ -11,6 +11,7 @@ DELETE /api/profiles/{user_id}/follow/     unfollow, idempotent, same answer
 GET    /api/profiles/{user_id}/followers/  paginated person cards, newest follow first
 GET    /api/profiles/{user_id}/following/  paginated person cards, newest follow first
 GET    /api/me/friends/                    mutual follows, paginated (config/urls.py)
+
 """
 
 # --- UI ve mobil entegrasyon notları (WBS-4.4 web arayüzü, WBS-14.3 mobil) ---
@@ -50,11 +51,13 @@ from apps.accounts.serializers import UserSerializer
 from apps.catalogue.pagination import CataloguePagination
 
 from . import services
+from .live_status import now_playing
 from .models import Follow
 from .serializers import (
     FollowStateSerializer,
     FriendSerializer,
     PersonCardSerializer,
+    PrivacySettingsSerializer,
     ProfileSerializer,
     ProfileUpdateSerializer,
     person_card,
@@ -141,7 +144,11 @@ class PersonListView(APIView):
     def get(self, request, user_id=None):
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(self.rows(request, user_id), request, view=self)
+        self.prepare(page, request)
         return paginator.get_paginated_response([self.build_card(row, request) for row in page])
+
+    def prepare(self, page, request):
+        """Hook: load anything the cards of this page need, in bulk."""
 
 
 class FollowersView(PersonListView):
@@ -169,7 +176,7 @@ class FollowingView(PersonListView):
 
 
 class FriendsView(PersonListView):
-    """GET /api/me/friends/: mutual follows. `now_playing` stays null until presence exists."""
+    """GET /api/me/friends/: mutual follows, with what each is listening to now (WBS-10.3)."""
 
     person_field = "followee"
 
@@ -180,5 +187,28 @@ class FriendsView(PersonListView):
     def rows(self, request, user_id):
         return services.friends_of(request.user)
 
+    def prepare(self, page, request):
+        self.statuses = now_playing([row.followee for row in page], request)
+
     def build_card(self, row, request) -> dict:
-        return {**super().build_card(row, request), "now_playing": None}
+        return {
+            **super().build_card(row, request),
+            "now_playing": self.statuses[row.followee_id],
+        }
+
+
+class PrivacySettingsView(APIView):
+    """GET/PATCH /api/me/privacy/: the "Show Listening now" setting (WBS-10.3)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses=PrivacySettingsSerializer)
+    def get(self, request):
+        return Response(PrivacySettingsSerializer(request.user).data)
+
+    @extend_schema(request=PrivacySettingsSerializer, responses=PrivacySettingsSerializer)
+    def patch(self, request):
+        serializer = PrivacySettingsSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
