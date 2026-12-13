@@ -10,6 +10,7 @@ import { FormField } from '../auth/FormField';
 import { getMyProfile, updateMyProfile } from './api';
 import type { Profile, ProfileLink, ProfileUpdate } from './api';
 import { Avatar } from './Avatar';
+import { ErrorState, LoadingState } from '../catalogue/shared';
 
 const MAX_BIO = 160;
 const MAX_LINKS = 5;
@@ -48,6 +49,7 @@ function serverErrors(error: unknown): { fields: EditErrors; form: string | null
 export function EditProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,16 +63,24 @@ export function EditProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
-  if (loadFailed) {
-    return <p className="profile-status" role="alert">Your profile could not be loaded. Please try again.</p>;
+  function retry() {
+    setLoadFailed(false);
+    setAttempt((count) => count + 1);
   }
-  if (!profile) {
-    return <p className="profile-status" role="status">Loading profile…</p>;
-  }
-  // The form starts only once the profile is here, so its fields can start from the real values.
-  return <EditProfileForm profile={profile} />;
+
+      return (
+    <section className="page-container cat-page" aria-labelledby="edit-title">
+      <div className="page-eyebrow"><span className="eyebrow-line" />YOUR SPACE</div>
+      <h1 id="edit-title" className="page-heading">Edit profile</h1>
+      <p className="page-lede">Choose how other listeners see you.</p>
+      {loadFailed && <ErrorState message="Your profile could not be loaded." onRetry={retry} />}
+      {!loadFailed && !profile && <LoadingState label="Loading profile…" />}
+      {/* The form starts only once the profile is here, so its fields start from the real values. */}
+      {profile && <EditProfileForm profile={profile} />}
+    </section>
+  );
 }
 
 function EditProfileForm({ profile }: { profile: Profile }) {
@@ -145,56 +155,59 @@ function EditProfileForm({ profile }: { profile: Profile }) {
     }
   }
 
-  return (
-    <section className="page-container" aria-labelledby="edit-title">
-      <h1 id="edit-title" className="page-heading">Edit profile</h1>
+    return (
+    <>
       {formError && <p className="auth-banner auth-banner-error" role="alert">{formError}</p>}
 
       <form className="profile-edit-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-        <fieldset className="profile-edit-avatar">
-          <legend>Profile picture</legend>
-          <Avatar person={shown} size="large" />
-          <div className="profile-edit-avatar-actions">
-            <label className="button button-ghost">
-              Choose a picture
-              <input type="file" accept={AVATAR_TYPES} className="visually-hidden" onChange={handleAvatarChange} />
-            </label>
-            {shown.avatar_url && (
-              <button type="button" className="profile-edit-link-button" onClick={handleRemoveAvatar}>
-                Remove picture
-              </button>
-            )}
-            <small>JPEG, PNG or WebP.</small>
+        <section className="profile-edit-section" aria-labelledby="edit-picture-title">
+          <h2 id="edit-picture-title">Profile picture</h2>
+          <div className="profile-edit-avatar">
+            <Avatar person={shown} size="large" />
+            <div className="profile-edit-avatar-actions">
+              <label className="button button-ghost">
+                Choose a picture
+                <input type="file" accept={AVATAR_TYPES} className="visually-hidden" onChange={handleAvatarChange} />
+              </label>
+              {shown.avatar_url && (
+                <button type="button" className="profile-edit-link-button" onClick={handleRemoveAvatar}>
+                  Remove picture
+                </button>
+              )}
+              <small>JPEG, PNG or WebP.</small>
+            </div>
           </div>
           {errors.avatar && <p className="auth-field-error">{errors.avatar}</p>}
-        </fieldset>
+        </section>
 
-        <FormField
-          id="edit-display-name"
-          label="Display name"
-          autoComplete="nickname"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          error={errors.display_name}
-        />
-
-        <div className="auth-field">
-          <label htmlFor="edit-bio">Bio</label>
-          <textarea
-            id="edit-bio"
-            rows={3}
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-            aria-invalid={errors.bio ? true : undefined}
-            aria-describedby="edit-bio-count"
+        <section className="profile-edit-section" aria-labelledby="edit-about-title">
+          <h2 id="edit-about-title">About you</h2>
+          <FormField
+            id="edit-display-name"
+            label="Display name"
+            autoComplete="nickname"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            error={errors.display_name}
           />
-          <small id="edit-bio-count" className="profile-edit-count">{bio.length}/{MAX_BIO}</small>
-          {errors.bio && <p className="auth-field-error">{errors.bio}</p>}
-        </div>
+          <div className="auth-field">
+            <label htmlFor="edit-bio">Bio</label>
+            <textarea
+              id="edit-bio"
+              rows={3}
+              value={bio}
+              onChange={(event) => setBio(event.target.value)}
+              aria-invalid={errors.bio ? true : undefined}
+              aria-describedby="edit-bio-count"
+            />
+            <small id="edit-bio-count" className="profile-edit-count">{bio.length}/{MAX_BIO}</small>
+            {errors.bio && <p className="auth-field-error">{errors.bio}</p>}
+          </div>
+        </section>
 
         {isMusician && (
-          <fieldset className="profile-edit-links">
-            <legend>Links</legend>
+          <section className="profile-edit-section" aria-labelledby="edit-links-title">
+            <h2 id="edit-links-title">Links</h2>
             {links.map((link, index) => (
               // The inputs are controlled, so their values follow the list even with index keys.
               <div key={index} className="profile-edit-link">
@@ -231,7 +244,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
               </button>
             )}
             {errors.links && <p className="auth-field-error">{errors.links}</p>}
-          </fieldset>
+          </section>
         )}
 
         <div className="profile-edit-actions">
@@ -241,6 +254,6 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           <Link to={paths.profile} className="button button-ghost">Cancel</Link>
         </div>
       </form>
-    </section>
+    </>
   );
 }

@@ -3,9 +3,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
+import { releaseYear } from '../catalogue/format';
+import {
+  Cover, EmptyState, ErrorState, LoadingState, SongList, SongRow,
+} from '../catalogue/shared';
+import type { SongRowData } from '../catalogue/shared';
 import { PublicPlaylists } from '../playlists/PublicPlaylists';
 import { getMyProfile, getProfile, isMusicianProfile } from './api';
-import type { AlbumCard, ListenerProfile, MusicianProfile, PopularSong, Profile, SongCard } from './api';
+import type { AlbumCard, ListenerProfile, MusicianProfile, Profile, SongCard } from './api';
 import { Avatar } from './Avatar';
 import { FollowButton } from './FollowButton';
 import { PersonRow } from './PersonRow';
@@ -22,9 +27,17 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
-function formatDuration(seconds: number | null): string {
-  if (seconds === null) return '';
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+function toSongRow(song: SongCard): SongRowData {
+  return {
+    id: song.id,
+    title: song.title,
+    artist: { id: song.artist.id, username: song.artist.username },
+    album: song.album?.id ?? null,
+    album_title: song.album?.title ?? null,
+    genres: [],
+    cover: song.cover,
+    duration_seconds: song.duration_seconds,
+  };
 }
 
 /** /profile shows the signed-in user; /users/:userId and /musicians/:musicianId show anyone. */
@@ -39,6 +52,7 @@ export function ProfilePage() {
 
 function ProfileView({ id, saved }: { id: string | undefined; saved: boolean }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,17 +67,28 @@ function ProfileView({ id, saved }: { id: string | undefined; saved: boolean }) 
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, attempt]);
 
   if (state.status === 'loading') {
-    return <p className="profile-status" role="status">Loading profile…</p>;
+    return <section className="page-container cat-page"><LoadingState label="Loading profile…" /></section>;
   }
   if (state.status === 'error') {
-    return <p className="profile-status" role="alert">The profile could not be loaded. Please try again.</p>;
+    return (
+      <section className="page-container cat-page">
+        <ErrorState
+          message="The profile could not be loaded."
+          onRetry={() => {
+            setState({ status: 'loading' });
+            setAttempt((count) => count + 1);
+          }}
+        />
+      </section>
+    );
   }
   if (state.status === 'not-found') {
     return (
-      <section className="page-container">
+      <section className="page-container cat-page">
+        <div className="page-eyebrow"><span className="eyebrow-line" />PROFILE</div>
         <h1 className="page-heading">Profile not found</h1>
         <p className="page-lede">This account does not exist or is no longer active.</p>
         <Link className="text-link" to={paths.home}>Back to home</Link>
@@ -80,7 +105,7 @@ function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean })
   const [following, setFollowing] = useState(profile.following_count);
 
   return (
-    <section className="page-container profile" aria-labelledby="profile-name">
+    <section className="page-container cat-page" aria-labelledby="profile-name">
       {saved && profile.is_me && (
         <p className="auth-banner auth-banner-success" role="status">Your profile was saved.</p>
       )}
@@ -96,7 +121,9 @@ function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean })
               if (count === undefined) setFollowing((current) => current + (isFollowing ? 1 : -1));
             }} />
         )}
-      <PublicPlaylists userId={profile.user.id} />
+       <div className="profile-section">
+        <PublicPlaylists userId={profile.user.id} />
+      </div>
     </section>
   );
 }
@@ -114,17 +141,21 @@ function ProfileHeader({ profile, followers, following, onFollowChange }: {
   const followersPath = profile.is_me ? paths.followers : links.userFollowers(String(user.id));
   const followingPath = profile.is_me ? paths.following : links.userFollowing(String(user.id));
   return (
-    <header className="profile-header">
-      <Avatar person={user} size="large" />
-      <div className="profile-header-text">
+    <header className="cat-hero profile-hero">
+      <Avatar person={user} size="xl" />
+      <div className="cat-hero-main">
         <div className="page-eyebrow"><span className="eyebrow-line" />{ROLE_LABELS[user.role]}</div>
-        <h1 id="profile-name" className="profile-name">{user.display_name || user.username}</h1>
-        <p className="profile-username">@{user.username}</p>
-        <p className="profile-counts">
+        <h1 id="profile-name" className="page-heading cat-hero-title">
+          {user.display_name || user.username}
+        </h1>
+        <p className="cat-hero-meta">
+          <span className="profile-username">@{user.username}</span>
+          <span aria-hidden="true"> · </span>
           <Link to={followersPath}>{plural(followers, 'follower')}</Link>
+          <span aria-hidden="true"> · </span>
           <Link to={followingPath}>{`${following} following`}</Link>
         </p>
-        {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+        {profile.bio && <p className="cat-description">{profile.bio}</p>}
         {profile.links.length > 0 && (
           <ul className="profile-links">
             {profile.links.map((link) => (
@@ -134,7 +165,7 @@ function ProfileHeader({ profile, followers, following, onFollowChange }: {
             ))}
           </ul>
         )}
-        <div className="profile-actions">
+        <div className="cat-hero-actions">
           {profile.is_me && (
             <Link to={paths.editProfile} className="button button-primary">Edit profile</Link>
           )}
@@ -162,8 +193,8 @@ function ListenerSections({ profile, onArtistFollowChange }: {
       <section className="profile-section" aria-labelledby="recent-title">
         <h2 id="recent-title">Recently played</h2>
         {profile.recently_played.length > 0
-          ? <SongList songs={profile.recently_played} subtitle="artist" />
-          : <p className="profile-empty">Nothing played yet.</p>}
+          ? <ProfileSongs songs={profile.recently_played} label="Recently played" />
+          : <EmptyState>Nothing played yet.</EmptyState>}
       </section>
       {profile.followed_artists.length > 0 && (
         <section className="profile-section" aria-labelledby="artists-title">
@@ -187,7 +218,7 @@ function MusicianSections({ profile }: { profile: MusicianProfile }) {
   if (profile.popular_songs.length === 0 && profile.albums.length === 0) {
     return (
       <section className="profile-section">
-        <p className="profile-empty">No releases yet.</p>
+        <EmptyState>No releases yet.</EmptyState>
       </section>
     );
   }
@@ -196,7 +227,7 @@ function MusicianSections({ profile }: { profile: MusicianProfile }) {
       {profile.popular_songs.length > 0 && (
         <section className="profile-section" aria-labelledby="popular-title">
           <h2 id="popular-title">Popular songs</h2>
-          <SongList songs={profile.popular_songs} subtitle="album" />
+          <ProfileSongs songs={profile.popular_songs} label="Popular songs" />
         </section>
       )}
       {profile.albums.length > 0 && (
@@ -209,45 +240,24 @@ function MusicianSections({ profile }: { profile: MusicianProfile }) {
   );
 }
 
-function SongList({ songs, subtitle }: { songs: (SongCard | PopularSong)[]; subtitle: 'artist' | 'album' }) {
+function ProfileSongs({ songs, label }: { songs: SongCard[]; label: string }) {
   return (
-    <ol className="profile-songs">
-      {songs.map((song, index) => (
-        <li key={song.id} className="profile-song">
-          <span className="profile-song-index">{index + 1}</span>
-          {song.cover
-            ? <img className="profile-song-cover" src={song.cover} alt="" />
-            : <span className="profile-song-cover" aria-hidden="true" />}
-          <span className="profile-song-title">
-            <Link to={links.track(String(song.id))}>{song.title}</Link>
-            <small>
-              {subtitle === 'artist'
-                ? song.artist.display_name || song.artist.username
-                : song.album?.title ?? 'Single'}
-            </small>
-          </span>
-          {'play_count' in song && <span className="profile-song-plays">{plural(song.play_count, 'play')}</span>}
-          <span className="profile-song-duration">{formatDuration(song.duration_seconds)}</span>
-        </li>
-      ))}
-    </ol>
+    <SongList label={label}>
+      {songs.map((song) => <SongRow key={song.id} song={toSongRow(song)} />)}
+    </SongList>
   );
 }
 
 function AlbumGrid({ albums }: { albums: AlbumCard[] }) {
   return (
-    <ul className="profile-albums">
+    <div className="cat-album-grid">
       {albums.map((album) => (
-        <li key={album.id}>
-          <Link to={links.album(String(album.id))} className="profile-album">
-            {album.cover
-              ? <img src={album.cover} alt="" />
-              : <span className="profile-album-art" aria-hidden="true" />}
-            <strong>{album.title}</strong>
-            {album.release_date && <small>{album.release_date.slice(0, 4)}</small>}
-          </Link>
-        </li>
+        <article key={album.id} className="cat-album-card">
+          <Cover src={album.cover} icon="disc" size="lg" />
+          <Link className="cat-album-title" to={links.album(String(album.id))}>{album.title}</Link>
+          {album.release_date && <span className="cat-muted">{releaseYear(album.release_date)}</span>}
+        </article>
       ))}
-    </ul>
+    </div>
   );
 }
