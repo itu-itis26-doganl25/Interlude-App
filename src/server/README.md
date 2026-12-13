@@ -5,10 +5,12 @@ the host controls play / pause / seek for everyone. It started as the WBS-11.1
 spike ([issue #20](https://github.com/itu-itis26-doganl25/Interlude-App/issues/20));
 the decision and measurements are in [ADR 0001](../../docs/adr/0001-room-audio.md).
 
-Each Django room gets its own stream. To connect, a participant needs the
-short-lived media token Django returns when they create or join the room
-(WBS-9.1, [issue #21](https://github.com/itu-itis26-doganl25/Interlude-App/issues/21)).
-Synchronized playback hardening, host-only control and TURN come in WBS-11.2.
+Each Django room gets its own stream and its own song. To connect, a
+participant needs the short-lived media token Django returns when they create
+or join the room (WBS-9.1, [issue #21](https://github.com/itu-itis26-doganl25/Interlude-App/issues/21)).
+Only Django controls playback (WBS-11.2): the host sends commands on the room
+WebSocket, Django checks they are the host and sends them here with a control
+token (see [rooms README](../backend/apps/rooms/README.md#playback-wbs-112-fr-32fr-34)).
 
 ## Run
 
@@ -22,7 +24,8 @@ go run . -dev                          # streams a generated beep track
 go run . -dev -track ~/Music/song.mp3  # or any file ffmpeg can read
 ```
 
-`-dev` skips token checks, so anyone can join any room: local testing only.
+`-dev` skips token checks, so anyone can join any room and control it from
+the host page: local testing only. Every room starts with the `-track` file.
 The server prints the URLs:
 
 - Host: http://localhost:8080/host.html?room=1 — play, pause, seek, and the listener table
@@ -44,7 +47,9 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
   MEDIA_SERVER_SECRET=... MEDIA_ALLOWED_ORIGINS=http://localhost:8000 go run .
   ```
 
-Without a secret and without `-dev` the server refuses to start.
+Without a secret and without `-dev` the server refuses to start. Rooms start
+with nothing loaded; Django loads each room's song when the host picks one
+(`playback.load` on the room socket). `-track` still preloads a file if given.
 `MEDIA_ALLOWED_ORIGINS` lists the sites whose pages may call the media server
 from the browser (the Django site), comma-separated.
 
@@ -69,6 +74,24 @@ An HS256 JWT signed by Django (`apps/rooms/media.py`) and checked here (`auth.go
 Send it as `Authorization: Bearer <token>`. No or invalid token → 401, a token
 for another room → 403.
 
+### Control token and commands
+
+`POST /rooms/{room}/control` needs a token with `"role": "control"`, which only
+Django issues (`media.send_control`, 30 seconds, `sub` is `django`); a listener
+token gets 403. The reply is the room state.
+
+| Command | Fields | |
+|---|---|---|
+| `load` | `url`, `song {id, title}`, `duration` (s, 0 = measure with ffprobe), `play` | Replace the song, rewind to 0, start if `play` |
+| `play` | `url` (optional, fresh) | Resume; 409 if nothing is loaded |
+| `pause` | | Pause (harmless if nothing is loaded) |
+| `seek` | `position` (s), `url` (optional, fresh) | Jump; 409 if nothing is loaded |
+
+`url` must be `http(s)`: Django's stream URL, which expires, so play and seek
+bring a fresh one. ffmpeg reads it with reconnects. The state on the data
+channel now has `song` (null until loaded), and `track` is the song title,
+never the signed URL. When the song ends the room stops at 0.
+
 The beep track beeps once a second, with a higher beep every 10th second, so you
 can hear whether listeners line up. It's generated into `testdata/` on first run.
 
@@ -79,7 +102,9 @@ go test -race -cover ./...
 ```
 
 Needs ffmpeg; the player and streaming tests skip without it. They cover the
-drift-target logic, play / pause / seek / end of track, and an end-to-end test
+drift-target logic, play / pause / seek / end of track, control tokens and
+commands (`control_test.go`: load by URL, fresh URLs on play and seek, unknown
+length measured, listener tokens refused), and an end-to-end test
 where Go WebRTC clients join with a token, receive Opus audio (including a late
 joiner, FR-33), stop receiving on pause, and don't hear other rooms. Token
 checks are tested against a token signed by PyJWT, the way Django signs them.
@@ -88,12 +113,12 @@ checks are tested against a token signed by PyJWT, the way Django signs them.
 
 | File | What it does |
 |---|---|
-| `main.go` | HTTP server: serves `web/`, and per room `POST /rooms/{room}/offer` (WebRTC handshake), `POST /rooms/{room}/control` (host commands), `GET /rooms/{room}/state` |
+| `main.go` | HTTP server: serves `web/`, and per room `POST /rooms/{room}/offer` (WebRTC handshake), `POST /rooms/{room}/control` (playback commands from Django, control token only), `GET /rooms/{room}/state` |
 | `auth.go` | Checks the media token from Django |
 | `cors.go` | Lets the Django site's pages call the room routes from the browser |
 | `rooms.go` | One `Room` per Django room id; opens on first connect, closes after a minute empty |
 | `room.go` | The room: one shared Opus track, connected listeners, playback state, drift calculation |
-| `player.go` | Play / pause / seek; runs ffmpeg and writes 20 ms Opus frames to the track in real time |
+| `player.go` | Load / play / pause / seek; runs ffmpeg (on a file or stream URL) and writes 20 ms Opus frames to the track in real time |
 | `web/client.js` | Browser side: offer/answer, plays the audio, measures delay with `getStats()` |
 
 The track is encoded **once** per room and the same packets go to every listener,
@@ -125,8 +150,7 @@ the real room UI (WBS-9.2) will connect the same way.
 
 ## Not done yet
 
-- Every room streams the `-track` file; playing the room's chosen song comes with WBS-11.2.
-- Any participant can play / pause / seek; host-only control is FR-34 (WBS-11.2).
-- TURN (strict networks) and deployment (WBS-11.2).
+- Moving on to the next song when one ends follows the queue (WBS-9.6).
+- TURN (strict networks) and deployment (WBS-11.2, with B).
 
 Pages are embedded in the binary, so restart `go run .` after editing `web/`.

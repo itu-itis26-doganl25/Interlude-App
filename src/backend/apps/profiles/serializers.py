@@ -64,7 +64,7 @@ class FollowStateSerializer(serializers.Serializer):
 
 
 class FriendSerializer(PersonCardSerializer):
-    """A friend: a person card plus what they are playing (always null for now)."""
+    """A friend: a person card plus what they are listening to now (WBS-10.3)."""
 
     now_playing = serializers.JSONField(allow_null=True, read_only=True)
 
@@ -136,6 +136,12 @@ class ProfileSerializer(serializers.Serializer):
         data["follower_count"] = services.follower_count(user)
         data["following_count"] = services.following_count(user)
         data["is_following"] = services.is_following(viewer, user)
+        # Friends only (WBS-10.3); null for everyone else, including yourself.
+        from .live_status import are_friends, now_playing
+
+        data["now_playing"] = (
+            now_playing([user], ctx["request"])[user.pk] if are_friends(viewer, user) else None
+        )
         if user.role == Role.MUSICIAN:
             data["popular_songs"] = PopularSongSerializer(
                 services.popular_songs(user), many=True, context=ctx
@@ -252,3 +258,15 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     def to_representation(self, user):
         # The app replaces its stored user with this (contract: "returns the user").
         return UserSerializer(user, context=self.context).data
+
+
+class PrivacySettingsSerializer(serializers.Serializer):
+    """GET/PATCH /api/me/privacy/: what others may see (WBS-10.3)."""
+
+    show_listening_now = serializers.BooleanField()
+
+    def update(self, user, validated_data):
+        for field, value in validated_data.items():
+            setattr(user, field, value)
+        user.save(update_fields=list(validated_data))
+        return user

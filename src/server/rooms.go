@@ -24,9 +24,12 @@ type roomEntry struct {
 	lastUsed time.Time // last request for this room; a joiner may be mid-handshake
 }
 
-// NewRooms checks the track once up front. Every room streams this track for
-// now; picking each room's song comes with synchronized playback (WBS-11.2).
+// NewRooms opens rooms with nothing loaded (trackPath "": Django loads each
+// room's song, WBS-11.2), or with trackPath already loaded (-dev mode).
 func NewRooms(trackPath string) (*Rooms, error) {
+	if trackPath == "" {
+		return &Rooms{rooms: map[int]*roomEntry{}}, nil
+	}
 	duration, err := probeDuration(trackPath)
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", trackPath, err)

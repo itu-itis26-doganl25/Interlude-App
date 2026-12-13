@@ -25,6 +25,9 @@ env = environ.Env(
     MEDIA_SERVER_URL=(str, "http://localhost:8080"),
     MEDIA_SERVER_SECRET=(str, ""),
     MEDIA_TOKEN_TTL_SECONDS=(int, 120),
+    MEDIA_SERVER_INTERNAL_URL=(str, ""),
+    MEDIA_CONTROL_TIMEOUT_SECONDS=(float, 3),
+    BACKEND_BASE_URL=(str, "http://localhost:8000"),
     REDIS_URL=(str, ""),
     ROOM_RECONNECT_GRACE_SECONDS=(float, 30),
     ROOM_CAPACITY=(int, 10),
@@ -179,6 +182,14 @@ SIMPLE_JWT = {
 MEDIA_SERVER_URL = env("MEDIA_SERVER_URL")
 MEDIA_SERVER_SECRET = env("MEDIA_SERVER_SECRET")
 MEDIA_TOKEN_TTL_SECONDS = env("MEDIA_TOKEN_TTL_SECONDS")
+# Room playback (WBS-11.2): Django sends the host's commands to the media
+# server. MEDIA_SERVER_INTERNAL_URL is an optional private address for that
+# (e.g. inside the Azure network); otherwise MEDIA_SERVER_URL is used.
+MEDIA_SERVER_INTERNAL_URL = env("MEDIA_SERVER_INTERNAL_URL")
+MEDIA_CONTROL_TIMEOUT_SECONDS = env("MEDIA_CONTROL_TIMEOUT_SECONDS")
+# Where the media server can download audio stored on this server's disk (local
+# development). With Azure Blob Storage, stream URLs are absolute already.
+BACKEND_BASE_URL = env("BACKEND_BASE_URL")
 
 # --------------------------------------------------------------------------
 # Room WebSockets (WBS-10.1): ws/rooms/<id>/ for presence, later chat.

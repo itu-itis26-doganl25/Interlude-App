@@ -109,7 +109,8 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `pong` | `{}` | Reply to `ping` |
 | `join_request.created` | `{request: {id, user, created_at}}` | Host only: someone is waiting |
 | `join_request.resolved` | `{request_id, outcome}` | Host only: drop it from the list. `outcome` is `approved`, `declined` or `cancelled` |
-| `error` | `{code, message}` | Your message was not understood (`bad_message`, `unknown_type`) or refused (`not_host`, `not_found`, `room_full`, `message_invalid`, `slow_down`, `not_a_participant`); the socket stays open |
+| `playback.changed` | `{song, playing}` | The host loaded a song, or played or paused it (see Playback) |
+| `error` | `{code, message}` | Your message was not understood (`bad_message`, `unknown_type`) or refused (`not_host`, `not_found`, `room_full`, `message_invalid`, `slow_down`, `not_a_participant`, and the playback codes below); the socket stays open |
 
 `user` and `host` are `{"id": 7, "username": "ayse"}`. You do not get
 `participant.online`/`offline` about yourself.
@@ -154,6 +155,55 @@ requests in their fresh snapshot; if the room closes, every waiting person is de
 - If they do not, they **leave** exactly as with the REST leave: the host role
   passes to the earliest joiner and the last one out closes the room.
 
+### Playback (WBS-11.2, FR-32–FR-34)
+
+The host controls the room's audio on this socket. Django checks that the
+sender is the current host (FR-34) and that the song can be played, then sends
+the command to the Go media server (`src/server`), which streams the audio to
+every listener over WebRTC.
+
+| Client sends | Payload | Effect |
+|---|---|---|
+| `playback.load` | `{song_id}` | Make this the room's song and start it from the beginning |
+| `playback.play` | `{}` | Resume where it was paused |
+| `playback.pause` | `{}` | Pause for everyone |
+| `playback.seek` | `{position}` | Jump to `position` seconds |
+
+Load, play and pause are announced to everyone as
+`playback.changed {"song": {"id", "title", "duration_seconds"} | null, "playing"}`,
+and the snapshot has the same object as `playback`. **Seek is not announced
+here**, and neither is the position: both travel on the media server's data
+channel, which every listener already receives (ADR 0001).
+
+| Error code | When |
+|---|---|
+| `not_host` | Someone other than the current host sent a playback command |
+| `song_unavailable` | The song doesn't exist, isn't published, or has no audio |
+| `nothing_loaded` | Play, pause or seek before a song was loaded |
+| `message_invalid` | Seek position is not a number from 0 to the song's length |
+| `media_unavailable` | The media server is not configured, not reachable, or refused the command |
+
+If the media server fails, nothing changes in the room and only the host gets
+the error. When the host leaves, the new host takes over the controls; when
+the room closes, its song is cleared.
+
+**Django → media server.** `media.send_control` posts the command to
+`{MEDIA_SERVER_INTERNAL_URL or MEDIA_SERVER_URL}/rooms/{id}/control` with a
+30-second token whose `role` is `control` (listeners' tokens have no role, so
+the media server refuses them on this route). Load, play and seek include a
+fresh stream URL (WBS-8.1), because stream URLs expire. With local file storage
+the URL is built from `BACKEND_BASE_URL`, which must be reachable from the
+media server.
+
+| Setting | Default | |
+|---|---|---|
+| `MEDIA_SERVER_INTERNAL_URL` | empty | Private address of the media server for these calls (e.g. inside Azure); falls back to `MEDIA_SERVER_URL` |
+| `MEDIA_CONTROL_TIMEOUT_SECONDS` | `3` | How long to wait for the media server |
+| `BACKEND_BASE_URL` | `http://localhost:8000` | Where the media server downloads locally stored audio |
+
+Not done yet: moving on to the next song when one ends follows the queue
+(WBS-9.6); until then the room stops at the end of the song.
+
 ### Chat (WBS-10.2)
 
 A message (in `chat.message`, `recent_messages` and the history endpoint):
@@ -192,6 +242,10 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
 |---|---|
 | `services.py` | Join, leave, capacity, join-request and chat rules (membership changes lock the room row). After the change commits, they announce it to the room (`transaction.on_commit`), so REST and socket clients get the same events. |
 | `realtime.py` | Room group name, message envelope, the events services send |
+| `consumers.py` | `RoomConsumer`: access check, snapshot, presence, ping, grace period, playback commands |
+| `playback.py` | Host-only load / play / pause / seek; sends them to the media server (WBS-11.2) |
+| `media.py` | Media tokens for listeners, and `send_control` for playback commands |
+
 | `consumers.py` | `RoomConsumer`: access check, snapshot, presence, ping, grace period, chat and its flood limit |
 | `auth.py` | Session cookie (with origin check) or `?token=` JWT |
 | `routing.py`, `config/asgi.py` | `ws/rooms/<id>/` → `RoomConsumer` |
@@ -220,6 +274,10 @@ WebSockets too. In production run the ASGI app: `daphne config.asgi:application`
 
 `tests/backend/rooms/`: `test_room_api.py`, `test_services.py`,
 `test_media_token.py`, `test_access.py` (WBS-9.3 over REST), and the WebSocket
+tests `test_presence.py`, `test_join_requests.py` and `test_playback.py`
+(through the full ASGI app, with the media server replaced by a recorder);
+`test_media_control.py` tests the real HTTP call against a local server. The race for the last place in `test_access.py` needs PostgreSQL
+
 tests `test_presence.py`, `test_join_requests.py` and `test_chat.py` (through
 the full ASGI app). The race for the last place in `test_access.py` needs PostgreSQL
 (`DATABASE_URL`) and is skipped on SQLite. From `src/backend`, run plain `pytest` (it reads `pytest.ini`), or only

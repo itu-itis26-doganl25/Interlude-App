@@ -40,10 +40,11 @@ const (
 // Room is one listening room: a single audio track shared by every listener,
 // plus the playback state the host controls. Rooms (rooms.go) keeps one per room id.
 type Room struct {
-	api       *webrtc.API
-	track     *webrtc.TrackLocalStaticSample // encoded once, sent to every listener
-	trackPath string
-	duration  time.Duration
+	api      *webrtc.API
+	track    *webrtc.TrackLocalStaticSample // encoded once, sent to every listener
+	source   string                         // what ffmpeg reads: a stream URL from Django, or a file in -dev mode
+	duration time.Duration                  // of the source
+	song     *Song                          // the room's song as Django described it; nil in -dev mode
 
 	control sync.Mutex // serializes play/pause/seek so they never overlap
 
@@ -67,7 +68,17 @@ type Peer struct {
 	needMs  *float64            // the smallest delay it could manage by itself
 }
 
+// Song identifies the room's current song (Django's id and title).
+type Song struct {
+	ID    int    `json:"id"`
+	Title string `json:"title"`
+}
+
+// NewRoom opens a room streaming trackPath, or with nothing loaded if it is "".
 func NewRoom(trackPath string) (*Room, error) {
+	if trackPath == "" {
+		return newRoom("", 0)
+	}
 	duration, err := probeDuration(trackPath)
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", trackPath, err)
@@ -96,11 +107,11 @@ func newRoom(trackPath string, duration time.Duration) (*Room, error) {
 	}
 
 	return &Room{
-		api:       webrtc.NewAPI(webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(registry)),
-		track:     track,
-		trackPath: trackPath,
-		duration:  duration,
-		peers:     map[*Peer]struct{}{},
+		api:      webrtc.NewAPI(webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(registry)),
+		track:    track,
+		source:   trackPath,
+		duration: duration,
+		peers:    map[*Peer]struct{}{},
 	}, nil
 }
 
@@ -208,28 +219,76 @@ func (r *Room) removePeer(p *Peer) {
 }
 
 // HandleControl applies a host command: {"action": "play" | "pause" | "seek", "position": seconds}.
+// HandleControl runs a playback command from Django (or the -dev host page).
+// Commands that open the audio may carry a fresh stream URL, because Django's
+// stream URLs expire.
 func (r *Room) HandleControl(w http.ResponseWriter, req *http.Request) {
 	var cmd struct {
 		Action   string  `json:"action"`
-		Position float64 `json:"position"`
+		Position float64 `json:"position"` // seconds, for seek
+		URL      string  `json:"url"`      // stream URL: required for load, optional for play/seek
+		Song     *Song   `json:"song"`     // load
+		Duration float64 `json:"duration"` // load: seconds, 0 if unknown
+		Play     bool    `json:"play"`     // load: start right away
 	}
 	if err := json.NewDecoder(req.Body).Decode(&cmd); err != nil {
 		http.Error(w, "invalid command", http.StatusBadRequest)
 		return
 	}
+	if cmd.URL != "" && !isHTTP(cmd.URL) {
+		http.Error(w, "url must be http(s)", http.StatusBadRequest)
+		return
+	}
 	switch cmd.Action {
-	case "play":
-		r.Play()
+	case "load":
+		if cmd.URL == "" {
+			http.Error(w, "load needs a url", http.StatusBadRequest)
+			return
+		}
+		duration := time.Duration(cmd.Duration * float64(time.Second))
+		if err := r.Load(cmd.URL, duration, cmd.Song, cmd.Play); err != nil {
+			log.Printf("load: %v", err)
+			http.Error(w, "could not open the song", http.StatusBadGateway)
+			return
+		}
+	case "play", "seek":
+		if !r.loaded() {
+			http.Error(w, "nothing loaded", http.StatusConflict)
+			return
+		}
+		if cmd.URL != "" {
+			r.setSource(cmd.URL)
+		}
+		if cmd.Action == "play" {
+			r.Play() //nolint:errcheck // loaded() was checked above
+		} else {
+			r.Seek(time.Duration(cmd.Position * float64(time.Second)))
+		}
 	case "pause":
 		r.Pause()
-	case "seek":
-		r.Seek(time.Duration(cmd.Position * float64(time.Second)))
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 		return
 	}
-	log.Printf("host: %s", cmd.Action)
+	log.Printf("control: %s", cmd.Action)
 	writeJSON(w, r.State())
+}
+
+func isHTTP(s string) bool {
+	return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://")
+}
+
+// trackName is shown to listeners: the song title, or the file name in -dev
+// mode. Never the stream URL, which carries a signature. Caller holds r.mu.
+func (r *Room) trackName() string {
+	switch {
+	case r.song != nil:
+		return r.song.Title
+	case r.source == "" || isHTTP(r.source):
+		return ""
+	default:
+		return filepath.Base(r.source)
+	}
 }
 
 type ListenerInfo struct {
@@ -245,6 +304,7 @@ type State struct {
 	Position   float64        `json:"position"` // seconds
 	Duration   float64        `json:"duration"` // seconds
 	Track      string         `json:"track"`
+	Song       *Song          `json:"song"` // null until Django loads a song (and in -dev mode)
 	Listeners  []ListenerInfo `json:"listeners"`
 	MaxDriftMs *float64       `json:"maxDriftMs"` // spread between the slowest and fastest listener
 	TargetMs   float64        `json:"targetMs"`   // delay every listener aligns to
@@ -257,7 +317,8 @@ func (r *Room) State() State {
 		Playing:   r.playing,
 		Position:  r.position.Seconds(),
 		Duration:  r.duration.Seconds(),
-		Track:     filepath.Base(r.trackPath),
+		Track:     r.trackName(),
+		Song:      r.song,
 		Listeners: []ListenerInfo{},
 		TargetMs:  r.targetMs,
 	}
