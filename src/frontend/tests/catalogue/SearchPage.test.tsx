@@ -12,7 +12,7 @@ const radiohead = { id: 5, username: 'radiohead' };
 function song(id: number, title: string): SongResult {
   return {
     id, title, artist: radiohead, album: 2, album_title: 'In Rainbows',
-    genre: 'electronic', cover: null, duration_seconds: 245,
+    genres: ['Electronic'], cover: null, duration_seconds: 245, is_liked: false,
   };
 }
 
@@ -192,5 +192,19 @@ describe('Search page (WBS-7.2)', () => {
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('link', { name: 'Reckoner' })).toBeInTheDocument();
+  });
+});
+
+describe('Hearts on search results', () => {
+  it('shows whether each song is liked', async () => {
+    mockSearch(() => json(overview({
+      songs: { count: 2, results: [{ ...song(3, 'Reckoner'), is_liked: true }, song(4, 'Nude')] },
+    })));
+    openAt('/search?q=rad');
+
+    expect(await screen.findByRole('button', { name: 'Unlike Reckoner' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Like Nude' }))
+      .toHaveAttribute('aria-pressed', 'false');
   });
 });

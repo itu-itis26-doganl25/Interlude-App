@@ -3,22 +3,22 @@ Catalogue API: song and album CRUD (WBS-5.1) with search, filtering, sorting
 and pagination (WBS-7.1). Streaming (WBS-8.1) is in streaming.py.
 """
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
-from django.db.models.functions import Lower
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from .filters import AlbumFilter, SongFilter, StableOrderingFilter
-from .models import Album, Song, SongLike
+from .models import Album, Genre, Song, SongLike
 from .pagination import CataloguePagination
 from .permissions import IsMusicianToCreate, IsOwnerOrAdmin
 from .serializers import (
     AlbumDetailSerializer,
     AlbumSerializer,
+    GenreSerializer,
     SongLikeStatusSerializer,
     SongSerializer,
     delete_files_on_commit,
@@ -74,7 +74,7 @@ class SongViewSet(OwnedMediaViewSet):
     serializer_class = SongSerializer
     file_fields = ("audio_file", "cover")
     filterset_class = SongFilter
-    search_fields = ["title", "artist__username", "album__title", "genre"]
+    search_fields = ["title", "artist__username", "album__title", "genres__name"]
     ordering_fields = ["created_at", "title"]
 
     def get_queryset(self):
@@ -162,14 +162,32 @@ class SongViewSet(OwnedMediaViewSet):
     @action(detail=False, methods=["get"], pagination_class=None, filter_backends=[])
     def genres(self, request):
         genres = (
-            Song.objects.filter(is_published=True)
-            .exclude(genre="")
-            .annotate(name=Lower("genre"))
+            Genre.objects.filter(songs__is_published=True)
             .order_by("name")
             .values_list("name", flat=True)
             .distinct()
         )
         return Response(list(genres))
+
+
+@extend_schema_view(
+    list=extend_schema(
+        summary="Every genre a song can have (for the upload/edit genre picker)",
+        description=(
+            "The fixed list songs pick their genres from. Send the names in a "
+            "song's `genres` field; names not on this list are rejected."
+        ),
+    ),
+    retrieve=extend_schema(summary="Get a genre"),
+)
+@extend_schema(tags=["catalogue"])
+class GenreViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only for everyone; admins manage the list in the Django admin."""
+
+    queryset = Genre.objects.all()
+    serializer_class = GenreSerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
 
 
 @extend_schema_view(

@@ -44,6 +44,7 @@ def test_create_playlist_is_owned_and_hidden_by_default(client_for, owner):
     assert response.status_code == 201
     assert response.data["owner"]["id"] == owner.id
     assert response.data["is_displayed"] is False  # UC-18 step 3
+    assert response.data["is_public"] is False
     assert response.data["item_count"] == 0
 
 
@@ -61,7 +62,7 @@ def test_anonymous_cannot_create_or_list(api_client):
 
 def test_anonymous_cannot_read_even_displayed_playlists(api_client, owner, playlist):
     """NFR-02 (spec v4): every endpoint except registration/login needs a login."""
-    playlist.is_displayed = True
+    playlist.is_public = playlist.is_displayed = True
     playlist.save()
 
     assert api_client.get(detail(playlist.id)).status_code == 401
@@ -69,7 +70,7 @@ def test_anonymous_cannot_read_even_displayed_playlists(api_client, owner, playl
 
 
 def test_list_shows_only_own_playlists(client_for, owner, other_user, playlist):
-    Playlist.objects.create(owner=other_user, name="Not mine", is_displayed=True)
+    Playlist.objects.create(owner=other_user, name="Not mine", is_public=True, is_displayed=True)
 
     response = client_for(owner).get(PLAYLISTS)
 
@@ -155,12 +156,14 @@ def test_cannot_remove_item_of_another_playlist(client_for, owner, playlist, mak
 
 def test_rename_and_toggle_display(client_for, owner, playlist):
     response = client_for(owner).patch(
-        detail(playlist.id), {"name": "Summer", "is_displayed": True}, format="json"
+        detail(playlist.id),
+        {"name": "Summer", "is_public": True, "is_displayed": True},
+        format="json",
     )
 
     assert response.status_code == 200
     playlist.refresh_from_db()
-    assert (playlist.name, playlist.is_displayed) == ("Summer", True)
+    assert (playlist.name, playlist.is_public, playlist.is_displayed) == ("Summer", True, True)
 
 
 def test_put_is_not_allowed(client_for, owner, playlist):
@@ -169,7 +172,7 @@ def test_put_is_not_allowed(client_for, owner, playlist):
 
 
 def test_deleted_playlist_disappears_everywhere(client_for, owner, other_user, playlist):
-    playlist.is_displayed = True
+    playlist.is_public = playlist.is_displayed = True
     playlist.save()
 
     assert client_for(owner).delete(detail(playlist.id)).status_code == 204
@@ -183,7 +186,7 @@ def test_deleted_playlist_disappears_everywhere(client_for, owner, other_user, p
 
 
 def test_profile_shows_only_displayed_playlists(client_for, owner, other_user, playlist):
-    Playlist.objects.create(owner=owner, name="On profile", is_displayed=True)
+    Playlist.objects.create(owner=owner, name="On profile", is_public=True, is_displayed=True)
 
     response = client_for(other_user).get(profile(owner.id))
 
@@ -194,7 +197,7 @@ def test_displayed_playlist_can_be_opened_by_others(
     client_for, owner, other_user, playlist, make_song
 ):
     services.append_song(playlist, make_song("Song A"))
-    playlist.is_displayed = True
+    playlist.is_public = playlist.is_displayed = True
     playlist.save()
 
     response = client_for(other_user).get(detail(playlist.id))
@@ -207,7 +210,7 @@ def test_hidden_playlist_is_not_found_for_others(client_for, other_user, playlis
 
 
 def test_others_cannot_change_a_displayed_playlist(client_for, other_user, playlist, make_song):
-    playlist.is_displayed = True
+    playlist.is_public = playlist.is_displayed = True
     playlist.save()
     item_ = services.append_song(playlist, make_song())
     client = client_for(other_user)

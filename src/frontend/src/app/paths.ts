@@ -8,6 +8,7 @@ export const paths = {
   track: '/tracks/:trackId',
   album: '/albums/:albumId',
   playlists: '/playlists',
+  likedSongs: '/playlists/liked',
   playlist: '/playlists/:playlistId',
   rooms: '/rooms',
   room: '/rooms/:roomId',

@@ -10,6 +10,8 @@ export interface PlaylistSong {
   title: string;
   artist: PlaylistOwner;
   duration_seconds: number;
+  /** Whether the viewer likes the song (the heart on each row). */
+  is_liked: boolean;
 }
 
 export interface PlaylistItem {
@@ -23,6 +25,9 @@ export interface PlaylistItem {
 export interface Playlist {
   id: number;
   name: string;
+  /** Any signed-in user can open it (e.g. from a link) and save it. */
+  is_public: boolean;
+  /** Also listed on the owner's profile; only a public playlist can be. */
   is_displayed: boolean;
   owner: PlaylistOwner;
   item_count: number;
@@ -43,13 +48,16 @@ export interface PlaylistPage {
 
 interface PlaylistChanges {
   name?: string;
+  /** false also takes it off the profile (the server does that). */
+  is_public?: boolean;
   is_displayed?: boolean;
 }
 
 export const playlistApi = {
-  list: (page = 1) =>
+  /** `pageSize` is optional: the server's default is 20. */
+  list: (page = 1, pageSize?: number) =>
     api.get<PlaylistPage>('/playlists/', {
-      query: { page },
+      query: pageSize ? { page, page_size: pageSize } : { page },
     }),
 
   detail: (id: number) =>
@@ -58,6 +66,7 @@ export const playlistApi = {
   create: (name: string) =>
     api.post<Playlist>('/playlists/', {
       name,
+      is_public: false,
       is_displayed: false,
     }),
 
@@ -70,6 +79,12 @@ export const playlistApi = {
   addSong: (id: number, songId: number) =>
     api.post<PlaylistItem>(`/playlists/${id}/items/`, {
       song: songId,
+    }),
+
+  /** Appends the album's songs in track order; songs already there are skipped. */
+  addAlbum: (id: number, albumId: number) =>
+    api.post<AddAlbumResult>(`/playlists/${id}/albums/`, {
+      album: albumId,
     }),
 
   removeSong: (id: number, itemId: number) =>
@@ -89,6 +104,11 @@ export function getPlayableSongIds(
     .flatMap((item) =>
       item.is_playable && item.song ? [item.song.id] : [],
     );
+}
+
+export interface AddAlbumResult {
+  added: PlaylistItem[];
+  skipped: number;
 }
 
 export function playlistErrorMessage(error: unknown): string {

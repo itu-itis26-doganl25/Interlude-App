@@ -13,7 +13,7 @@ class PlaylistItemInline(admin.TabularInline):
 
 @admin.register(Playlist)
 class PlaylistAdmin(admin.ModelAdmin):
-    list_display = ("name", "owner", "is_displayed", "created_at")
-    list_filter = ("is_displayed",)
+    list_display = ("name", "owner", "is_public", "is_displayed", "created_at")
+    list_filter = ("is_public", "is_displayed")
     search_fields = ("name", "owner__username")
     inlines = [PlaylistItemInline]
