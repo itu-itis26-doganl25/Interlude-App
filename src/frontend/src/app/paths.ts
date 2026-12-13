@@ -21,7 +21,6 @@ export const paths = {
   following: '/profile/following',
   userFollowers: '/users/:userId/followers',
   userFollowing: '/users/:userId/following',
-  friends: '/friends',
   user: '/users/:userId',
   musician: '/musicians/:musicianId',
   reportMusician: '/musicians/:musicianId/report',

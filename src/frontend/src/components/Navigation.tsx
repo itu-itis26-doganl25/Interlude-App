@@ -21,11 +21,6 @@ const musician: NavItem[] = [
   { to: paths.studio, label: 'Studio', icon: 'upload' },
   { to: paths.dashboard, label: 'Musician dashboard', icon: 'chart' },
 ];
-const personal: NavItem[] = [
-  { to: paths.profile, label: 'My profile', icon: 'user' },
-  { to: paths.friends, label: 'Friends', icon: 'user' },
-];
-const musician: NavItem[] = [{ to: paths.dashboard, label: 'Musician dashboard', icon: 'chart' }];
 const admin: NavItem[] = [{ to: paths.adminReports, label: 'Copyright reports', icon: 'chart' }];
 
 function NavGroup({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
