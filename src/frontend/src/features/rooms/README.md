@@ -20,6 +20,23 @@ and focus returns to "New room"; on error the typed values stay. Options:
 name, **Private room**, and for private rooms **Auto-approve join requests**.
 On success it opens the new room.
 
+## Chat (WBS-10.2)
+
+`RoomChat` shows the room chat for participants, laid out like the mobile room
+screen. `RoomDetailPage` owns the socket and the chat state:
+
+- Messages come from the snapshot's `recent_messages` (last 50) and from
+  `chat.message`. "Load earlier messages" calls
+  `GET /api/rooms/{id}/messages/?before=<oldest id>`.
+- Sending: `chat.send {text, client_id}`. The message shows greyed straight
+  away and is swapped for the saved one when the server sends it back with the
+  same `client_id` (inside the message). On `slow_down` or `message_invalid`
+  the text goes back into the box with a notice.
+- The host's join requests are cards in the chat (Approve / Decline), in time
+  order with the messages.
+- Not yet: whispers (WBS-10.5) and approving song requests (WBS-9.6); requests
+  only show their status.
+
 ## Buttons
 
 Use the app's shared button styles, not page-specific ones:
@@ -35,5 +52,5 @@ Use the app's shared button styles, not page-specific ones:
 ## Tests
 
 `src/frontend/tests/rooms/`: `RoomIntegration.test.tsx` (list, detail, join,
-leave, private rooms, approval) and `RoomDialogs.test.tsx` (the pop-up and
-buttons). Run with `npm test` in `src/frontend`.
+leave, private rooms, approval), `RoomDialogs.test.tsx` (the pop-up and
+buttons) and `RoomChat.test.tsx` (chat). Run with `npm test` in `src/frontend`.
