@@ -636,14 +636,7 @@ function RoomDetailContent({
             </section>
 
 
-              {isParticipant && (
-                <SongRequestsPanel
-                  messages={messages}
-                  isHost={isHost}
-                  connected={socketStatus === 'connected'}
-                    searchSongs={searchRequestSongs}
-                  />
-              )}
+
 
               {isParticipant ? (
                 <RoomChat
@@ -671,32 +664,44 @@ function RoomDetailContent({
               )}
             </div>
 
-            <section
-              className="room-panel"
-              aria-labelledby="participants-title"
-            >
-              <h2 id="participants-title">Participants</h2>
+            <aside className="room-sidebar">
+              <section
+                className="room-panel"
+                aria-labelledby="participants-title"
+              >
+                <h2 id="participants-title">Participants</h2>
 
-              <p>
-                {room.participant_count}/{room.capacity} in this room
-              </p>
+                <p>
+                  {room.participant_count}/{room.capacity} in this room
+                </p>
 
-              <ul className="room-participants">
-                {room.participants.map(({ user }) => (
-                  <li key={user.id}>
-                    <span className="room-avatar">
-                      <Icon name="user" />
-                    </span>
+                <ul className="room-participants">
+                  {room.participants.map(({ user }) => (
+                    <li key={user.id}>
+                      <span className="room-avatar">
+                        <Icon name="user" />
+                      </span>
 
-                    <span>{user.username}</span>
+                      <span>{user.username}</span>
 
-                    {user.id === room.host.id && (
-                      <span className="room-host-tag">Host</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
+                      {user.id === room.host.id && (
+                        <span className="room-host-tag">Host</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {isParticipant && (
+                <SongRequestsPanel
+                  compact
+                  messages={messages}
+                  isHost={isHost}
+                  connected={socketStatus === 'connected'}
+                    searchSongs={searchRequestSongs}
+                  />
+              )}
+            </aside>
           </div>
           )}
         </>
