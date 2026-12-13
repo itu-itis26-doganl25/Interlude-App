@@ -522,3 +522,69 @@
         animation: none;
     }
 }
+
+
+/* Seamless atmosphere lighting */
+
+.atmosphere-newyear,
+.atmosphere-lofi {
+    background: none;
+}
+
+.atmosphere-newyear::before,
+.atmosphere-lofi::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+
+    -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        black 18%,
+        black 82%,
+        transparent 100%
+    );
+
+    mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        black 18%,
+        black 82%,
+        transparent 100%
+    );
+}
+
+.atmosphere-newyear::before {
+    background:
+        radial-gradient(
+            ellipse at 15% 15%,
+            #f2c66d24,
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse at 85% 20%,
+            #b38aff30,
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse at 50% 90%,
+            #eab4d417,
+            transparent 60%
+        );
+}
+
+.atmosphere-lofi::before {
+    background:
+        radial-gradient(
+            ellipse at 15% 20%,
+            #a76dc626,
+            transparent 60%
+        ),
+        radial-gradient(
+            ellipse at 90% 80%,
+            #e4a17a17,
+            transparent 55%
+        );
+}
