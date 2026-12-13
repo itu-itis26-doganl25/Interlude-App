@@ -266,8 +266,10 @@ describe('Room UI integration (WBS-9.2)', () => {
       'No active rooms. Create one to get started.',
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'New room' }));
+
     const button = screen.getByRole('button', {
-      name: 'Create room',
+      name: 'Create',
     });
 
     expect(button).toBeDisabled();
@@ -542,6 +544,8 @@ describe('Room access integration (WBS-9.4)', () => {
       'No active rooms. Create one to get started.',
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'New room' }));
+
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Room name' }),
       { target: { value: room.name } },
@@ -558,7 +562,7 @@ describe('Room access integration (WBS-9.4)', () => {
     );
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Create room' }),
+      screen.getByRole('button', { name: 'Create' }),
     );
 
     expect(await screen.findByText(
