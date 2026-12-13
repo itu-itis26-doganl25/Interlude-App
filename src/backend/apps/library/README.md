@@ -11,20 +11,25 @@ own library.
 | Method | URL | What it does |
 |---|---|---|
 | GET | `/api/library/?limit=20` | Every section at once: the newest `limit` items (1–50, default 20) and the full `count` |
-| GET | `/api/library/albums/` | Saved albums, newest save first (paginated, `?page=` / `?page_size=`) |
+| GET | `/api/library/songs/` | Liked songs (paginated, `?page=` / `?page_size=`, `?ordering=`) |
+| GET | `/api/library/albums/` | Saved albums (paginated, `?ordering=`) |
 | GET | `/api/library/albums/<id>/` | `{"saved": bool, "can_save": bool}`: both false for unknown or hidden albums |
 | POST | `/api/library/albums/<id>/` | Save an album: 201 when new, 200 when already saved |
 | DELETE | `/api/library/albums/<id>/` | Unsave: always 200, also when it was never saved |
-| GET | `/api/library/playlists/` | Saved playlists of other people, newest save first (paginated) |
+| GET | `/api/library/playlists/` | Saved playlists of other people (paginated, `?ordering=`) |
 | GET | `/api/library/playlists/<id>/` | `{"saved": bool, "can_save": bool}`: both false for your own, unknown or hidden ones. Show a save button only when `can_save` is true |
 | POST | `/api/library/playlists/<id>/` | Save someone else's playlist |
 | DELETE | `/api/library/playlists/<id>/` | Unsave a playlist |
 
 Save and unsave answer `{"saved": true}` or `{"saved": false}`.
 
-Full lists of the other sections already have endpoints:
-liked songs `/api/catalogue/songs/liked/`, own playlists `/api/playlists/`,
-followed artists `/api/profiles/<my id>/following/`.
+`?ordering=` on the three lists: `recent` (default; newest like or save first),
+`title` (A to Z) or `artist` (artist A to Z, then title; for playlists the owner).
+Anything else is 400.
+
+Own playlists (`/api/playlists/`) and followed artists
+(`/api/profiles/<my id>/following/`) have their own endpoints. Liked songs are also at
+`/api/catalogue/songs/liked/` (same list, newest like first).
 
 ## Overview response
 

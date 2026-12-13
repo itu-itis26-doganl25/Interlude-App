@@ -80,7 +80,12 @@ function Track({ song }: { song: Song }) {
             )}
           </p>
           <dl className="cat-facts">
-            {song.genre && <div><dt>Genre</dt><dd className="cat-capitalize">{song.genre}</dd></div>}
+            {song.genres.length > 0 && (
+              <div>
+                <dt>{song.genres.length === 1 ? 'Genre' : 'Genres'}</dt>
+                <dd>{song.genres.join(', ')}</dd>
+              </div>
+            )}
             <div><dt>Length</dt><dd>{formatDuration(song.duration_seconds)}</dd></div>
             {!Number.isNaN(added.getTime()) && (
               <div><dt>Added</dt><dd>{added.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd></div>

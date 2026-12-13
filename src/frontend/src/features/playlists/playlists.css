@@ -732,3 +732,7 @@
 
 /* "Show more" under the My library grid */
 .playlist-show-more { display: flex; justify-content: center; margin-top: 22px; }
+
+/* Song, artist and creator links on the playlist page */
+.playlist-link { color: inherit; text-decoration: none; }
+.playlist-link:hover, .playlist-link:focus-visible { color: #d9caff; text-decoration: underline; }

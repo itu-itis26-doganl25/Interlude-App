@@ -247,6 +247,8 @@ class UpNextView(APIView):
         query_serializer.is_valid(raise_exception=True)
         query = query_serializer.validated_data
         # A seed the user cannot play is 404, so drafts stay hidden.
-        seed = get_object_or_404(Song.objects.visible_to(request.user), pk=query["seed"])
+        # (The seed's genres are read inside the ranking query, so none are prefetched.)
+        playable = Song.objects.visible_to(request.user).prefetch_related(None)
+        seed = get_object_or_404(playable, pk=query["seed"])
         songs = recommendations.up_next(seed, query["exclude"], query["limit"])
         return Response(DiscoverySongSerializer(songs, many=True).data)

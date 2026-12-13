@@ -13,7 +13,7 @@ const radiohead = { id: 5, username: 'radiohead' };
 function song(id: number, title: string, extra: Partial<Song> = {}): Song {
   return {
     id, title, artist: radiohead, album: 2, album_title: 'In Rainbows', track_number: 2,
-    genre: 'electronic', cover: null, duration_seconds: 290, is_published: true,
+    genres: ['Electronic'], cover: null, duration_seconds: 290, is_published: true,
     like_count: 4, is_liked: false, created_at: '2026-11-28T17:40:12+03:00', ...extra,
   };
 }
@@ -79,6 +79,22 @@ describe('Track page (WBS-7.2)', () => {
     expect(screen.getByText(/2026/)).toBeInTheDocument();
     expect(screen.getByText('4 likes')).toBeInTheDocument();
     expect(screen.queryByText(/Draft/)).not.toBeInTheDocument();
+  });
+
+  it('lists every genre of a song with several', async () => {
+    mockApi(song(3, 'Reckoner', { genres: ['Electronic', 'Rock'] }));
+    openAt('/tracks/3');
+
+    expect(await screen.findByText('Genres')).toBeInTheDocument();
+    expect(screen.getByText('Electronic, Rock')).toBeInTheDocument();
+  });
+
+  it('leaves out the genre row when a song has none', async () => {
+    mockApi(song(3, 'Reckoner', { genres: [] }));
+    openAt('/tracks/3');
+
+    await screen.findByRole('heading', { name: 'Reckoner', level: 1 });
+    expect(screen.queryByText(/^Genres?$/)).not.toBeInTheDocument();
   });
 
   it('shows a single without album details', async () => {

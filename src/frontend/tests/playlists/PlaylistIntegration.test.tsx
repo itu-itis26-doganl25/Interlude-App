@@ -520,6 +520,21 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     expect(await screen.findByText('No songs match “zzz”.')).toBeInTheDocument();
   });
 
+  it('links each song, its artist and the playlist creator', async () => {
+    mockFetch(() => json({ ...detail, is_public: true }));
+    openAt('/playlists/42', '99');
+
+    expect(await screen.findByRole('link', { name: 'Morning light' })).toHaveAttribute('href', '/tracks/11');
+    expect(screen.getByRole('link', { name: 'artist' })).toHaveAttribute('href', '/musicians/9');
+    expect(screen.getByRole('link', { name: 'listener' })).toHaveAttribute('href', '/users/7');
+  });
+
+  it('links your own playlist to your profile', async () => {
+    mockFetch(() => json(detail));
+    openAt('/playlists/42');
+    expect(await screen.findByRole('link', { name: 'listener' })).toHaveAttribute('href', '/profile');
+  });
+
   it('closes the Add songs pop-up with ×', async () => {
     mockFetch(() => json(detail));
     openAt('/playlists/42');

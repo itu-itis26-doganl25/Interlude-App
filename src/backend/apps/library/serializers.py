@@ -4,6 +4,8 @@ from apps.catalogue.serializers import AlbumSerializer, SongSerializer
 from apps.playlists.serializers import PlaylistSerializer
 from apps.profiles.serializers import PersonCardSerializer
 
+from . import services
+
 OVERVIEW_DEFAULT_LIMIT = 20
 OVERVIEW_MAX_LIMIT = 50
 
@@ -42,6 +44,17 @@ class SaveStateSerializer(SaveStatusSerializer):
     """
 
     can_save = serializers.BooleanField()
+
+
+class SectionQuerySerializer(serializers.Serializer):
+    ordering = serializers.ChoiceField(
+        choices=services.ORDERINGS,
+        default="recent",
+        help_text=(
+            "`recent`: newest like / save first (default). `title`: A to Z. "
+            "`artist`: by artist A to Z (a playlist's owner), then title."
+        ),
+    )
 
 
 class OverviewQuerySerializer(serializers.Serializer):

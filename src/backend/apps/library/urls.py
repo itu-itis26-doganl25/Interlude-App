@@ -6,6 +6,7 @@ app_name = "library"
 
 urlpatterns = [
     path("", views.LibraryView.as_view(), name="overview"),
+    path("songs/", views.LikedSongListView.as_view(), name="songs"),
     path("albums/", views.SavedAlbumListView.as_view(), name="albums"),
     path("albums/<int:pk>/", views.SavedAlbumView.as_view(), name="album"),
     path("playlists/", views.SavedPlaylistListView.as_view(), name="playlists"),

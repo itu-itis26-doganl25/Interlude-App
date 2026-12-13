@@ -64,7 +64,6 @@
 .cat-song-title:hover, .cat-artist:hover, .cat-song-album a:hover { color: #d9caff; text-decoration: underline; }
 .cat-artist { color: var(--muted); font-size: 12px; }
 .cat-song-album, .cat-song-genre { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-song-genre { text-transform: capitalize; }
 .cat-song-duration { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Album grid */
@@ -102,7 +101,6 @@
 .cat-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: #29243e; color: #c4a9ff; }
 
 /* Track page */
-.cat-capitalize { text-transform: capitalize; }
 .cat-hero { display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 36px); margin: 8px 0 40px; }
 .cat-hero-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .cat-hero-main .page-eyebrow { margin-bottom: 10px; }

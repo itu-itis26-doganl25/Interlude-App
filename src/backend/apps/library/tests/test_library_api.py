@@ -11,6 +11,7 @@ from apps.profiles.models import Follow
 pytestmark = pytest.mark.django_db
 
 LIBRARY = "/api/library/"
+SONGS = f"{LIBRARY}songs/"
 ALBUMS = f"{LIBRARY}albums/"
 PLAYLISTS = f"{LIBRARY}playlists/"
 
@@ -293,14 +294,114 @@ class TestOverview:
             SavedPlaylist.objects.create(user=listener, playlist=playlist(musician, f"P{i}"))
             playlist(listener, f"Mine {i}")
         Follow.objects.create(follower=listener, followee=musician)
-        with django_assert_max_num_queries(10):  # count + rows, per section
+        # count + rows per section, plus one query for the liked songs' genres
+        with django_assert_max_num_queries(11):
             listener_client.get(LIBRARY)
+
+
+# --------------------------------------------------------------------------
+# Section lists: liked songs, and ?ordering= on every list
+# --------------------------------------------------------------------------
+def save_in_order(model, user, field, items):
+    """Saves (or likes) the items one by one, so the last one is the newest."""
+    for item in items:
+        model.objects.create(user=user, **{field: item})
+
+
+class TestLikedSongs:
+    def test_newest_like_first_published_only(self, listener_client, listener, musician):
+        first, second = song(musician, "First"), song(musician, "Second")
+        draft = song(musician, "Draft", is_published=False)
+        save_in_order(SongLike, listener, "song", [first, second, draft])
+
+        rows = results(listener_client.get(SONGS))
+
+        assert names(rows) == ["Second", "First"]
+        assert all(row["is_liked"] for row in rows)
+
+    def test_unliked_and_unpublished_songs_disappear(self, listener_client, listener, musician):
+        kept, unliked, hidden = song(musician, "Kept"), song(musician, "Unliked"), song(
+            musician, "Hidden"
+        )
+        save_in_order(SongLike, listener, "song", [kept, unliked, hidden])
+        SongLike.objects.filter(song=unliked).delete()
+        Song.objects.filter(pk=hidden.pk).update(is_published=False)
+
+        assert names(results(listener_client.get(SONGS))) == ["Kept"]
+
+    def test_each_user_sees_only_their_own(self, api_client, listener, musician, other_musician):
+        SongLike.objects.create(user=other_musician, song=song(musician, "Not mine"))
+        api_client.force_authenticate(listener)
+        assert results(api_client.get(SONGS)) == []
+
+
+class TestOrdering:
+    @pytest.fixture
+    def collection(self, listener, musician, other_musician):
+        """Saved in the order b, C, a: by artist2, artist1, artist2."""
+        songs = [
+            song(other_musician, "b song"),
+            song(musician, "C song"),
+            song(other_musician, "a song"),
+        ]
+        save_in_order(SongLike, listener, "song", songs)
+        albums = [
+            album(other_musician, "b LP"),
+            album(musician, "C LP"),
+            album(other_musician, "a LP"),
+        ]
+        save_in_order(SavedAlbum, listener, "album", albums)
+        lists = [
+            playlist(other_musician, "b mix"),
+            playlist(musician, "C mix"),
+            playlist(other_musician, "a mix"),
+        ]
+        save_in_order(SavedPlaylist, listener, "playlist", lists)
+
+    @pytest.mark.parametrize(
+        "url, key, word",
+        [(SONGS, "title", "song"), (ALBUMS, "title", "LP"), (PLAYLISTS, "name", "mix")],
+    )
+    @pytest.mark.parametrize(
+        "ordering, expected",
+        [
+            (None, ["a", "C", "b"]),  # default: newest save first
+            ("recent", ["a", "C", "b"]),
+            ("title", ["a", "b", "C"]),  # A to Z, ignoring case
+            ("artist", ["C", "a", "b"]),  # artist1 first, then artist2's by title
+        ],
+    )
+    def test_orderings(self, listener_client, collection, url, key, word, ordering, expected):
+        params = {"ordering": ordering} if ordering else {}
+        rows = results(listener_client.get(url, params))
+        assert names(rows, key) == [f"{letter} {word}" for letter in expected]
+
+    @pytest.mark.parametrize("url", [SONGS, ALBUMS, PLAYLISTS])
+    def test_unknown_ordering_is_rejected(self, listener_client, url):
+        response = listener_client.get(url, {"ordering": "plays"})
+        assert response.status_code == 400
+        assert "ordering" in response.json()["error"]["fields"]
+
+
+@pytest.mark.parametrize("url", [SONGS, ALBUMS, PLAYLISTS])
+@pytest.mark.parametrize("ordering", ["recent", "title", "artist"])
+def test_list_query_count_does_not_grow(
+    listener_client, listener, musician, url, ordering, django_assert_max_num_queries
+):
+    for i in range(6):
+        SongLike.objects.create(user=listener, song=song(musician, f"S{i}"))
+        SavedAlbum.objects.create(user=listener, album=album(musician, f"A{i}"))
+        SavedPlaylist.objects.create(user=listener, playlist=playlist(musician, f"P{i}"))
+    # Auth aside: one count and one page query, however many items there are.
+    with django_assert_max_num_queries(3):
+        assert len(results(listener_client.get(url, {"ordering": ordering}))) == 6
 
 
 @pytest.mark.parametrize(
     "method, url",
     [
         ("get", LIBRARY),
+        ("get", SONGS),
         ("get", ALBUMS),
         ("get", f"{ALBUMS}1/"),
         ("post", f"{ALBUMS}1/"),

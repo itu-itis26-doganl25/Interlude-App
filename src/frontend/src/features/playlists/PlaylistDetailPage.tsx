@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { paths } from '../../app/paths';
+import { links, paths } from '../../app/paths';
 import { useSession } from '../../auth/SessionContext';
 import { usePlayer } from '../player/PlayerContext';
 import { playlistToTracks } from '../player/queue';
@@ -173,7 +173,15 @@ function PlaylistDetails({ id }: { id: number }) {
       <header className="playlist-header">
         <span className="playlist-eyebrow">YOUR LIBRARY</span>
         <h1>{playlist.name}</h1>
-        <p>Created by {playlist.owner.username}</p>
+        <p>
+          Created by{' '}
+          <Link
+            className="playlist-link"
+            to={isOwner ? paths.profile : links.user(String(playlist.owner.id))}
+          >
+            {playlist.owner.username}
+          </Link>
+        </p>
         <p>
           {playlist.item_count}
           {playlist.item_count === 1 ? ' song' : ' songs'}
@@ -317,12 +325,23 @@ function PlaylistDetails({ id }: { id: number }) {
                 <div className="playlist-track-info">
                   <strong>
                     {item.is_playable && item.song
-                      ? item.song.title
+                      ? (
+                        <Link className="playlist-link" to={links.track(String(item.song.id))}>
+                          {item.song.title}
+                        </Link>
+                      )
                       : 'Unavailable song'}
                   </strong>
                   <span>
                     {item.is_playable && item.song
-                      ? item.song.artist.username
+                      ? (
+                        <Link
+                          className="playlist-link"
+                          to={links.musician(String(item.song.artist.id))}
+                        >
+                          {item.song.artist.username}
+                        </Link>
+                      )
                       : 'This song cannot be played.'}
                   </span>
                 </div>
