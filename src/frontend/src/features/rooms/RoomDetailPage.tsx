@@ -100,13 +100,13 @@ function RoomDetailContent({
 
   // Clear temporary atmosphere effects.
   useEffect(() => {
-    if (atmosphere !== 'party' && atmosphere !== 'fireworks' && atmosphere !== 'newyear' && atmosphere !== 'cat') {
+    if (atmosphere !== 'party' && atmosphere !== 'cat') {
       return;
     }
 
     const timer = window.setTimeout(
       () => setAtmosphere(null),
-      atmosphere === 'party' ? 6000 : atmosphere === 'newyear' ? 10000 : atmosphere === 'fireworks' ? 6500 : 12000
+      atmosphere === 'party' ? 6000 : 12000
     );
 
     return () => window.clearTimeout(timer);
