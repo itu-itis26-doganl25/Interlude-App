@@ -109,10 +109,11 @@ class TestSongCreate:
         api_client.force_authenticate(musician)
         upload = audio(seconds=2)
         response = api_client.post(
-            SONGS, {"title": "Intro", "genre": "jazz", "audio_file": upload}
+            SONGS, {"title": "Intro", "genres": ["jazz", "Soul"], "audio_file": upload}
         )
         assert response.status_code == 201, response.json()
         body = response.json()
+        assert body["genres"] == ["Jazz", "Soul"]  # multipart form, names any case
         assert body["artist"]["id"] == musician.id
         # Metadata is read from the file itself
         assert body["file_size"] == upload.size

@@ -8,7 +8,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.accounts.models import User
-from apps.catalogue.models import Album, Song
+from apps.catalogue.models import Album, Genre, Song
 from apps.rooms.models import Room, RoomParticipant
 
 pytestmark = pytest.mark.django_db
@@ -16,11 +16,13 @@ pytestmark = pytest.mark.django_db
 SEARCH = "/api/search/"
 
 
-def song(artist, title, **kwargs):
+def song(artist, title, genres=(), **kwargs):
     kwargs.setdefault("is_published", True)
     kwargs.setdefault("rights_confirmed", kwargs["is_published"])
     audio = SimpleUploadedFile("t.mp3", b"\x00", content_type="audio/mpeg")
-    return Song.objects.create(artist=artist, title=title, audio_file=audio, **kwargs)
+    created = Song.objects.create(artist=artist, title=title, audio_file=audio, **kwargs)
+    created.genres.set([Genre.objects.get(name__iexact=name) for name in genres])
+    return created
 
 
 def search(api_client, q, **params):
@@ -45,9 +47,9 @@ def catalogue(musician, other_musician):
     return {
         "album": album,
         "other_album": Album.objects.create(title="Morning", artist=other_musician),
-        "blue": song(musician, "Blue Hour", genre="jazz", album=album, track_number=1),
-        "deep": song(musician, "Deep Blue", genre="rock", album=album, track_number=2),
-        "sun": song(other_musician, "Sunrise", genre="pop"),
+        "blue": song(musician, "Blue Hour", genres=["jazz"], album=album, track_number=1),
+        "deep": song(musician, "Deep Blue", genres=["rock"], album=album, track_number=2),
+        "sun": song(other_musician, "Sunrise", genres=["pop"]),
         "draft": song(musician, "Blue Draft", is_published=False),
     }
 
@@ -487,7 +489,8 @@ def test_query_count_is_fixed(api_client, musician, listener, django_assert_max_
     for i in range(3):
         room(listener, f"Long room {i}")
     api_client.force_authenticate(listener)
-    with django_assert_max_num_queries(10):  # count + top results, per section
+    # count + top results, per section, + the songs' genres
+    with django_assert_max_num_queries(11):
         search(api_client, "long", limit=20)
 
 
@@ -500,7 +503,7 @@ def test_responds_under_500ms_with_demo_sized_data(api_client, listener):
     for i in range(30):
         Album.objects.create(title=f"Track album {i}", artist=artists[i % 10])
     for i in range(300):
-        song(artists[i % 10], f"Track {i}", genre=["pop", "rock", "jazz"][i % 3])
+        song(artists[i % 10], f"Track {i}", genres=[["pop", "rock", "jazz"][i % 3]])
     for i in range(100):
         User.objects.create_user(f"trackfan{i}", f"fan{i}@example.com")
     for i in range(20):

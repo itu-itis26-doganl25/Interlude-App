@@ -12,7 +12,7 @@ const radiohead = { id: 5, username: 'radiohead' };
 function song(id: number, title: string): SongResult {
   return {
     id, title, artist: radiohead, album: 2, album_title: 'In Rainbows',
-    genre: 'electronic', cover: null, duration_seconds: 245,
+    genres: ['Electronic'], cover: null, duration_seconds: 245,
   };
 }
 

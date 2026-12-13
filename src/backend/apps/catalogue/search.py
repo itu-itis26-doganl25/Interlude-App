@@ -58,7 +58,7 @@ from apps.rooms.serializers import RoomSongSerializer, RoomUserSerializer
 
 from .models import Album, Song
 from .pagination import CataloguePagination
-from .serializers import ArtistSerializer
+from .serializers import ArtistSerializer, genre_names_field
 
 User = get_user_model()
 
@@ -67,11 +67,29 @@ MAX_LIMIT = 20
 MAX_QUERY_LENGTH = 100
 
 
-def matches(query: str, fields: list[str]) -> Q:
-    """Every word must match at least one field (same rule as DRF's SearchFilter)."""
+def matches(query: str, fields: list[str], extra=None) -> Q:
+    """
+    Every word must match at least one field (same rule as DRF's SearchFilter).
+    `extra(word)` adds one more condition per word, e.g. a genre subquery.
+    """
     words = query.split()
-    per_word = [reduce(or_, (Q(**{f"{f}__icontains": w}) for f in fields)) for w in words]
+    per_word = []
+    for word in words:
+        condition = reduce(or_, (Q(**{f"{f}__icontains": word}) for f in fields))
+        if extra is not None:
+            condition |= extra(word)
+        per_word.append(condition)
     return reduce(and_, per_word)
+
+
+def has_genre_like(word: str) -> Exists:
+    """
+    The song has a genre containing `word`. A subquery per word, not a join, so
+    "jazz soul" finds a song tagged Jazz and Soul, and no song is listed twice.
+    """
+    return Exists(
+        Song.genres.through.objects.filter(song=OuterRef("pk"), genre__name__icontains=word)
+    )
 
 
 def match_rank(field: str, query: str) -> Case:
@@ -91,6 +109,7 @@ def match_rank(field: str, query: str) -> Case:
 class SongResultSerializer(serializers.ModelSerializer):
     artist = ArtistSerializer(read_only=True)
     album_title = serializers.CharField(source="album.title", read_only=True, default=None)
+    genres = genre_names_field(read_only=True)
 
     class Meta:
         model = Song
@@ -100,7 +119,7 @@ class SongResultSerializer(serializers.ModelSerializer):
             "artist",
             "album",
             "album_title",
-            "genre",
+            "genres",
             "cover",
             "duration_seconds",
         ]
@@ -204,7 +223,7 @@ class CombinedSearchResponse(serializers.Serializer):
 def search_songs(query, user):
     return (
         Song.objects.visible_to(user)
-        .filter(matches(query, ["title", "artist__username", "album__title", "genre"]))
+        .filter(matches(query, ["title", "artist__username", "album__title"], has_genre_like))
         .annotate(rank=match_rank("title", query))
         .order_by("rank", "title", "id")
     )

@@ -96,7 +96,7 @@ def test_recently_played_never_returns_the_audio_file(
 
     assert "audio_file" not in song
     assert set(song) == {
-        "id", "title", "artist", "album", "album_title", "genre", "cover", "duration_seconds"
+        "id", "title", "artist", "album", "album_title", "genres", "cover", "duration_seconds"
     }
 
 
