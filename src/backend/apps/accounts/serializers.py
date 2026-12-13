@@ -114,8 +114,13 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("id", "username", "email", "role", "is_active", "date_joined", "last_login")
-        read_only_fields = ("id", "username", "email", "date_joined", "last_login")
+        fields = (
+            "id", "username", "email", "role", 
+            "copyright_banned_at", "is_active", "date_joined", "last_login"
+        )
+        read_only_fields = (
+            "id", "username", "email", "copyright_banned_at", "date_joined", "last_login"
+        )
 
     def validate(self, attrs):
         # UC-04 E1: an admin can't lock themselves out, so there's always an admin.
@@ -128,4 +133,21 @@ class AdminUserSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"is_active": "You cannot deactivate your own account."}
                 )
+        # UC-22 E2: an account closed by a copyright takedown stays closed.
+        if self.instance and self.instance.copyright_banned_at and attrs.get("is_active"):
+            raise serializers.ValidationError(
+                {"is_active": "This account was closed for a copyright violation "
+                "               and cannot be reactivated."}
+            )
         return attrs
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    """FR-63: deleting the account needs the current password."""
+
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Incorrect password.")
+        return value

@@ -25,9 +25,14 @@ env = environ.Env(
     MEDIA_SERVER_URL=(str, "http://localhost:8080"),
     MEDIA_SERVER_SECRET=(str, ""),
     MEDIA_TOKEN_TTL_SECONDS=(int, 120),
+    MEDIA_SERVER_INTERNAL_URL=(str, ""),
+    MEDIA_CONTROL_TIMEOUT_SECONDS=(float, 3),
+    BACKEND_BASE_URL=(str, "http://localhost:8000"),
     REDIS_URL=(str, ""),
     ROOM_RECONNECT_GRACE_SECONDS=(float, 30),
     ROOM_CAPACITY=(int, 10),
+    ROOM_CHAT_MAX_MESSAGES=(int, 5),
+    ROOM_CHAT_WINDOW_SECONDS=(float, 5),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -62,6 +67,7 @@ LOCAL_APPS = [
     "apps.analytics",  # owner: E/F — listening events, metrics
     "apps.playlists",  # owner: E — playlists (WBS-8.3)
     "apps.profiles",   # owner: C — profile pages and editing (WBS-4.x)
+    "apps.moderation", # owner: C — copyright reports and takedowns (WBS-3.3)
     "apps.library",    # owner: A — saved albums and playlists, library overview
 ]
 # daphne must come before django.contrib.staticfiles: it replaces runserver with
@@ -176,6 +182,14 @@ SIMPLE_JWT = {
 MEDIA_SERVER_URL = env("MEDIA_SERVER_URL")
 MEDIA_SERVER_SECRET = env("MEDIA_SERVER_SECRET")
 MEDIA_TOKEN_TTL_SECONDS = env("MEDIA_TOKEN_TTL_SECONDS")
+# Room playback (WBS-11.2): Django sends the host's commands to the media
+# server. MEDIA_SERVER_INTERNAL_URL is an optional private address for that
+# (e.g. inside the Azure network); otherwise MEDIA_SERVER_URL is used.
+MEDIA_SERVER_INTERNAL_URL = env("MEDIA_SERVER_INTERNAL_URL")
+MEDIA_CONTROL_TIMEOUT_SECONDS = env("MEDIA_CONTROL_TIMEOUT_SECONDS")
+# Where the media server can download audio stored on this server's disk (local
+# development). With Azure Blob Storage, stream URLs are absolute already.
+BACKEND_BASE_URL = env("BACKEND_BASE_URL")
 
 # --------------------------------------------------------------------------
 # Room WebSockets (WBS-10.1): ws/rooms/<id>/ for presence, later chat.
@@ -199,6 +213,10 @@ ROOM_RECONNECT_GRACE_SECONDS = env("ROOM_RECONNECT_GRACE_SECONDS")
 
 # At most this many people in a room, host included (FR-49, WBS-9.3).
 ROOM_CAPACITY = env("ROOM_CAPACITY")
+
+# Chat flood limit (WBS-10.2): at most this many messages per socket per window.
+ROOM_CHAT_MAX_MESSAGES = env("ROOM_CHAT_MAX_MESSAGES")
+ROOM_CHAT_WINDOW_SECONDS = env("ROOM_CHAT_WINDOW_SECONDS")
 
 # --------------------------------------------------------------------------
 # Static & media storage

@@ -6,14 +6,17 @@ Web clients use the session endpoints; the mobile app uses the token endpoints i
 from django.contrib.auth import login, logout
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, mixins, permissions, status, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from .deletion import delete_account
 from .models import User
 from .permissions import IsPlatformAdmin
 from .serializers import (
     AdminUserSerializer,
+    DeleteAccountSerializer,
     LoginSerializer,
     RegisterSerializer,
     TokenObtainPairWithUserSerializer,
@@ -55,13 +58,30 @@ class LogoutView(APIView):
 
 
 class MeView(generics.RetrieveAPIView):
-    """The logged-in user and their role, so the frontend knows which pages to show (FR-01)."""
+    """The logged-in user and their role (FR-01); DELETE removes the account (FR-63)."""
 
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
         return self.request.user
+
+    @extend_schema(request=DeleteAccountSerializer, responses={204: None})
+    def delete(self, request):
+        user = request.user
+        if user.is_platform_admin:
+            # UC-04 E1: the platform must never be left without an admin.
+            raise PermissionDenied(
+                "Admin accounts cannot be deleted here." \
+                " Ask another admin to change your role first."
+            )
+        serializer = DeleteAccountSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+
+        delete_account(user)
+        logout(request)  # ends the web session; the browser's cookie is no longer valid
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    
 
 class TokenObtainView(TokenObtainPairView):
     """Mobile login: username or e-mail; returns access, refresh and the user (FR-05)."""

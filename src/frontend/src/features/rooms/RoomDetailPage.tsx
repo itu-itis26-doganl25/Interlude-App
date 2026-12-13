@@ -396,8 +396,13 @@ function RoomDetailContent({
         <span className="eyebrow-line" /> TOGETHER
       </div>
 
-      <Link className="text-link room-back" to={paths.rooms}>
-        Back to rooms
+      <Link
+        className="round-button room-back"
+        to={paths.rooms}
+        aria-label="Back to rooms"
+        data-tooltip="Back to rooms"
+      >
+        <Icon name="arrow" className="icon-back" />
       </Link>
 
       {loading && (
@@ -410,7 +415,7 @@ function RoomDetailContent({
           <p>{error}</p>
 
           <button
-            className="button button-ghost"
+            className="playlist-button"
             onClick={() => setReload((value) => value + 1)}
           >
             Try again
@@ -430,20 +435,24 @@ function RoomDetailContent({
 
           <div className="room-actions">
             {isHost && (
-              <span className="room-host-tag">You are the host</span>
+              <span className="room-label">You are the host</span>
             )}
 
             {isParticipant ? (
               <button
-                className="button room-leave-button"
+                type="button"
+                className="round-button round-button-danger"
                 disabled={busy}
                 onClick={handleLeave}
+                aria-label="Leave room"
+                data-tooltip={busy ? 'Leaving...' : 'Leave room'}
               >
-                {busy ? 'Leaving...' : 'Leave room'}
+                <Icon name="leave" />
               </button>
             ) : (
               <button
-                className="button button-primary"
+                type="button"
+                className="playlist-button playlist-button-primary"
                 disabled={
                   busy ||
                   pending !== null ||
@@ -461,11 +470,14 @@ function RoomDetailContent({
             )}
 
             <button
-              className="button button-ghost"
+              type="button"
+              className="round-button"
               disabled={busy}
               onClick={() => setReload((value) => value + 1)}
+              aria-label="Refresh room"
+              data-tooltip="Refresh room"
             >
-              Refresh
+              <Icon name="refresh" />
             </button>
           </div>
 
@@ -476,12 +488,12 @@ function RoomDetailContent({
           )}
 
           <div className="room-access-summary">
-            <span className="room-host-tag">
+            <span className="room-label">
               {room.is_private ? 'Private room' : 'Public room'}
             </span>
 
             {room.is_private && (
-              <span className="room-host-tag">
+              <span className="room-label">
                 {room.auto_approve
                   ? 'Auto-approve enabled'
                   : 'Host approval required'}
@@ -501,7 +513,7 @@ function RoomDetailContent({
               <p>The host will review your join request.</p>
 
               <button
-                className="button button-ghost"
+                className="playlist-button"
                 disabled={busy}
                 onClick={handleCancelJoin}
               >
@@ -538,7 +550,7 @@ function RoomDetailContent({
 
                       <div className="room-request-actions">
                         <button
-                          className="button button-primary"
+                          className="playlist-button playlist-button-primary"
                           disabled={
                             socketStatus !== 'connected' ||
                             decisionId !== null ||
@@ -550,7 +562,7 @@ function RoomDetailContent({
                         </button>
 
                         <button
-                          className="button room-leave-button"
+                          className="playlist-button playlist-danger"
                           disabled={
                             socketStatus !== 'connected' ||
                             decisionId !== null
