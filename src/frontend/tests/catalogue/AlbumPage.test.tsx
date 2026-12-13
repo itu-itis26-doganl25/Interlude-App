@@ -1,10 +1,20 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { AlbumDetail, Song } from '../../src/features/catalogue/api';
 import { totalLength } from '../../src/features/catalogue/format';
+
+import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+import { mockCatalogueAudio } from './mockCatalogueAudio';
 
 const radiohead = { id: 5, username: 'radiohead' };
 
@@ -42,8 +52,10 @@ function mockAlbum(data: AlbumDetail) {
 function openAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>{catalogueRoutes}</Routes>
-    </MemoryRouter>,
+      <CatalogueTestPlayer>
+        <Routes>{catalogueRoutes}</Routes>
+      </CatalogueTestPlayer>
+    </MemoryRouter>
   );
 }
 
@@ -165,5 +177,84 @@ describe('totalLength', () => {
     [[], null],
   ])('%j seconds is %s', (seconds, expected) => {
     expect(totalLength(seconds)).toBe(expected);
+  });
+});
+describe('Album playback integration (WBS-8.2)', () => {
+  it('plays published songs in order and appends the album to the queue', async () => {
+    mockCatalogueAudio();
+
+    mockAlbum(album({
+      songs: [
+        song(1, '15 Step'),
+        song(2, 'Draft track', {
+          is_published: false,
+        }),
+        song(3, 'Nude'),
+      ],
+    }));
+
+    openAt('/albums/2');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Play album',
+    }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('playback-status'))
+        .toHaveTextContent('playing'),
+    );
+
+    expect(screen.getByTestId('queue-ids').textContent)
+      .toBe('1,3');
+
+    expect(screen.getByTestId('current-track').textContent)
+      .toBe('1');
+
+    expect(screen.getByRole('button', {
+      name: 'Play Draft track',
+    })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Add album to queue',
+    }));
+
+    expect(screen.getByTestId('queue-ids').textContent)
+      .toBe('1,3,1,3');
+
+    expect(screen.getByTestId('current-track').textContent)
+      .toBe('1');
+
+    expect(screen.getByTestId('playback-status'))
+      .toHaveTextContent('playing');
+  });
+
+  it.each([
+    { name: 'empty', songs: [] },
+    {
+      name: 'draft-only',
+      songs: [
+        song(1, 'Draft track', {
+          is_published: false,
+        }),
+      ],
+    },
+  ])('disables album playback for a $name album', async ({ songs }) => {
+    mockAlbum(album({
+      songs,
+      song_count: songs.length,
+    }));
+
+    openAt('/albums/2');
+
+    expect(await screen.findByRole('button', {
+      name: 'Play album',
+    })).toBeDisabled();
+
+    expect(screen.getByRole('button', {
+      name: 'Add album to queue',
+    })).toBeDisabled();
+
+    expect(screen.getByTestId('queue-ids'))
+      .toBeEmptyDOMElement();
   });
 });

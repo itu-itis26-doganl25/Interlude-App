@@ -137,3 +137,42 @@
 .cat-description { margin: 0; max-width: 620px; color: #aaa5bd; font-size: 13px; line-height: 1.7; white-space: pre-line; }
 .cat-song-title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cat-draft-tag-sm { margin: 0; padding: 2px 7px; font-size: 9px; flex: none; }
+
+/* Contributor: B (Lara Doğan).
+   Player and playlist integration (WBS-8.2, WBS-8.4). */
+
+   .cat-song-row > .track-actions {
+    grid-column: 2 / -1;
+    min-width: 0;
+    padding-bottom: 4px;
+  }
+
+  .cat-song-row:where(:not(:has(.cat-song-album))) {
+    grid-template-columns:
+      42px minmax(0, 2.2fr) minmax(0, 1fr) 52px;
+  }
+
+  .cat-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  @media (max-width: 760px) {
+    .cat-song-row:where(:not(:has(.cat-song-album))) {
+      grid-template-columns: 42px minmax(0, 1fr) 46px;
+    }
+
+    .cat-song-row > .track-actions {
+      grid-column: 1 / -1;
+      padding-left: 0;
+    }
+
+    .cat-hero-actions {
+      width: 100%;
+    }
+  }

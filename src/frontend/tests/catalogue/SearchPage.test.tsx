@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { catalogueRoutes } from '../../src/features/catalogue/routes';
 import type { SearchResponse, SongResult } from '../../src/features/catalogue/api';
 
+import { CatalogueTestPlayer } from './CatalogueTestPlayer';
+
 const radiohead = { id: 5, username: 'radiohead' };
 
 function song(id: number, title: string): SongResult {
@@ -45,8 +47,12 @@ function Location() {
 function openAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>{catalogueRoutes}</Routes>
-      <Routes><Route path="*" element={<Location />} /></Routes>
+      <CatalogueTestPlayer>
+        <Routes>{catalogueRoutes}</Routes>
+        <Routes>
+          <Route path="*" element={<Location />} />
+        </Routes>
+      </CatalogueTestPlayer>
     </MemoryRouter>,
   );
 }

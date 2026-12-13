@@ -1,13 +1,12 @@
 # Music Player — WBS-8.2
 
-Owner: B (Lara Doğan)
+Owner: B (Lara Doğan)  
 Design lead: A (Şevval Tüfekçi)
 
 ## Architecture
 
 PlayerProvider is mounted inside the authenticated AppLayout.
-Playback state is shared across application routes and reset on
-user changes.
+Playback state is shared across application routes and reset on user changes.
 
 ## Features
 
@@ -17,67 +16,91 @@ user changes.
 - Queue removal without interrupting the current track.
 - Automatic advancement when a track finishes.
 - Playlist-to-player integration.
-- Add-to-playlist action in the player.
+- Catalogue and track detail playback controls.
+- Album playback and queue integration.
+- Reusable add-to-playlist actions.
 - Bounded automatic stream recovery and manual retry.
 - Listening analytics: play, skip and complete.
 - Per-user persistent playback state and explicit resume.
 
-## Catalogue Integration
+## Catalogue and Playlist Integration
 
-Import TrackActions into catalogue song cards or track lists:
+TrackActions is integrated into catalogue song rows, search results using SongRow, and track detail pages.
 
-    import { TrackActions } from '../player/TrackActions';
+Album playback preserves track order and excludes unpublished songs. Empty albums and albums containing only drafts have disabled playback controls.
 
-    <TrackActions track={song} />
+Playlist playback preserves order and duplicate entries while skipping unavailable songs.
 
-PlayerTrack requires an integer id, title, artist and duration_seconds.
-The cover field is optional.
-
-For album or playlist playback, use usePlayer().playTracks()
-with an ordered array of PlayerTrack objects.
+PublicPlaylists is integrated into public profile pages.
 
 ## Streaming Contract
 
-Planned dependency: WBS-8.1 (#54).
+Backend dependency: WBS-8.1 (#54).
 
-GET /api/catalogue/songs/{id}/stream/
+- `GET /api/catalogue/songs/{id}/stream/`
+- `POST /api/stream-urls/`
 
-The streaming adapter expects a time-limited URL
-(url or stream_url) and expires_at.
+The streaming adapter validates stream URLs and expiration timestamps.
 
-The final response schema must be confirmed with the backend owner.
+Single-stream requests are used for individual playback and stream renewal.
 
-Streaming URLs and storage credentials are not persisted locally.
+Batch streaming is used for saved queue restoration, with a maximum of 50 unique song IDs per request. Larger queues are split into multiple requests.
 
-## Recovery
+Signed streaming URLs and storage credentials are not persisted locally.
 
-Recoverable media errors trigger one automatic stream renewal
-per queue entry. Playback position and pause state are preserved.
+## Playback Recovery
 
-Saved playback state uses the existing WBS-12.3 storage helpers.
-Resume is explicitly initiated by the user.
+Recoverable media errors trigger one automatic stream renewal per queue entry. Playback position and pause state are preserved.
 
-Queue restoration temporarily uses catalogue song detail requests
-with bounded concurrency. Duplicate entries and original order
-are preserved. Missing songs are omitted.
+Saved playback state uses the existing WBS-12.3 storage helpers. Resume is explicitly initiated by the user.
+
+Queue restoration uses the batch streaming API, preserving duplicate entries and original order while skipping unavailable songs.
+
+Restoration requests support cancellation.
+
+## Analytics and Logout
+
+Listening events are buffered per user.
+
+Normal unmount cancels active uploads while preserving pending events for subsequent sessions.
+
+Explicit logout cancels active analytics uploads and clears the current user's pending analytics storage before the logout request.
+
+Saved playback recovery state remains user-specific and is preserved.
 
 ## Tests
 
-    npx vitest run tests/player/
-    npx vitest run tests/playlists/PlaylistIntegration.test.tsx
-    npx vitest run --coverage
+Run from `src/frontend`:
 
-## Remaining Integration
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npm test
+npm test -- --coverage
+npm audit
+```
 
-- Confirm final WBS-8.1 streaming response contract.
-- Replace temporary detail lookup with batch song lookup.
-- Integrate TrackActions into actual catalogue pages.
-- Integrate PublicPlaylists into public profile pages.
-- Connect analytics cleanup to verified authentication/logout.
+Integration tests cover catalogue playback, track detail actions, album playback, playlist selection, queue restoration, cancellation and logout cleanup.
+
+## Validation Results
+
+- Test files: 24 passed.
+- Tests: 297 passed.
+- Statement coverage: 87.46%.
+- Branch coverage: 79.97%.
+- Function coverage: 88.32%.
+- Line coverage: 91.05%.
+- Production build: passed.
+- Dependency audit: 0 vulnerabilities.
+
+## Remaining Validation
+
 - Coordinate final player design with the design lead.
+- Validate responsive layouts in a real browser.
 - Validate real Azure audio playback, seeking and URL recovery.
 - Perform staging regression under WBS-15.3 (#73).
 
 Room WebRTC audio is separate from individual music playback.
-Shuffle, repeat and recommendation-based autoplay are not
-implemented in this iteration.
+
+Shuffle, repeat and recommendation-based autoplay are not implemented in this iteration.

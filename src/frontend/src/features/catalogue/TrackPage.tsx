@@ -1,5 +1,5 @@
 // Owner: A (Şevval). Track page (WBS-7.2, FR-20): song details, likes, more by the artist.
-// Playback is added by the player/streaming work (WBS-8.x).
+// Contributor: B (Lara Doğan). Player and playlist integration (WBS-8.2, WBS-8.4).
 
 import { Link, useParams } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
@@ -12,6 +12,8 @@ import {
 } from './shared';
 import { useLoad } from './useLoad';
 import './catalogue.css';
+
+import { TrackActions } from '../player/TrackActions';
 
 const MORE_BY_ARTIST = 5;
 
@@ -85,8 +87,21 @@ function Track({ song }: { song: Song }) {
               <div><dt>Added</dt><dd>{added.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd></div>
             )}
           </dl>
-          <LikeButton key={song.id} songId={song.id} liked={song.is_liked} count={song.like_count}
-            disabled={!song.is_published} />
+          <LikeButton
+            key={song.id}
+            songId={song.id}
+            liked={song.is_liked}
+            count={song.like_count}
+            disabled={!song.is_published}
+          />
+
+          <div className="cat-hero-actions">
+            <TrackActions
+              key={song.id}
+              track={song}
+              disabled={!song.is_published}
+            />
+          </div>
         </div>
       </div>
 

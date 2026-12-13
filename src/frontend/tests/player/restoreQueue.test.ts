@@ -114,3 +114,164 @@ describe('Saved playback queue restoration', () => {
     );
   });
 });
+describe('Batch queue restoration', () => {
+  it('restores duplicate songs using one batch request', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({
+        results: [first, second].map((song) => ({
+          song,
+          stream_url: `https://example.test/audio/${song.id}`,
+          expires_at: '2099-01-01T00:00:00Z',
+        })),
+        unavailable: [],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await restoreQueue(saved)).toEqual({
+      tracks: [first, second, first],
+      index: 2,
+      position: 45,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/stream-urls/'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ song_ids: [1, 2] }),
+      }),
+    );
+  });
+
+  it('skips unavailable songs during batch restoration', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () =>
+      new Response(JSON.stringify({
+        results: [{
+          song: second,
+          stream_url: 'https://example.test/audio/2',
+          expires_at: '2099-01-01T00:00:00Z',
+        }],
+        unavailable: [1],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ));
+
+    expect(await restoreQueue(saved)).toEqual({
+      tracks: [second],
+      index: 0,
+      position: 0,
+    });
+  });
+});
+describe('Batch restoration edge cases', () => {
+  it('splits large queues into batches of at most 50 songs', async () => {
+    const ids = Array.from(
+      { length: 120 },
+      (_, index) => index + 1,
+    );
+
+    const fetchMock = vi.fn(
+      async (_url: string, options: RequestInit) => {
+        const { song_ids } = JSON.parse(
+          String(options.body),
+        ) as { song_ids: number[] };
+
+        return new Response(JSON.stringify({
+          results: song_ids.map((id) => ({
+            song: { ...first, id },
+            stream_url: `https://example.test/audio/${id}`,
+            expires_at: '2099-01-01T00:00:00Z',
+          })),
+          unavailable: [],
+        }), {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+      },
+    );
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const restored = await restoreQueue({
+      ...saved,
+      song: 101,
+      queue: ids,
+      queue_index: 100,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    expect(
+      fetchMock.mock.calls.map(([, options]) =>
+        JSON.parse(String(options.body)).song_ids.length,
+      ),
+    ).toEqual([50, 50, 20]);
+
+    expect(restored?.tracks.map((song) => song.id))
+      .toEqual(ids);
+
+    expect(restored?.index).toBe(100);
+    expect(restored?.position).toBe(45);
+  });
+
+  it('does not request streams when already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      restoreQueue(saved, undefined, controller.signal),
+    ).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('stops requesting batches after cancellation', async () => {
+    const controller = new AbortController();
+
+    const ids = Array.from(
+      { length: 60 },
+      (_, index) => index + 1,
+    );
+
+    const fetchMock = vi.fn(async () => {
+      controller.abort();
+
+      return new Response(JSON.stringify({
+        results: [],
+        unavailable: ids.slice(0, 50),
+      }), {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(restoreQueue({
+      ...saved,
+      song: 1,
+      queue: ids,
+      queue_index: 0,
+    }, undefined, controller.signal))
+      .rejects.toMatchObject({
+        name: 'AbortError',
+      });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

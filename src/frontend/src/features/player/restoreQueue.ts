@@ -4,6 +4,11 @@ import { api, ApiError } from '../../lib/api/client';
 import type { SavedPlayerState } from '../../lib/analytics/playbackRecovery';
 import type { PlayerTrack } from './types';
 
+import {
+  getBatchStreamAccess,
+  MAX_BATCH_SONGS,
+} from './streaming';
+
 export interface RestoredQueue {
   tracks: PlayerTrack[];
   index: number;
@@ -51,7 +56,7 @@ export const lookupSong: SongLookup = async (id, signal) => {
 
 export async function restoreQueue(
   saved: SavedPlayerState,
-  lookup: SongLookup = lookupSong,
+  lookup?: SongLookup,
   signal?: AbortSignal,
 ): Promise<RestoredQueue | null> {
   if (
@@ -66,18 +71,36 @@ export async function restoreQueue(
   const ids = [...new Set(saved.queue)];
   const songs = new Map<number, PlayerTrack>();
 
-  // Temporary bounded detail lookup until WBS-8.1 batch lookup is ready.
-  for (let i = 0; i < ids.length; i += 8) {
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
+  if (lookup) {
+    // Custom lookup for tests and explicit callers.
+    for (let i = 0; i < ids.length; i += 8) {
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+
+      const results = await Promise.all(
+        ids.slice(i, i + 8).map((id) => lookup(id, signal)),
+      );
+
+      for (const song of results) {
+        if (song) songs.set(song.id, song);
+      }
     }
+  } else {
+    // WBS-8.1: resolve saved queues through the batch API.
+    for (let i = 0; i < ids.length; i += MAX_BATCH_SONGS) {
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
 
-    const results = await Promise.all(
-      ids.slice(i, i + 8).map((id) => lookup(id, signal)),
-    );
+      const batch = await getBatchStreamAccess(
+        ids.slice(i, i + MAX_BATCH_SONGS),
+        signal,
+      );
 
-    for (const song of results) {
-      if (song) songs.set(song.id, song);
+      for (const item of batch.results) {
+        songs.set(item.song.id, item.song);
+      }
     }
   }
 
