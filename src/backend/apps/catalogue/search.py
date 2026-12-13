@@ -227,7 +227,6 @@ def search_songs(query, user):
     return (
         Song.objects.visible_to(user)
         .with_like_info(user)
-        .filter(matches(query, ["title", "artist__username", "album__title", "genre"]))
         .filter(matches(query, ["title", "artist__username", "album__title"], has_genre_like))
         .annotate(rank=match_rank("title", query))
         .order_by("rank", "title", "id")

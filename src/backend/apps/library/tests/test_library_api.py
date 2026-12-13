@@ -294,7 +294,8 @@ class TestOverview:
             SavedPlaylist.objects.create(user=listener, playlist=playlist(musician, f"P{i}"))
             playlist(listener, f"Mine {i}")
         Follow.objects.create(follower=listener, followee=musician)
-        with django_assert_max_num_queries(10):  # count + rows, per section
+        # count + rows per section, plus one query for the liked songs' genres
+        with django_assert_max_num_queries(11):
             listener_client.get(LIBRARY)
 
 
