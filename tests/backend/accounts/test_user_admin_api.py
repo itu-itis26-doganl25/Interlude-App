@@ -3,10 +3,15 @@ Admin user management API (WBS-3.1): FR-09, FR-10, UC-04.
 """
 
 import pytest
+from django.contrib import admin
+from django.db import IntegrityError, transaction
+from django.test import RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from apps.accounts.admin import InterludeUserAdmin
 from apps.accounts.models import Role, User
 
 PW = "Str0ng-pass!"
@@ -170,3 +175,49 @@ def test_reactivated_user_can_log_in_again(admin_user, elif_user):
     )
 
     assert response.status_code == status.HTTP_200_OK
+
+
+# --- copyright bans (WBS-3.3, FR-11, UC-22 E2) ---
+
+
+@pytest.fixture
+def banned_user():
+    """An account closed by a copyright takedown, set up the way take_down() does it."""
+    user = make_user("thief", Role.MUSICIAN)
+    User.objects.filter(pk=user.pk).update(is_active=False, copyright_banned_at=timezone.now())
+    user.refresh_from_db()
+    return user
+
+
+def test_admin_cannot_reactivate_a_copyright_banned_account(admin_user, banned_user):
+    response = client_for(admin_user).patch(
+        user_url(banned_user), {"is_active": True}, format="json"
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "is_active" in response.data["error"]["fields"]
+    banned_user.refresh_from_db()
+    assert not banned_user.is_active
+
+
+def test_admins_can_see_copyright_bans(admin_user, banned_user, elif_user):
+    admin_client = client_for(admin_user)
+
+    assert admin_client.get(user_url(banned_user)).data["copyright_banned_at"] is not None
+    assert admin_client.get(user_url(elif_user)).data["copyright_banned_at"] is None
+
+
+def test_django_admin_locks_is_active_for_banned_accounts(admin_user, banned_user, elif_user):
+    model_admin = InterludeUserAdmin(User, admin.site)
+    request = RequestFactory().get("/admin/")
+    request.user = admin_user
+
+    assert "is_active" in model_admin.get_readonly_fields(request, banned_user)
+    assert "is_active" not in model_admin.get_readonly_fields(request, elif_user)
+
+
+def test_the_database_never_stores_a_banned_account_as_active(banned_user):
+    banned_user.is_active = True
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        banned_user.save()

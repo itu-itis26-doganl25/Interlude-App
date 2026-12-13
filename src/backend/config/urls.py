@@ -33,6 +33,7 @@ urlpatterns = [
     path("api/analytics/", include("apps.analytics.urls")),  # WBS-12.1 / 12.2
     path("api-auth/", include("rest_framework.urls")),   # login/logout for the browsable API
     # to try 
+    path("api/reports/", include("apps.moderation.urls")),  # WBS-3.3
 ]
 
 if settings.DEBUG:
