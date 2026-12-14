@@ -665,3 +665,42 @@
   color: var(--muted);
   font-size: 11px;
 }
+
+
+/* Compact song requests sidebar */
+
+.room-sidebar {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+
+.room-song-request-toggle {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.room-sidebar .room-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-sidebar input[type="search"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.room-sidebar input[type="search"]:focus {
+  border-color: var(--accent);
+}

@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import type { ChatMessage, RoomSong } from './api';
 
 interface SongRequestsPanelProps {
+  compact?: boolean;
   messages: ChatMessage[];
   isHost: boolean;
   connected: boolean;
@@ -23,6 +24,7 @@ export function SongRequestsPanel({
   searchSongs,
   onRequest,
   onDecision,
+  compact = false,
 }: SongRequestsPanelProps) {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
@@ -96,6 +98,21 @@ export function SongRequestsPanel({
     }
   }
 
+  if (compact && !expanded) {
+    return (
+      <button
+        type="button"
+        className="playlist-button playlist-button-primary room-song-request-toggle"
+        aria-expanded={false}
+        disabled={busy}
+        onClick={() => setExpanded(true)}
+      >
+        {searchSongs && !onRequest ? 'Browse songs' : 'Request a song'}
+        {pendingCount > 0 ? ` (${pendingCount})` : ''}
+      </button>
+    );
+  }
+
   return (
     <section className="room-panel" aria-label="Song requests">
       <h2>Song requests</h2>
@@ -105,7 +122,7 @@ export function SongRequestsPanel({
       <button
         type="button"
         className="playlist-button playlist-button-primary"
-        disabled={!connected || !searchSongs || busy}
+        disabled={compact ? busy : !connected || !searchSongs || busy}
         aria-expanded={expanded}
         onClick={() => setExpanded((current) => !current)}
       >
@@ -147,7 +164,7 @@ export function SongRequestsPanel({
           <button
             type="submit"
             className="playlist-button"
-            disabled={busy || !connected || !query.trim()}
+            disabled={busy || !connected || !searchSongs || !query.trim()}
           >
             Search
           </button>

@@ -263,3 +263,79 @@ describe('Song requests without backend integration', () => {
     expect(await screen.findByText('No songs found.')).toBeTruthy();
   });
 });
+
+describe('Compact Song Requests layout', () => {
+  it('shows only the browse button when collapsed', () => {
+    render(
+      <SongRequestsPanel
+        compact
+        messages={[]}
+        isHost={false}
+        connected
+        searchSongs={vi.fn()}
+      />,
+    );
+
+    const button = screen.getByRole('button', {
+      name: 'Browse songs',
+    });
+
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('region', {
+      name: 'Song requests',
+    })).toBeNull();
+  });
+
+  it('opens the search interface and collapses again', () => {
+    render(
+      <SongRequestsPanel
+        compact
+        messages={[]}
+        isHost={false}
+        connected
+        searchSongs={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Browse songs'));
+
+    expect(screen.getByRole('searchbox')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Cancel'));
+
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByText('Browse songs')).toBeTruthy();
+  });
+
+  it('supports catalogue search in compact mode', async () => {
+    const searchSongs = vi.fn().mockResolvedValue([song]);
+
+    render(
+      <SongRequestsPanel
+        compact
+        messages={[]}
+        isHost={false}
+        connected
+        searchSongs={searchSongs}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Browse songs'));
+
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'Test' },
+    });
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Search',
+    }));
+
+    const button = await screen.findByRole('button', {
+      name: 'Request Test Song',
+    }) as HTMLButtonElement;
+
+    expect(searchSongs).toHaveBeenCalledWith('Test');
+    expect(button.disabled).toBe(true);
+  });
+});

@@ -99,8 +99,8 @@ function AppLayoutContent() {
         <main id="main-content" className="main-content" tabIndex={-1}>
           <Outlet />
         </main>
-        <PlayerBar />
         <footer className="app-footer">Interlude <span aria-hidden="true">·</span> Built for listening together</footer>
+        <PlayerBar />
       </div>
     </div>
   );
