@@ -86,7 +86,10 @@ describe('Track page (WBS-7.2)', () => {
     openAt('/tracks/3');
 
     expect(await screen.findByText('Genres')).toBeInTheDocument();
-    expect(screen.getByText('Electronic, Rock')).toBeInTheDocument();
+    // Each genre opens the catalogue filtered by it.
+    expect(screen.getByText('Genres').nextElementSibling).toHaveTextContent('Electronic, Rock');
+    expect(screen.getByRole('link', { name: 'Electronic' })).toHaveAttribute('href', '/catalogue?genre=Electronic');
+    expect(screen.getByRole('link', { name: 'Rock' })).toHaveAttribute('href', '/catalogue?genre=Rock');
   });
 
   it('leaves out the genre row when a song has none', async () => {
@@ -103,7 +106,9 @@ describe('Track page (WBS-7.2)', () => {
 
     await screen.findByRole('heading', { name: 'Creep', level: 1 });
     expect(screen.queryByText(/track \d/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('link')).toHaveLength(1); // only the artist
+    // Only the artist and the genre link somewhere: there is no album to open.
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href')))
+      .toEqual(['/musicians/5', '/catalogue?genre=Electronic']);
   });
 
   it('likes a song: the heart turns on at once and the count comes from the server', async () => {

@@ -2,7 +2,7 @@
 // the most played genres of the last 30 days, each opening the catalogue filtered by it.
 
 import { Link } from 'react-router-dom';
-import { paths } from '../../app/paths';
+import { links } from '../../app/paths';
 import { discoveryApi } from '../discovery/api';
 import type { PopularGenre } from '../discovery/api';
 import { EmptyState, LoadingState } from './shared';
@@ -13,10 +13,6 @@ const HINT = 'Use the search bar above to find songs, albums, artists, live room
 
 /** Tile colours, picked by position so the grid always looks the same. */
 const TONES = 6;
-
-function genreLink(name: string): string {
-  return `${paths.catalogue}?${new URLSearchParams({ genre: name })}`;
-}
 
 function songCount(count: number): string {
   return `${count} ${count === 1 ? 'song' : 'songs'}`;
@@ -48,7 +44,7 @@ export function PopularGenres() {
 function GenreTile({ genre, tone }: { genre: PopularGenre; tone: number }) {
   return (
     <li>
-      <Link className={`cat-genre-tile cat-genre-tone-${tone}`} to={genreLink(genre.name)}>
+      <Link className={`cat-genre-tile cat-genre-tone-${tone}`} to={links.genre(genre.name)}>
         <span className="cat-genre-name">{genre.name}</span>
         <span className="cat-genre-meta">{songCount(genre.song_count)}</span>
       </Link>

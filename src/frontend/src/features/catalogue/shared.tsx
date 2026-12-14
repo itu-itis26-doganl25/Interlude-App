@@ -34,6 +34,16 @@ export function ArtistLink({ artist }: { artist: Artist }) {
   return <Link className="cat-artist" to={links.musician(String(artist.id))}>{artist.username}</Link>;
 }
 
+/** A song's genres, comma separated, each opening the catalogue filtered by it. */
+export function GenreLinks({ genres }: { genres: string[] }) {
+  return genres.map((name, i) => (
+    <span key={name}>
+      {i > 0 && ', '}
+      <Link className="cat-genre-link" to={links.genre(name)}>{name}</Link>
+    </span>
+  ));
+}
+
 export interface SongRowData {
   id: number;
   title: string;
@@ -91,7 +101,7 @@ export function SongRow({ song, index, showAlbum = true }: {
         </span>
       )}
 
-      <span className="cat-song-genre">{song.genres.join(', ')}</span>
+      <span className="cat-song-genre"><GenreLinks genres={song.genres} /></span>
 
       <span className="cat-song-end">
         {song.is_liked !== undefined && (

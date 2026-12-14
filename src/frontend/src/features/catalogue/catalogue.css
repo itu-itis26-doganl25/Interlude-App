@@ -61,7 +61,7 @@
 .cat-song-index { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cat-song-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cat-song-title { font-weight: 650; color: #f4f2fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-song-title:hover, .cat-artist:hover, .cat-song-album a:hover { color: #d9caff; text-decoration: underline; }
+.cat-song-title:hover, .cat-artist:hover, .cat-song-album a:hover, .cat-genre-link:hover { color: #d9caff; text-decoration: underline; }
 .cat-artist { color: var(--muted); font-size: 12px; }
 .cat-song-album, .cat-song-genre { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-song-duration { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }

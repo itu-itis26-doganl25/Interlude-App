@@ -143,6 +143,23 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(last.searchParams.get('page')).toBe('1');
   });
 
+  it('opens the songs of a genre when a song row genre is clicked', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag', { genres: ['rock', 'jazz'] })])) });
+    openAt('/catalogue?filter=air&page=2');
+    const row = within(await screen.findByRole('list', { name: 'Songs' })).getByRole('listitem');
+
+    expect(within(row).getByRole('link', { name: 'rock' })).toHaveAttribute('href', '/catalogue?genre=rock');
+    fireEvent.click(within(row).getByRole('link', { name: 'jazz' }));
+
+    // A fresh list of that genre: the old text filter and page are dropped.
+    await waitFor(() => expect(location()).toBe('/catalogue?genre=jazz'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveValue('jazz'));
+    const last = listCalls(mock, '/api/catalogue/songs/').at(-1)!;
+    expect(last.searchParams.get('genre')).toBe('jazz');
+    expect(last.searchParams.has('search')).toBe(false);
+    expect(last.searchParams.get('page')).toBe('1');
+  });
+
   it('applies the filter at once on Enter and removes it when the box is cleared', async () => {
     const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
     openAt('/catalogue');
