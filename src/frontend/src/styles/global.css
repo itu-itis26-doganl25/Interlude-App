@@ -29,7 +29,10 @@ button { cursor: pointer; }
   width: 252px; min-width: 252px; height: 100vh; position: sticky; top: 0;
   display: flex; flex-direction: column; padding: 31px 19px 22px;
   background: #10101c; border-right: 1px solid var(--border); z-index: 20;
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #2d2a40 transparent;
 }
+.sidebar > * { flex-shrink: 0; }
 .sidebar-brand { padding: 0 13px 53px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 770; letter-spacing: -.06em; white-space: nowrap; }
 .brand-mark {
