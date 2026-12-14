@@ -5,8 +5,23 @@ The playlist UI and player-queue integration (WBS-8.4) and profile pages
 (WBS-4.2) consume these through the REST API.
 """
 
+import uuid
+from pathlib import Path
+
 from django.conf import settings
 from django.db import models
+
+from apps.catalogue.validators import (
+    validate_image_content,
+    validate_image_extension,
+    validate_image_size,
+)
+
+
+def playlist_cover_upload_path(instance, filename: str) -> str:
+    """playlist-covers/<owner id>/<random>.jpg: the original file name is never used."""
+    ext = Path(filename).suffix.lower()
+    return f"playlist-covers/{instance.owner_id}/{uuid.uuid4().hex}{ext}"
 
 
 class Playlist(models.Model):
@@ -14,6 +29,12 @@ class Playlist(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="playlists"
     )
     name = models.CharField(max_length=100)
+    description = models.CharField(max_length=200, blank=True)
+    cover = models.FileField(
+        upload_to=playlist_cover_upload_path,
+        blank=True,
+        validators=[validate_image_extension, validate_image_size, validate_image_content],
+    )
     # "Public": any logged-in user can open the playlist (e.g. from a link) and
     # save it to their library. Private playlists are visible only to their owner.
     is_public = models.BooleanField(default=False)
