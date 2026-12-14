@@ -195,6 +195,14 @@ class UpNextQuerySerializer(serializers.Serializer):
         return ids
 
 
+class PopularGenreSerializer(serializers.Serializer):
+    """A genre on the search page: its name, plays in the last 30 days and song count."""
+
+    name = serializers.CharField()
+    plays = serializers.IntegerField()
+    song_count = serializers.IntegerField()
+
+
 class DiscoverySongSerializer(serializers.ModelSerializer):
     """Read-only song card for discovery lists (WBS-7.3). Never includes the audio file."""
 

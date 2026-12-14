@@ -8,6 +8,7 @@ import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/Icon';
 import { FollowButton } from '../profiles/FollowButton';
+import { PopularGenres } from './PopularGenres';
 import { catalogueApi, PAGE_SIZE } from './api';
 import type {
   AlbumResult, ArtistResult, RoomResult, SearchResponse, SearchType, SongResult, UserResult,
@@ -58,7 +59,7 @@ export function SearchPage() {
       <h1 className="cat-visually-hidden">Search music</h1>
 
       {!query ? (
-        <EmptyState>Use the search bar above to find songs, albums, artists, live rooms and people.</EmptyState>
+        <PopularGenres />
       ) : section ? (
         <OneSection query={query} section={section} page={page}
           onPage={(n) => setParams((current) => {
