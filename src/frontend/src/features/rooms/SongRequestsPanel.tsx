@@ -115,11 +115,9 @@ export function SongRequestsPanel({
 
   return (
     <section className="room-panel" aria-label="Song requests">
-      <h2>Song requests</h2>
-
-      <p>{pendingCount} pending in loaded messages</p>
-
-      <button
+      <div className="song-requests-header">
+<h2>Song requests</h2>
+<button
         type="button"
         className="playlist-button playlist-button-primary"
         disabled={compact ? busy : !connected || !searchSongs || busy}
@@ -132,10 +130,14 @@ export function SongRequestsPanel({
             ? 'Browse songs'
             : 'Request a song'}
       </button>
+</div>
+{(!compact || pendingCount > 0) && (
+<p>{pendingCount} pending in loaded messages</p>
+)}
 
       {(!searchSongs || !onRequest) && (
         <p role="status">
-          Song request submission is currently unavailable.
+          {compact ? 'Browsing only · Requests unavailable' : 'Song request submission is currently unavailable.'}
         </p>
       )}
 
@@ -144,7 +146,7 @@ export function SongRequestsPanel({
       )}
 
       {expanded && (
-        <form onSubmit={search}>
+        <form className="song-requests-search" onSubmit={search}>
           <label>
             Search songs
             <input
@@ -157,7 +159,7 @@ export function SongRequestsPanel({
                 setSearched(false);
                 setError('');
               }}
-              placeholder="Search by title..."
+              placeholder="Search songs..."
             />
           </label>
 
@@ -200,7 +202,11 @@ export function SongRequestsPanel({
       {busy && <p role="status">Processing...</p>}
 
       {requests.length === 0 ? (
-        <p>No song requests in loaded messages.</p>
+        <p className="song-requests-empty">
+          {compact
+            ? 'No requests yet.'
+            : 'No song requests in loaded messages.'}
+        </p>
       ) : (
         <ul className="room-participants">
           {requests.map((request) => (
