@@ -224,15 +224,18 @@ describe('Catalogue page (WBS-7.2)', () => {
 
     expect(await screen.findByText('Song on page 1')).toBeInTheDocument();
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    // A button that cannot be used is hidden: no Previous on the first page.
+    expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Song on page 2')).toBeInTheDocument();
     expect(location()).toBe('/catalogue?page=2');
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Song on page 3')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
     expect(listCalls(mock, '/api/catalogue/songs/').map((u) => u.searchParams.get('page')))
       .toEqual(['1', '2', '3']);
   });

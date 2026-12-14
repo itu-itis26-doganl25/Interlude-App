@@ -76,7 +76,8 @@
 /* Pager */
 .cat-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 26px; color: var(--muted); font-size: 12px; }
 .cat-pager .button { padding: 10px 16px; }
-.cat-pager .button:disabled { opacity: .4; cursor: default; }
+/* No Previous on the first page, no Next on the last; the space stays so nothing shifts. */
+.cat-pager .button:disabled { visibility: hidden; }
 
 @media (max-width: 760px) {
   .cat-song-row { grid-template-columns: 42px minmax(0, 1fr) 46px; }

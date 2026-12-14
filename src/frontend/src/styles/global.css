@@ -92,7 +92,8 @@ button { cursor: pointer; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 10px; font-size: 12px; font-weight: 760; padding: 13px 20px; }
 .button-primary { background: #c2a8ff; color: #24163a; }
 .button-primary:hover { background: #d7c3ff; }
-.button-ghost { border: 1px solid #837098; color: #ede5f8; }
+/* Transparent on purpose: a <button> otherwise gets the browser's light default background. */
+.button-ghost { border: 1px solid #837098; background: transparent; color: #ede5f8; }
 .button-ghost:hover { background: rgba(255,255,255,.1); }
 .hero-record {
   position: absolute; right: -78px; top: -26px; width: 390px; height: 390px; border-radius: 50%;
