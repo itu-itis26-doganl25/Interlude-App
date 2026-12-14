@@ -143,6 +143,21 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(last.searchParams.get('page')).toBe('1');
   });
 
+  it('sorts songs by popularity (most played first)', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    expect(within(sort).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['Newest', 'Most popular', 'Title A–Z']);
+    fireEvent.change(sort, { target: { value: '-play_count' } });
+
+    await waitFor(() => expect(location()).toBe('/catalogue?sort=-play_count'));
+    await waitFor(() => expect(listCalls(mock, '/api/catalogue/songs/').at(-1)!
+      .searchParams.get('ordering')).toBe('-play_count'));
+  });
+
   it('opens the songs of a genre when a song row genre is clicked', async () => {
     const mock = mockApi({ songs: () => json(page([song(1, 'Airbag', { genres: ['rock', 'jazz'] })])) });
     openAt('/catalogue?filter=air&page=2');

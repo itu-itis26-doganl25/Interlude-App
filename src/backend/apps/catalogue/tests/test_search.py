@@ -126,6 +126,27 @@ class TestOrderingAndPagination:
             "Sunrise", "Red Lights", "Blue Hour",
         ]
 
+    def test_order_by_popularity_counts_plays_like_trending(self, api_client, catalogue, listener):
+        from apps.analytics.models import ListeningEvent
+
+        kind = ListeningEvent.EventType
+
+        def plays(song, *events):
+            for event_type, seconds in events:
+                ListeningEvent.objects.create(
+                    user=listener, song=song, event_type=event_type, position_seconds=seconds
+                )
+
+        plays(catalogue["blue"], (kind.COMPLETE, 200), (kind.COMPLETE, 200))
+        # A skip after 30 s counts; a quick skip and a bare "play" start do not.
+        plays(catalogue["sun"], (kind.SKIP, 45), (kind.SKIP, 5), (kind.PLAY, 0), (kind.PLAY, 0))
+        plays(catalogue["draft"], *[(kind.COMPLETE, 200)] * 5)  # unpublished: never listed
+
+        # Red Lights has no plays; equal counts fall back to newest first.
+        assert titles(api_client.get(SONGS, {"ordering": "-play_count"})) == [
+            "Blue Hour", "Sunrise", "Red Lights",
+        ]
+
     def test_unknown_ordering_field_is_ignored(self, api_client, catalogue):
         response = api_client.get(SONGS, {"ordering": "audio_file"})
         assert titles(response) == ["Sunrise", "Red Lights", "Blue Hour"]

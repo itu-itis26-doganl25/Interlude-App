@@ -75,11 +75,15 @@ class SongViewSet(OwnedMediaViewSet):
     file_fields = ("audio_file", "cover")
     filterset_class = SongFilter
     search_fields = ["title", "artist__username", "album__title", "genres__name"]
-    ordering_fields = ["created_at", "title"]
+    # play_count: most played first with ?ordering=-play_count ("Most popular").
+    ordering_fields = ["created_at", "title", "play_count"]
 
     def get_queryset(self):
         user = self.request.user
-        return Song.objects.visible_to(user).with_like_info(user)
+        songs = Song.objects.visible_to(user).with_like_info(user)
+        if "play_count" in self.request.query_params.get("ordering", ""):
+            songs = songs.with_play_count()  # only when sorting by it: it reads every play
+        return songs
 
     @extend_schema(
         methods=["POST"],

@@ -53,7 +53,7 @@ export interface Page<T> {
   results: T[];
 }
 
-export type SongOrdering = '-created_at' | 'title';
+export type SongOrdering = '-created_at' | '-play_count' | 'title';
 export type AlbumOrdering = '-created_at' | 'title' | '-release_date';
 
 export interface SongQuery {
