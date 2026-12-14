@@ -53,7 +53,11 @@ def _audio_url(song: Song) -> str:
 
 
 def _host_room(room_id: int, user) -> Room:
-    room = Room.objects.select_for_update().select_related("current_song").get(pk=room_id)
+    room = (
+        Room.objects.select_for_update(of=("self",))
+        .select_related("current_song")
+        .get(pk=room_id)
+    )
     if not room.is_active:
         raise RoomClosed
     if room.host_id != user.id:
