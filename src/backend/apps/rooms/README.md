@@ -105,7 +105,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 
 | type | payload | When |
 |---|---|---|
-| `room.snapshot` | the room page (as `GET /api/rooms/<id>/`), each participant with `online`, the last 50 chat messages as `recent_messages` (oldest first); the room queue as `queue`; for the host also `pending_requests` | First message on every connect and reconnect, and again for a participant who just became host. Replace your whole room state with it. |
+| `room.snapshot` | the room page (as `GET /api/rooms/<id>/`), each participant with `online`, the last 50 chat messages as `recent_messages` (oldest first); the room queue as `queue`; every pending song request as `pending_song_requests` (oldest first, even if older than the recent chat); for the host also `pending_requests` (join requests) | First message on every connect and reconnect, and again for a participant who just became host. Replace your whole room state with it. |
 | `participant.joined` | `{user, joined_at, online: false}` | Someone joined over REST (they are not connected yet) |
 | `participant.online` | `{user}` | Someone's first socket opened |
 | `participant.offline` | `{user}` | Someone's last socket closed (they may come back, see below) |
@@ -264,10 +264,14 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
             "requested_by": {"id": 9, "username": "mert"}, "added_at": "2026-12-16T18:00:00Z"}]}
 ```
 
-- A user has at most one pending request per song. Requests count towards the chat flood
-  limit (`slow_down`).
+- A user has at most one pending request per song, enforced by a database constraint
+  (`rooms_one_pending_request`), so simultaneous requests cannot slip through. Requests
+  count towards the chat flood limit (`slow_down`).
+- `room.snapshot` lists every pending song request as `pending_song_requests`, so the host
+  can still answer requests that are older than the 50 messages in `recent_messages`.
 - A queued song that is unpublished later (a copyright takedown, or its musician turning it
-  back into a draft) is left out of the queue and skipped by playback.
+  back into a draft) is left out of the queue, and `playback.next` removes it for good, even
+  when no playable song is left.
 
 | Error | When |
 |---|---|

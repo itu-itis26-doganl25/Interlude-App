@@ -132,6 +132,14 @@ class ChatMessage(models.Model):
     class Meta:
         ordering = ["id"]
         indexes = [models.Index(fields=["room", "-id"], name="rooms_chat_room_recent")]
+        constraints = [
+            # One pending request per user and song in a room (WBS-9.6).
+            models.UniqueConstraint(
+                fields=["room", "author", "song"],
+                condition=models.Q(kind="request", request_status="pending"),
+                name="rooms_one_pending_request",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.kind} in {self.room}: {self.text[:40]}"

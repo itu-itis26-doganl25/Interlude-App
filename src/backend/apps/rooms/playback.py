@@ -57,7 +57,12 @@ def _audio_url(song: Song) -> str:
 
 
 def _host_room(room_id: int, user) -> Room:
-    room = Room.objects.select_for_update().select_related("current_song").get(pk=room_id)
+    # of=("self",): PostgreSQL refuses FOR UPDATE on the nullable side of an outer join.
+    room = (
+        Room.objects.select_for_update(of=("self",))
+        .select_related("current_song")
+        .get(pk=room_id)
+    )
     if not room.is_active:
         raise RoomClosed
     if room.host_id != user.id:
@@ -132,15 +137,16 @@ def seek(*, room_id: int, user, position) -> Room:
     return room
 
 
-@transaction.atomic
 def play_next(*, room_id: int, user) -> Room:
     """
     Start the first song in the room queue (WBS-9.6). The host's app sends this when the
     current song ends, or the host presses "Play next". It loads the song exactly like
     `load`; if that fails (e.g. the media server is down), the song stays in the queue.
     """
-    room = _host_room(room_id, user)
-    song = song_requests.next_in_queue(room)
-    if song is None:
-        raise QueueEmpty
-    return load(room_id=room_id, user=user, song_id=song.id)
+    with transaction.atomic():
+        room = _host_room(room_id, user)
+        song = song_requests.next_in_queue(room)
+        if song is not None:
+            return load(room_id=room_id, user=user, song_id=song.id)
+    # Raised after the commit, so songs dropped because they were unpublished stay dropped.
+    raise QueueEmpty
