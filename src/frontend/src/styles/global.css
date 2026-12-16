@@ -29,7 +29,10 @@ button { cursor: pointer; }
   width: 252px; min-width: 252px; height: 100vh; position: sticky; top: 0;
   display: flex; flex-direction: column; padding: 31px 19px 22px;
   background: #10101c; border-right: 1px solid var(--border); z-index: 20;
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #2d2a40 transparent;
 }
+.sidebar > * { flex-shrink: 0; }
 .sidebar-brand { padding: 0 13px 53px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 770; letter-spacing: -.06em; white-space: nowrap; }
 .brand-mark {
@@ -242,3 +245,26 @@ button { cursor: pointer; }
 /* For buttons at the right end of a row: tooltip lined up with the right edge. */
 .round-button-tip-end[data-tooltip]::after { left: auto; right: 0; transform: translateY(-4px); }
 .round-button-tip-end[data-tooltip]:hover::after, .round-button-tip-end[data-tooltip]:focus-visible::after { transform: translateY(0); }
+
+
+/* Persistent bottom player */
+
+.workspace > .player-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  flex: 0 0 auto;
+  width: 100%;
+  max-height: 45vh;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .24);
+}
+
+@media (max-width: 620px) {
+  .workspace > .player-bar {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}

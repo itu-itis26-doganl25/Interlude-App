@@ -1,4 +1,5 @@
-import { api, ApiError } from '../../lib/api/client';
+import { api, apiRequest, ApiError } from '../../lib/api/client';
+import { getFieldErrors } from '../auth/api';
 
 export interface PlaylistOwner {
   id: number;
@@ -25,6 +26,10 @@ export interface PlaylistItem {
 export interface Playlist {
   id: number;
   name: string;
+  /** One paragraph, up to 200 characters; empty when there is none. */
+  description: string;
+  /** The cover picture (a time-limited URL), or null for the default art. */
+  cover_url: string | null;
   /** Any signed-in user can open it (e.g. from a link) and save it. */
   is_public: boolean;
   /** Also listed on the owner's profile; only a public playlist can be. */
@@ -46,11 +51,29 @@ export interface PlaylistPage {
   results: Playlist[];
 }
 
-interface PlaylistChanges {
+export interface PlaylistChanges {
   name?: string;
+  description?: string;
+  /** A new cover picture (sent as a multipart upload). */
+  cover?: File;
+  /** Clears the cover; do not send together with `cover`. */
+  remove_cover?: boolean;
   /** false also takes it off the profile (the server does that). */
   is_public?: boolean;
   is_displayed?: boolean;
+}
+
+/** JSON normally; a multipart form when a cover picture is attached. */
+function send<T>(method: 'POST' | 'PATCH', path: string, data: PlaylistChanges) {
+  if (!(data.cover instanceof File)) {
+    return method === 'POST' ? api.post<T>(path, data) : api.patch<T>(path, data);
+  }
+  const form = new FormData();
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    form.append(key, value instanceof File ? value : String(value));
+  }
+  return apiRequest<T>(path, { method, body: form });
 }
 
 export const playlistApi = {
@@ -63,15 +86,16 @@ export const playlistApi = {
   detail: (id: number) =>
     api.get<PlaylistDetail>(`/playlists/${id}/`),
 
-  create: (name: string) =>
-    api.post<Playlist>('/playlists/', {
+  create: (name: string, extra: Pick<PlaylistChanges, 'description' | 'cover'> = {}) =>
+    send<Playlist>('POST', '/playlists/', {
       name,
+      ...extra,
       is_public: false,
       is_displayed: false,
     }),
 
   update: (id: number, changes: PlaylistChanges) =>
-    api.patch<Playlist>(`/playlists/${id}/`, changes),
+    send<Playlist>('PATCH', `/playlists/${id}/`, changes),
 
   remove: (id: number) =>
     api.delete<void>(`/playlists/${id}/`),
@@ -117,6 +141,13 @@ export function playlistErrorMessage(error: unknown): string {
     if (error.status === 403) return 'Permission denied.';
     if (error.status === 404) return 'Playlist not found.';
     if (error.status === 400) {
+      const fields = Object.keys(getFieldErrors(error) ?? {});
+      if (fields.includes('cover')) {
+        return 'That picture could not be used. Choose a JPG, PNG or WebP image up to 5 MB.';
+      }
+      if (fields.includes('description')) {
+        return 'The description can be at most 200 characters.';
+      }
       return 'Invalid playlist name or song. Please check your input.';
     }
   }

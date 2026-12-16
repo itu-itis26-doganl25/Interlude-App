@@ -1,3 +1,5 @@
+import { RoomAtmosphere } from './RoomAtmosphere';
+import type { Atmosphere } from './RoomAtmosphere';
 // Owner: B (Lara Doğan). Room UI integration (WBS-9.2).
 
 import { useEffect, useRef, useState } from 'react';
@@ -93,6 +95,24 @@ function RoomDetailContent({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [outgoing, setOutgoing] = useState<PendingChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [atmosphere, setAtmosphere] =
+    useState<Atmosphere | null>(null);
+
+  // Clear temporary atmosphere effects.
+  useEffect(() => {
+    if (atmosphere !== 'party' && atmosphere !== 'cat') {
+      return;
+    }
+
+    const timer = window.setTimeout(
+      () => setAtmosphere(null),
+      atmosphere === 'party' ? 6000 : 12000
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [atmosphere]);
+
+
   const [chatNotice, setChatNotice] = useState('');
   const [hasEarlier, setHasEarlier] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
@@ -357,6 +377,59 @@ function RoomDetailContent({
   function handleSendChat() {
     const text = draft.trim();
     if (!text) return;
+
+    // Local atmosphere commands (never sent to the socket).
+    switch (text.toLowerCase()) {
+      case '/snow':
+      case '/rain':
+      case '/stars':
+      case '/flowers':
+      case '/fireflies':
+      case '/bubbles':
+      case '/lofi':
+      case '/party':
+      case '/fireworks':
+      case '/newyear':
+      case '/cat':
+        setAtmosphere(
+          text.toLowerCase().slice(1) as Atmosphere
+        );
+        setDraft('');
+        setChatNotice('');
+        return;
+
+      case '/surprise': {
+        const effects: Atmosphere[] = [
+          'snow', 'rain', 'stars', 'flowers',
+          'fireflies', 'bubbles', 'lofi', 'party',
+        ];
+
+        const choices = effects.filter(
+          (effect) => effect !== atmosphere
+        );
+
+        setAtmosphere(
+          choices[Math.floor(Math.random() * choices.length)]
+        );
+        setDraft('');
+        setChatNotice('');
+        return;
+      }
+
+      case '/off':
+        setAtmosphere(null);
+        setDraft('');
+        setChatNotice('');
+        return;
+
+      case '/effects':
+        setDraft('');
+        setChatNotice(
+          'Secret commands: /snow, /rain, /stars, /flowers, /fireflies, /bubbles, /lofi, /party, /fireworks, /newyear, /surprise, /off'
+        );
+        return;
+    }
+
     nextClientId.current += 1;
     const clientId = `c${nextClientId.current}`;
     if (!send('chat.send', { text, client_id: clientId })) {
@@ -468,8 +541,13 @@ function RoomDetailContent({
   }
 
   return (
-    <div className="page-container">
-      <div className="page-eyebrow">
+    <div className="page-container room-detail-page">
+      {atmosphere && isParticipant && room && !error && (
+        <RoomAtmosphere effect={atmosphere} />
+      )}
+
+      <div className="room-toolbar">
+<div className="page-eyebrow">
         <span className="eyebrow-line" /> TOGETHER
       </div>
 
@@ -481,6 +559,7 @@ function RoomDetailContent({
       >
         <Icon name="arrow" className="icon-back" />
       </Link>
+</div>
 
       {loading && (
         <p role="status">Loading room...</p>
@@ -502,7 +581,14 @@ function RoomDetailContent({
 
       {!loading && !error && room && (
         <>
-          <h1 className="page-heading">{room.name}</h1>
+          <div className="room-header">
+<div className="room-heading-group">
+<h1 className="page-heading">{room.name}</h1>
+
+          {room.description && (
+            <p className="room-description">{room.description}</p>
+          )}
+
 
           <p className="page-lede">
             Hosted by {room.host.username}
@@ -510,11 +596,8 @@ function RoomDetailContent({
             {room.participant_count}/{room.capacity} participants
           </p>
 
-          {room.description && (
-            <p className="room-description">{room.description}</p>
-          )}
-
-          <div className="room-actions">
+          </div>
+<div className="room-actions">
             {isHost && (
               <span className="room-label">You are the host</span>
             )}
@@ -561,6 +644,7 @@ function RoomDetailContent({
               <Icon name="refresh" />
             </button>
           </div>
+</div>
 
           {actionError && (
             <p className="room-error" role="alert">
@@ -568,7 +652,8 @@ function RoomDetailContent({
             </p>
           )}
 
-          <div className="room-access-summary">
+          <div className="room-meta-row">
+<div className="room-access-summary">
             <span className="room-label">
               {room.is_private ? 'Private room' : 'Public room'}
             </span>
@@ -588,7 +673,8 @@ function RoomDetailContent({
             </p>
           )}
 
-          {pending !== null && (
+          </div>
+{pending !== null && (
             <section className="room-panel" aria-labelledby="waiting-title">
               <h2 id="waiting-title">Waiting for approval</h2>
               <p>The host will review your join request.</p>
@@ -636,14 +722,7 @@ function RoomDetailContent({
             </section>
 
 
-              {isParticipant && (
-                <SongRequestsPanel
-                  messages={messages}
-                  isHost={isHost}
-                  connected={socketStatus === 'connected'}
-                    searchSongs={searchRequestSongs}
-                  />
-              )}
+
 
               {isParticipant ? (
                 <RoomChat
@@ -671,32 +750,44 @@ function RoomDetailContent({
               )}
             </div>
 
-            <section
-              className="room-panel"
-              aria-labelledby="participants-title"
-            >
-              <h2 id="participants-title">Participants</h2>
+            <aside className="room-sidebar">
+              <section
+                className="room-panel"
+                aria-labelledby="participants-title"
+              >
+                <h2 id="participants-title">Participants</h2>
 
-              <p>
-                {room.participant_count}/{room.capacity} in this room
-              </p>
+                <p>
+                  {room.participant_count}/{room.capacity} in this room
+                </p>
 
-              <ul className="room-participants">
-                {room.participants.map(({ user }) => (
-                  <li key={user.id}>
-                    <span className="room-avatar">
-                      <Icon name="user" />
-                    </span>
+                <ul className="room-participants">
+                  {room.participants.map(({ user }) => (
+                    <li key={user.id}>
+                      <span className="room-avatar">
+                        <Icon name="user" />
+                      </span>
 
-                    <span>{user.username}</span>
+                      <span>{user.username}</span>
 
-                    {user.id === room.host.id && (
-                      <span className="room-host-tag">Host</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
+                      {user.id === room.host.id && (
+                        <span className="room-host-tag">Host</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {isParticipant && (
+                <SongRequestsPanel
+                  compact
+                  messages={messages}
+                  isHost={isHost}
+                  connected={socketStatus === 'connected'}
+                    searchSongs={searchRequestSongs}
+                  />
+              )}
+            </aside>
           </div>
           )}
         </>

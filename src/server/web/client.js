@@ -1,6 +1,6 @@
 // Listener logic shared by index.html and host.html.
 
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
+
 
 // For testing alignment on one machine: ?simulateMs=200 makes this tab claim it
 // needs 200 ms more buffer, like a slow Wi-Fi device would.
@@ -35,7 +35,13 @@ export async function join({ audio, onState, onStats, onBlocked = () => {} }) {
   audio.srcObject = stream;
   audio.play().catch(() => {});
 
-  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  const iceResponse = await api('/ice');
+  if (!iceResponse.ok) {
+    throw new Error('Could not load ICE configuration');
+  }
+
+  const iceServers = await iceResponse.json();
+  const pc = new RTCPeerConnection({ iceServers });
   pc.addTransceiver('audio', { direction: 'recvonly' }); // we only receive
   const channel = pc.createDataChannel('state');
   const link = { receiver: null, rttMs: 0 };

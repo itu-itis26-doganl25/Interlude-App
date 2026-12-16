@@ -22,6 +22,8 @@ import type {
 const playlist: Playlist = {
   id: 42,
   name: 'Study music',
+  description: '',
+  cover_url: null,
   owner: { id: 7, username: 'listener' },
   is_public: false,
   is_displayed: false,
@@ -264,11 +266,11 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'New playlist' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Mix' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Playlist name' }), { target: { value: 'Mix' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Invalid playlist name');
-    expect(within(dialog).getByRole('textbox')).toHaveValue('Mix');
+    expect(within(dialog).getByRole('textbox', { name: 'Playlist name' })).toHaveValue('Mix');
   });
 
   it('shows playlist tracks and unavailable songs', async () => {
@@ -287,7 +289,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     expect(screen.getByText('3:05')).toBeInTheDocument();
   });
 
-  it('renames an owned playlist', async () => {
+  it('renames an owned playlist from Edit details', async () => {
     const mock = mockFetch((_url, init) => {
       if (init?.method === 'PATCH') {
         return json({ ...playlist, name: 'Focus music' });
@@ -298,9 +300,9 @@ describe('Playlist integration (FR-47, FR-48)', () => {
 
     openAt('/playlists/42');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Rename playlist' });
+    const dialog = screen.getByRole('dialog', { name: 'Edit details' });
     const input = within(dialog).getByRole('textbox', { name: 'Playlist name' });
     expect(input).toHaveValue('Study music');
     // Saving the same name again is pointless, so Save waits for a change.
@@ -321,6 +323,63 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({
       name: 'Focus music',
     });
+  });
+
+  it('adds a description and a cover picture from Edit details', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:preview');
+    URL.revokeObjectURL = vi.fn();
+    const mock = mockFetch((_url, init) => {
+      if (init?.method === 'PATCH') {
+        return json({
+          ...playlist,
+          description: 'Late nights',
+          cover_url: 'http://media.test/cover.png',
+        });
+      }
+      return json(detail);
+    });
+
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit details' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Description' }), {
+      target: { value: '  Late nights  ' },
+    });
+    const file = new File(['png'], 'cover.png', { type: 'image/png' });
+    fireEvent.change(within(dialog).getByLabelText('Cover picture'), {
+      target: { files: [file] },
+    });
+    expect(within(dialog).getByRole('button', { name: 'Remove cover' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Late nights')).toHaveClass('playlist-description');
+
+    const request = mock.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    const body = request?.[1]?.body;
+    expect(body).toBeInstanceOf(FormData);
+    expect((body as FormData).get('description')).toBe('Late nights');
+    expect((body as FormData).get('cover')).toBeInstanceOf(File);
+    expect((body as FormData).has('name')).toBe(false);
+  });
+
+  it('removes the cover picture', async () => {
+    const withCover = { ...detail, cover_url: 'http://media.test/cover.png' };
+    const mock = mockFetch((_url, init) => (init?.method === 'PATCH'
+      ? json({ ...playlist, cover_url: null })
+      : json(withCover)));
+
+    openAt('/playlists/42');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit details' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove cover' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const request = mock.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ remove_cover: true });
   });
 
   it('makes a playlist public, then shows it on the profile', async () => {
@@ -557,7 +616,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     await screen.findByRole('heading', { name: 'Study music' });
 
     expect(
-      screen.queryByRole('button', { name: 'Rename' }),
+      screen.queryByRole('button', { name: 'Edit details' }),
     ).not.toBeInTheDocument();
 
     expect(
