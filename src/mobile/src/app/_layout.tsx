@@ -65,6 +65,10 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={isAuthed && user?.role === 'musician'}>
           <Stack.Screen name="studio" options={{ ...headerOptions, headerTitle: 'Studio' }} />
+          <Stack.Screen
+            name="upload-song"
+            options={{ ...headerOptions, headerTitle: 'Upload a song' }}
+          />
         </Stack.Protected>
         <Stack.Protected guard={!isAuthed}>
           <Stack.Screen name="(auth)" />

@@ -82,6 +82,7 @@ export const makeAnalytics =(o: Partial<StudioAnalytics> = {}): StudioAnalytics 
   totalPlays: { value: 3000, previous: 2500 },
   totalLikes: { value: 420, previous: 380 },
   uniqueListeners: { value: 1400, previous: 1300 },
+  roomPlays: { value: 540, previous: 500 },
   newFollowers: { value: 36, previous: 40 },
   completionRate: { value: 68, previous: 64 },
   playsOverTime: [
@@ -90,12 +91,6 @@ export const makeAnalytics =(o: Partial<StudioAnalytics> = {}): StudioAnalytics 
   ],
   topSongs: [{ song: makeSong(), plays: 500 }],
   albumPerformance: [{ album: makeAlbum(), plays: 800 }],
-  roomActivity: {
-    totalRoomPlays: 540,
-    roomCount: 3,
-    topSongs: [{ song: makeSong({ id: 's2', title: 'Glass Horizon' }), plays: 90 }],
-  },
-  listenerCountries: [{ country: 'Turkey', listeners: 640, share: 0.46 }],
   ...o,
 });
 

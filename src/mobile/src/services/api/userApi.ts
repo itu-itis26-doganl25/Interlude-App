@@ -1,6 +1,6 @@
 /** Profiles, follows, friends, privacy and finding people. */
 import type { Album, Song, User } from '@/types/models';
-import type { NowPlaying, UserService } from '../userService';
+import type { NowPlaying, StudioSummary, UserService } from '../userService';
 import { isServerId, toId, toUser, type UserDto } from './adapters';
 import { toAlbum, type AlbumDto, type ArtistDto } from './catalogAdapters';
 import { ApiError } from './errors';
@@ -81,12 +81,15 @@ export function createApiUserService({
   http,
   readFile,
   onProfileSaved = () => {},
+  studioSummary = async () => null,
 }: {
   http: HttpClient;
   /** Turns a local file address into what can be uploaded. */
   readFile: (uri: string) => Blob;
   /** For whoever keeps a copy of the signed-in user. */
   onProfileSaved?: (user: User) => void;
+  /** The studio card of a musician's own profile; null for anyone else. */
+  studioSummary?: (userId: string) => Promise<StudioSummary | null>;
 }): UserService {
   const allPages = async <T>(path: string): Promise<T[]> => {
     const all: T[] = [];
@@ -134,8 +137,8 @@ export function createApiUserService({
         popularSongs: (profile.popular_songs ?? []).map(toCardSong),
         albums: await albumsOf(profile.user, profile.albums ?? []),
         playlists: playlists.results.map((playlist) => toPlaylist(playlist, names, [])),
-        // Comes with the studio screen.
-        studioSummary: null,
+        studioSummary:
+          profile.user.role === 'musician' ? await studioSummary(toId(profile.user.id)) : null,
         nowPlaying: toNowPlaying(profile.now_playing),
       };
     },

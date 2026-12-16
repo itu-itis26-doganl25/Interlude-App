@@ -9,6 +9,8 @@ export interface RequestOptions {
   body?: unknown;
   /** false: no token is sent and a 401 is not answered with a refresh. */
   auth?: boolean;
+  /** For slow requests such as uploads. */
+  timeoutMs?: number;
 }
 
 export interface HttpClient {
@@ -48,7 +50,7 @@ export function createHttpClient({
 
   async function send(
     path: string,
-    { method = 'GET', query, body }: RequestOptions,
+    { method = 'GET', query, body, timeoutMs: limit = timeoutMs }: RequestOptions,
     access?: string,
   ): Promise<Answer> {
     if (!baseUrl) {
@@ -70,7 +72,7 @@ export function createHttpClient({
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, timeoutMs);
+    }, limit);
     try {
       const response = await fetchImpl(url, {
         method,

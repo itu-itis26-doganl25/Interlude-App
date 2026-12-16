@@ -19,7 +19,8 @@ import type { RoomConnection } from './roomConnection';
 import type { RoomService } from './roomService';
 import { createSecureTokenStore } from './secureTokenStore';
 import { keyValueStorage } from './storageService';
-import { mockStudioService } from './studioService';
+import { createApiStudioService } from './api/studioApi';
+import type { StudioService } from './studioService';
 import type { UserService } from './userService';
 import { readFile } from './nativeFile';
 
@@ -36,15 +37,28 @@ export const authService: AuthService = createApiAuthService({
   storage: keyValueStorage,
 });
 export const musicService: MusicService = createApiMusicService(apiClient, artistNames);
+export const studioService: StudioService = createApiStudioService({
+  http: apiClient,
+  names: artistNames,
+  readFile,
+});
 export const userService: UserService = createApiUserService({
   http: apiClient,
   readFile,
+  studioSummary: async (userId) => {
+    try {
+      const stored = await keyValueStorage.getItem(USER_KEY);
+      const isOwn = stored !== null && (JSON.parse(stored) as { id?: string }).id === userId;
+      return isOwn ? await studioService.getSummary() : null;
+    } catch {
+      return null;
+    }
+  },
   onProfileSaved: (user) => {
     artistNames.forget(Number(user.id));
     keyValueStorage.setItem(USER_KEY, JSON.stringify(user)).catch(() => {});
   },
 });
-export const studioService = mockStudioService; // → apiStudioService
 
 export * from './authService';
 export { ApiError } from './api/errors';
@@ -68,6 +82,7 @@ export const recommendationService: RecommendationService = createApiRecommendat
 );
 
 export * from './connectivityService';
+export * from './audioPickerService';
 export * from './imagePickerService';
 export * from './storageService';
 export { ListeningRejectedError, type ListeningOutbox } from './listeningOutbox';
