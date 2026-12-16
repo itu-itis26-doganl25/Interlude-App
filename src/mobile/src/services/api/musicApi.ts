@@ -1,4 +1,5 @@
 import type { MusicService } from '../musicService';
+import { isServerId } from './adapters';
 import type { ArtistNames } from './artistNames';
 import {
   toAlbum,
@@ -17,9 +18,6 @@ import { mapLimit, REQUEST_LIMIT } from './mapLimit';
 /** The most the server returns per section, and the longest query it accepts. */
 const SEARCH_LIMIT = 20;
 const MAX_QUERY = 100;
-
-/** Server ids are numbers; anything else cannot exist. */
-const isServerId = (id: string) => /^\d+$/.test(id);
 
 export function createApiMusicService(http: HttpClient, artistNames: ArtistNames): MusicService {
   return {

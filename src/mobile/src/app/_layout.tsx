@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/constants/theme';
 import { LibraryProvider } from '@/providers/LibraryProvider';
 import { PlayerProvider } from '@/providers/PlayerProvider';
+import { nativePlayerService } from '@/services/nativePlayer';
 import { usePendingInviteRedirect } from '@/hooks/use-pending-invite-redirect';
 import { useListeningSync } from '@/hooks/use-listening-sync';
 
@@ -77,7 +78,7 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <LibraryProvider>
-        <PlayerProvider>
+        <PlayerProvider service={nativePlayerService}>
           <RootNavigator />
         </PlayerProvider>
       </LibraryProvider>

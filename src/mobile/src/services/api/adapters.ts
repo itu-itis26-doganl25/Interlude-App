@@ -22,3 +22,6 @@ export const toUser = (dto: UserDto): User => ({
   role: dto.role === 'musician' ? 'musician' : 'listener',
   createdAt: dto.created_at,
 });
+
+/** Server ids are numbers; anything else cannot exist. */
+export const isServerId = (id: string) => /^\d+$/.test(id);

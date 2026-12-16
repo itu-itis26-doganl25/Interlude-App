@@ -11,7 +11,11 @@ export interface ListeningReport {
   startedAt: string;
   durationListenedMs: number;
   skipped: boolean;
+  /** Set on the event sent when a listen begins. */
+  started?: boolean;
 }
+
+export type ListeningStart = Pick<ListeningReport, 'songId' | 'roomId' | 'startedAt'>;
 
 export interface HistoryEntry {
   id: string;
@@ -31,6 +35,8 @@ export interface HistoryPage {
 
 export interface ListeningService {
   report(event: ListeningReport): Promise<void>;
+  /** Puts the song in the history as soon as it starts. */
+  reportStart(start: ListeningStart): Promise<void>;
   /** Only counted plays; the server does the filtering. */
   getHistory(cursor?: string): Promise<HistoryPage>;
 }
@@ -98,6 +104,10 @@ export const mockListeningService: ListeningService & {
   async report(event) {
     await wait(100);
     reported = [...reported, event];
+  },
+
+  async reportStart() {
+    // The mock history is built from the finished listens.
   },
 
   async getHistory(cursor) {

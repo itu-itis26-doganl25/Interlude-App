@@ -10,6 +10,8 @@ export interface PlayerService {
   play(): void;
   pause(): void;
   seek(positionMs: number): void;
+  /** Stops for good: nothing is left loaded or shown on the lock screen. */
+  stop(): void;
   /**
    * The songs likely to play next, nearest first; each call replaces the list.
    * A real engine buffers the first ~10 s of each. This never counts as a listen.
@@ -17,6 +19,10 @@ export interface PlayerService {
   prefetch(songs: Song[]): void;
   onProgress(callback: (positionMs: number) => void): () => void;
   onEnded(callback: () => void): () => void;
+  /** The song could not be played; the message is shown to the user. */
+  onError(callback: (message: string) => void): () => void;
+  /** Paused or resumed outside the app, for example on the lock screen. */
+  onPlayingChange(callback: (playing: boolean) => void): () => void;
 }
 
 export function createMockPlayerService({ tickMs = 1000 }: { tickMs?: number } = {}): PlayerService {
@@ -26,7 +32,7 @@ export function createMockPlayerService({ tickMs = 1000 }: { tickMs?: number } =
   let positionMs = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
 
-  const stop = () => {
+  const stopTimer = () => {
     if (timer !== null) {
       clearInterval(timer);
       timer = null;
@@ -37,14 +43,14 @@ export function createMockPlayerService({ tickMs = 1000 }: { tickMs?: number } =
     positionMs = Math.min(positionMs + tickMs, durationMs);
     progressListeners.forEach((listener) => listener(positionMs));
     if (positionMs >= durationMs) {
-      stop();
+      stopTimer();
       endedListeners.forEach((listener) => listener());
     }
   };
 
   return {
     load(song) {
-      stop();
+      stopTimer();
       durationMs = song.durationMs;
       positionMs = 0;
     },
@@ -53,14 +59,22 @@ export function createMockPlayerService({ tickMs = 1000 }: { tickMs?: number } =
       timer = setInterval(tick, tickMs);
     },
     pause() {
-      stop();
+      stopTimer();
     },
     seek(ms) {
       positionMs = Math.min(Math.max(ms, 0), durationMs);
     },
+    stop() {
+      stopTimer();
+      durationMs = 0;
+      positionMs = 0;
+    },
     prefetch() {
       // The mock has no audio to download.
     },
+    // The mock never fails and has no outside controls.
+    onError: () => () => {},
+    onPlayingChange: () => () => {},
     onProgress(callback) {
       progressListeners.add(callback);
       return () => {

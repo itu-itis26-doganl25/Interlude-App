@@ -1,14 +1,16 @@
 import { createArtistNames } from './api/artistNames';
 import { createApiAuthService } from './api/authApi';
+import { createApiListeningService } from './api/listeningApi';
+import { createApiRecommendationService } from './api/recommendationApi';
 import { createApiMusicService } from './api/musicApi';
 import { createHttpClient } from './api/httpClient';
 import type { AuthService } from './authService';
 import { createConnectivityService } from './connectivityService';
 import { mockLibraryService, type LibraryService } from './libraryService';
 import { createListeningOutbox } from './listeningOutbox';
-import { mockListeningService, type ListeningService } from './listeningService';
+import type { ListeningService } from './listeningService';
 import type { MusicService } from './musicService';
-import { mockRecommendationService, type RecommendationService } from './recommendationService';
+import type { RecommendationService } from './recommendationService';
 import { createMockRoomConnection, type RoomConnection } from './roomConnection';
 import { mockRoomService, type RoomService } from './roomService';
 import { createSecureTokenStore } from './secureTokenStore';
@@ -27,10 +29,8 @@ export const authService: AuthService = createApiAuthService({
   tokens: tokenStore,
   storage: keyValueStorage,
 });
-export const musicService: MusicService = createApiMusicService(
-  apiClient,
-  createArtistNames(apiClient),
-);
+const artistNames = createArtistNames(apiClient);
+export const musicService: MusicService = createApiMusicService(apiClient, artistNames);
 export const userService = mockUserService;     // → apiUserService
 export const studioService = mockStudioService; // → apiStudioService
 
@@ -41,11 +41,19 @@ export * from './userService';
 export * from './studioService';
 
 export type { Library } from './libraryService';
-export type { HistoryEntry, HistoryPage, ListeningReport } from './listeningService';
+export type {
+  HistoryEntry,
+  HistoryPage,
+  ListeningReport,
+  ListeningStart,
+} from './listeningService';
 export type { UpNextParams } from './recommendationService';
 
 export const libraryService: LibraryService = mockLibraryService;
-export const recommendationService: RecommendationService = mockRecommendationService;
+export const recommendationService: RecommendationService = createApiRecommendationService(
+  apiClient,
+  artistNames,
+);
 
 export * from './connectivityService';
 export * from './imagePickerService';
@@ -54,15 +62,19 @@ export { ListeningRejectedError, type ListeningOutbox } from './listeningOutbox'
 
 export const connectivityService = createConnectivityService();
 
+const listeningApi = createApiListeningService(apiClient, artistNames);
+
 export const listeningOutbox = createListeningOutbox({
-  send: (event) => mockListeningService.report(event), // → apiListeningService.report
+  send: listeningApi.send,
   storage: keyValueStorage,
 });
 
 /** Reports go through the outbox, so none is lost while offline. */
 export const listeningService: ListeningService = {
   report: listeningOutbox.report,
-  getHistory: mockListeningService.getHistory,
+  reportStart: (start) =>
+    listeningOutbox.report({ ...start, started: true, durationListenedMs: 0, skipped: false }),
+  getHistory: listeningApi.getHistory,
 };
 
 export * from './roomService';
