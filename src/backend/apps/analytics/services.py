@@ -196,6 +196,27 @@ def _percent(part: int, whole: int) -> float | None:
     return round(min(100.0, 100 * part / whole), 1)
 
 
+def listening_seconds() -> Coalesce:
+    """
+    Aggregate over events: the track length for a complete (the reached position if
+    the length is unknown), the reached position for a skip. Seeking moves the
+    position, so this is an estimate.
+    """
+    return Coalesce(
+        Sum(
+            Case(
+                When(
+                    event_type=EventType.COMPLETE,
+                    then=Coalesce(F("song__duration_seconds"), F("position_seconds")),
+                ),
+                When(event_type=EventType.SKIP, then=F("position_seconds")),
+                default=0,
+            )
+        ),
+        0,
+    )
+
+
 def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetrics:
     """
     Studio figures for the given songs between two inclusive local dates, in two
@@ -204,8 +225,7 @@ def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetri
     - unique listeners: distinct users with a counted play. Events of deleted
       accounts (user = NULL) count as plays but not as listeners.
     - completion / skip rate: complete / skip events per listen started (play event).
-    - listening time: the track length for a complete (the reached position if the
-      length is unknown), the reached position for a skip.
+    - listening time: see `listening_seconds`.
     - likes: likes given to the songs in the period that still stand (mobile Studio
       contract, `totalLikes`).
     """
@@ -220,19 +240,7 @@ def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetri
             starts=Count("id", filter=Q(event_type=EventType.PLAY)),
             completions=Count("id", filter=Q(event_type=EventType.COMPLETE)),
             skips=Count("id", filter=Q(event_type=EventType.SKIP)),
-            listening_seconds=Coalesce(
-                Sum(
-                    Case(
-                        When(
-                            event_type=EventType.COMPLETE,
-                            then=Coalesce(F("song__duration_seconds"), F("position_seconds")),
-                        ),
-                        When(event_type=EventType.SKIP, then=F("position_seconds")),
-                        default=0,
-                    )
-                ),
-                0,
-            ),
+            listening_seconds=listening_seconds(),
         )
     )
     return StudioMetrics(

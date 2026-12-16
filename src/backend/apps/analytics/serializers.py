@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.catalogue.models import Song
+from apps.catalogue.models import Album, Song
 from apps.catalogue.serializers import AlbumSerializer, ArtistSerializer, genre_names_field
 from apps.rooms.models import Room
 from apps.rooms.serializers import RoomSerializer
@@ -215,6 +215,54 @@ class DiscoverySongSerializer(serializers.ModelSerializer):
             "duration_seconds",
         ]
         read_only_fields = fields
+
+
+class ListenerRangeSerializer(serializers.Serializer):
+    name = serializers.CharField(help_text="7d, 30d or 90d.")
+    start = serializers.DateField()
+    end = serializers.DateField()
+    tz = serializers.CharField(help_text="Time zone the dates are in.")
+
+
+class ListenerAlbumSerializer(serializers.ModelSerializer):
+    artist = ArtistSerializer(read_only=True)
+
+    class Meta:
+        model = Album
+        fields = ["id", "title", "artist", "cover"]
+        read_only_fields = fields
+
+
+class TopSongSerializer(serializers.Serializer):
+    song = DiscoverySongSerializer(source="item")
+    plays = serializers.IntegerField()
+
+
+class TopArtistSerializer(serializers.Serializer):
+    artist = ArtistSerializer()
+    plays = serializers.IntegerField()
+
+
+class TopAlbumSerializer(serializers.Serializer):
+    album = ListenerAlbumSerializer(source="item")
+    plays = serializers.IntegerField()
+
+
+class TopGenreSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    plays = serializers.IntegerField()
+
+
+class ListenerStatsSerializer(serializers.Serializer):
+    """The requester's own statistics; the user is implicit and never returned."""
+
+    range = ListenerRangeSerializer()
+    plays = serializers.IntegerField()
+    listening_seconds = serializers.IntegerField()
+    top_songs = TopSongSerializer(many=True)
+    top_artists = TopArtistSerializer(many=True)
+    top_albums = TopAlbumSerializer(many=True)
+    top_genres = TopGenreSerializer(many=True)
 
 
 class HistoryItemSerializer(serializers.ModelSerializer):
