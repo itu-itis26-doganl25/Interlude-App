@@ -14,11 +14,13 @@ Visibility: private (default) → public (anyone logged in can open and save it,
 e.g. from a link) → public and shown on the profile (FR-48).
 """
 
+from django.db import transaction
 from django.db.models import Count, F, Prefetch, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -41,6 +43,8 @@ from .serializers import (
 class PlaylistViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     permission_classes = [IsAuthenticated]
+    # Multipart for create/update with a cover picture; JSON for everything else.
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
     # 20 per page as before; `?page_size=` (up to 100) lets My library load 10 at a time.
     pagination_class = CataloguePagination
 
@@ -71,6 +75,14 @@ class PlaylistViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         playlist = serializer.save(owner=self.request.user)
         playlist.item_count = 0  # not annotated on a freshly created row
+
+    def perform_destroy(self, instance):
+        cover = instance.cover.name if instance.cover else ""
+        storage = instance.cover.storage
+        instance.delete()
+        if cover:
+            # Only once the row is really gone: if the transaction rolls back, the file stays.
+            transaction.on_commit(lambda: storage.delete(cover))
 
     def retrieve(self, request: Request, *args, **kwargs) -> Response:
         playlist = self.get_object()

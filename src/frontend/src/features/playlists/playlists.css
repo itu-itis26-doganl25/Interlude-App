@@ -736,3 +736,130 @@
 /* Song, artist and creator links on the playlist page */
 .playlist-link { color: inherit; text-decoration: none; }
 .playlist-link:hover, .playlist-link:focus-visible { color: #d9caff; text-decoration: underline; }
+
+/* Cover picture and description */
+
+.playlist-header-with-cover {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+}
+
+.playlist-header-cover {
+  flex: none;
+  width: 176px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+}
+
+.playlist-header-text {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.playlist-header .playlist-description {
+  max-width: 64ch;
+  margin: 0;
+  color: #cfc9e2;
+  overflow-wrap: anywhere;
+}
+
+.playlist-cover-picker {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.playlist-cover-button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.playlist-cover-button:disabled {
+  cursor: not-allowed;
+}
+
+.playlist-cover-hint {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 5px 0;
+  background: rgba(10, 9, 20, .72);
+  color: #f1ebff;
+  font-size: 11px;
+  font-weight: 650;
+  opacity: 0;
+  transition: opacity .16s;
+}
+
+.playlist-cover-button:hover .playlist-cover-hint,
+.playlist-cover-button:focus-visible .playlist-cover-hint {
+  opacity: 1;
+}
+
+.playlist-cover-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.playlist-cover-remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.playlist-cover-remove:hover:not(:disabled) {
+  color: #ffb4c0;
+}
+
+.playlist-dialog textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  color: #f4f2fc;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.playlist-dialog textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.playlist-dialog-count {
+  justify-self: end;
+  margin-top: -6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .playlist-header-with-cover {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .playlist-header-cover {
+    width: 132px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* The picker stays on phones (the plain dialog art is hidden there). */
+  .playlist-cover-picker .playlist-dialog-art {
+    display: grid;
+    width: 96px;
+  }
+}

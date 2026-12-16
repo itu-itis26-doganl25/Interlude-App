@@ -1,6 +1,6 @@
-// Pop-ups of the playlist pages: create, rename and delete share one look.
+// Pop-ups of the playlist pages: create, edit details and delete share one look.
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { playlistErrorMessage } from './api';
 import './playlists.css';
 
@@ -46,31 +46,84 @@ export function DialogShell({ title, titleId, onClose, children, wide = false }:
   );
 }
 
+export interface PlaylistDetailsValues {
+  name: string;
+  description: string;
+  /** A newly chosen picture, or null to keep the current one. */
+  cover: File | null;
+  /** True when the user removed the current picture. */
+  removeCover: boolean;
+}
+
+const DESCRIPTION_MAX = 200;
+
+/** The description is one paragraph: line breaks become spaces. */
+function oneLine(text: string): string {
+  return text.replace(/[\r\n]+/g, ' ');
+}
+
 /**
- * Asks for a playlist name (create and rename). `onSubmit` throws on failure:
- * the error is shown in the pop-up and the typed name is kept.
+ * Name, description and cover picture (create and edit). `onSubmit` throws on
+ * failure: the error is shown in the pop-up and what was typed is kept.
  */
-export function PlaylistNameDialog({ title, submitLabel, busyLabel, initialName = '', note, onSubmit, onClose }: {
+export function PlaylistDetailsDialog({
+  title, submitLabel, busyLabel, initialName = '', initialDescription = '',
+  initialCoverUrl = null, note, onSubmit, onClose,
+}: {
   title: string;
   submitLabel: string;
   busyLabel: string;
   initialName?: string;
+  initialDescription?: string;
+  initialCoverUrl?: string | null;
   note?: string;
-  onSubmit: (name: string) => Promise<void>;
+  onSubmit: (values: PlaylistDetailsValues) => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(initialName);
+  const [description, setDescription] = useState(initialDescription);
+  const [cover, setCover] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [removeCover, setRemoveCover] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
   }, []);
 
+  // Free the preview's memory when it is replaced or the pop-up closes.
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
   const trimmed = name.trim();
-  const unchanged = initialName !== '' && trimmed === initialName;
+  const trimmedDescription = description.trim().replace(/\s+/g, ' ');
+  const editing = initialName !== '';
+  const shownCover = preview ?? (removeCover ? null : initialCoverUrl);
+  const unchanged = editing
+    && trimmed === initialName
+    && trimmedDescription === initialDescription
+    && !cover
+    && !removeCover;
+
+  function chooseCover(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ''; // choosing the same file again still fires
+    if (!file) return;
+    setCover(file);
+    setRemoveCover(false);
+    setPreview(URL.createObjectURL(file));
+  }
+
+  function clearCover() {
+    setCover(null);
+    setPreview(null);
+    setRemoveCover(initialCoverUrl !== null);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,7 +131,7 @@ export function PlaylistNameDialog({ title, submitLabel, busyLabel, initialName 
     setBusy(true);
     setError('');
     try {
-      await onSubmit(trimmed);
+      await onSubmit({ name: trimmed, description: trimmedDescription, cover, removeCover });
     } catch (err) {
       setError(playlistErrorMessage(err));
       setBusy(false);
@@ -86,9 +139,35 @@ export function PlaylistNameDialog({ title, submitLabel, busyLabel, initialName 
   }
 
   return (
-    <DialogShell title={title} titleId="playlist-name-dialog-title" onClose={onClose}>
+    <DialogShell title={title} titleId="playlist-details-dialog-title" onClose={onClose}>
       <form className="playlist-dialog-form" onSubmit={submit}>
-        <span className="playlist-art playlist-dialog-art" aria-hidden="true">♫</span>
+        <div className="playlist-cover-picker">
+          <button
+            type="button"
+            className="playlist-art playlist-dialog-art playlist-cover-button"
+            aria-label={shownCover ? 'Change cover picture' : 'Choose cover picture'}
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+          >
+            {shownCover ? <img src={shownCover} alt="" /> : <span aria-hidden="true">♫</span>}
+            <span className="playlist-cover-hint" aria-hidden="true">
+              {shownCover ? 'Change' : 'Add cover'}
+            </span>
+          </button>
+          {shownCover && (
+            <button type="button" className="playlist-cover-remove" disabled={busy} onClick={clearCover}>
+              Remove cover
+            </button>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Cover picture"
+            hidden
+            onChange={chooseCover}
+          />
+        </div>
         <div className="playlist-dialog-fields">
           <input
             ref={inputRef}
@@ -100,6 +179,25 @@ export function PlaylistNameDialog({ title, submitLabel, busyLabel, initialName 
             disabled={busy}
             onChange={(event) => setName(event.target.value)}
           />
+          <textarea
+            aria-label="Description"
+            placeholder="Add an optional description"
+            value={description}
+            maxLength={DESCRIPTION_MAX}
+            rows={3}
+            disabled={busy}
+            onChange={(event) => setDescription(oneLine(event.target.value))}
+            onKeyDown={(event) => {
+              // Enter saves instead of starting a new line.
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <span className="playlist-dialog-count" aria-hidden="true">
+            {description.length}/{DESCRIPTION_MAX}
+          </span>
           {note && <p>{note}</p>}
           {error && <p role="alert" className="playlist-dialog-error">{error}</p>}
         </div>
@@ -115,6 +213,18 @@ export function PlaylistNameDialog({ title, submitLabel, busyLabel, initialName 
         </div>
       </form>
     </DialogShell>
+  );
+}
+
+/** A playlist's cover picture, or the note icon when there is none or it fails to load. */
+export function PlaylistCover({ src, className = '' }: { src: string | null; className?: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return (
+    <span className={`playlist-art ${className}`.trim()} aria-hidden="true">
+      {src && failedSrc !== src
+        ? <img src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />
+        : '♫'}
+    </span>
   );
 }
 

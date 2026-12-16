@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { playlistApi, playlistErrorMessage } from './api';
 import type { PlaylistPage } from './api';
+import { PlaylistCover } from './PlaylistDialogs';
 import './playlists.css';
 
 export function PublicPlaylists({ userId }: { userId: number }) {
@@ -64,9 +65,7 @@ function PublicPlaylistList({ userId }: { userId: number }) {
                 key={playlist.id}
                 to={links.playlist(String(playlist.id))}
               >
-                <span className="playlist-art" aria-hidden="true">
-                  ♫
-                </span>
+                <PlaylistCover src={playlist.cover_url} />
                 <h3>{playlist.name}</h3>
                 <p>
                   {playlist.item_count}
