@@ -1,0 +1,297 @@
+// Homepage discovery sections tests (WBS-7.5).
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AppRoutes } from '../../src/app/AppRoutes';
+import { SessionProvider } from '../../src/auth/SessionContext';
+import type { BrowseFeed, DiscoverySong } from '../../src/features/discovery/api';
+import type { Room } from '../../src/features/rooms/api';
+
+const fetchMock = vi.fn<typeof fetch>();
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function song(id: number, title: string, artist: string): DiscoverySong {
+  return {
+    id,
+    title,
+    artist: { id: id + 100, username: artist },
+    album: null,
+    album_title: null,
+    genre: 'jazz',
+    cover: null,
+    duration_seconds: 200,
+  };
+}
+
+const room: Room = {
+  id: 42,
+  name: 'Late Night Sessions',
+  host: { id: 1, username: 'host-user' },
+  participant_count: 1,
+  capacity: 10,
+  current_song: { id: 12, title: 'Midnight' },
+  is_private: false,
+  auto_approve: true,
+  invite_token: 'secret-token',
+  created_at: '2026-12-05T10:00:00Z',
+};
+
+function album(id: number, title: string, artist: string, songCount: number) {
+  return {
+    id,
+    title,
+    artist: { id: id + 200, username: artist },
+    description: '',
+    cover: null,
+    release_date: null,
+    song_count: songCount,
+    created_at: '2026-12-01T10:00:00Z',
+    updated_at: '2026-12-01T10:00:00Z',
+  };
+}
+
+const feed: BrowseFeed = {
+  rooms: [room],
+  trending: [song(1, 'Blue Hour', 'nova'), song(2, 'Deep Blue', 'echo')],
+  new_songs: [song(3, 'Sunrise', 'sunny')],
+  new_albums: [album(5, 'Morning', 'dawn', 12), album(6, 'Solo EP', 'mono', 1)],
+};
+
+const emptyFeed: BrowseFeed = { rooms: [], trending: [], new_songs: [], new_albums: [] };
+const recent = [song(7, 'Midnight Drive', 'luna')];
+
+type Handler = () => Response;
+
+/** Answers by URL; anything else is a 404 so a stray request cannot pass unnoticed. */
+function routeFetch(handlers: { browse: Handler; recent: Handler }) {
+  fetchMock.mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes('/analytics/browse/')) return handlers.browse();
+    if (url.includes('/analytics/recently-played/')) return handlers.recent();
+    return json({ detail: 'Not found' }, 404);
+  });
+}
+
+function callsTo(part: string) {
+  return fetchMock.mock.calls.filter(([input]) => String(input).includes(part));
+}
+
+function openHome() {
+  return render(
+    <SessionProvider
+      initialValue={{ status: 'authenticated', role: 'listener', userId: '7' }}
+    >
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    </SessionProvider>,
+  );
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('Homepage discovery (WBS-7.5)', () => {
+  it('keeps the hero and drops the foundation placeholders', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+
+    openHome();
+
+    expect(screen.getByRole('heading', { level: 1, name: /Find your rhythm/ })).toBeInTheDocument();
+    await screen.findByText('Late Night Sessions');
+    expect(screen.queryByText('Make yourself at home')).not.toBeInTheDocument();
+    expect(screen.queryByText('Frontend foundation preview')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Layout and navigation are functional/)).not.toBeInTheDocument();
+  });
+
+  it('shows a loading message while the feed loads', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+
+    openHome();
+
+    expect(screen.getByText('Loading discovery...')).toBeInTheDocument();
+    await screen.findByText('Late Night Sessions');
+    expect(screen.queryByText('Loading discovery...')).not.toBeInTheDocument();
+  });
+
+  it('asks for the browse feed and the recently played list once each', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+
+    openHome();
+    await screen.findByText('Late Night Sessions');
+
+    expect(callsTo('/analytics/browse/')).toHaveLength(1);
+    expect(callsTo('/analytics/recently-played/')).toHaveLength(1);
+  });
+
+  it('shows live rooms as cards that link to the room and hide the invite token', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+
+    openHome();
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Live rooms' })).toBeInTheDocument();
+    expect(screen.getByText('Late Night Sessions')).toBeInTheDocument();
+    expect(screen.getByText('Hosted by host-user')).toBeInTheDocument();
+    expect(screen.getByText('1/10 participants')).toBeInTheDocument();
+    expect(screen.getByText('Now playing: Midnight')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View room' })).toHaveAttribute('href', '/rooms/42');
+    expect(screen.queryByText('secret-token')).not.toBeInTheDocument();
+  });
+
+  it('says so when a live room has no track playing', async () => {
+    routeFetch({
+      browse: () => json({ ...feed, rooms: [{ ...room, current_song: null }] }),
+      recent: () => json([]),
+    });
+
+    openHome();
+
+    expect(await screen.findByText('No track playing')).toBeInTheDocument();
+  });
+
+  it('lists trending songs in order, each linking to its track page', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+
+    openHome();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Trending this week' }),
+    ).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Trending this week' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).getByRole('link', { name: 'Blue Hour' })).toHaveAttribute(
+      'href',
+      '/tracks/1',
+    );
+    expect(within(items[0]).getByText('nova')).toBeInTheDocument();
+    expect(within(items[0]).getByText('1')).toBeInTheDocument();
+    expect(within(items[1]).getByRole('link', { name: 'Deep Blue' })).toHaveAttribute(
+      'href',
+      '/tracks/2',
+    );
+    expect(within(items[1]).getByText('2')).toBeInTheDocument();
+  });
+
+  it('shows new songs and new albums under New releases', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+
+    openHome();
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'New releases' })).toBeInTheDocument();
+
+    const songs = screen.getByRole('list', { name: 'New songs' });
+    expect(within(songs).getByRole('link', { name: 'Sunrise' })).toHaveAttribute('href', '/tracks/3');
+    expect(within(songs).getByText('sunny')).toBeInTheDocument();
+
+    expect(screen.getByRole('heading', { level: 3, name: 'New albums' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Morning' })).toHaveAttribute('href', '/albums/5');
+    expect(screen.getByText('dawn')).toBeInTheDocument();
+    expect(screen.getByText('12 songs')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Solo EP' })).toHaveAttribute('href', '/albums/6');
+    expect(screen.getByText('1 song')).toBeInTheDocument();
+  });
+
+  it('shows the signed-in user’s recently played songs', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+
+    openHome();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Recently played' }),
+    ).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Recently played' });
+    expect(within(list).getByRole('link', { name: 'Midnight Drive' })).toHaveAttribute(
+      'href',
+      '/tracks/7',
+    );
+    expect(within(list).getByText('luna')).toBeInTheDocument();
+  });
+
+  it('hides sections that have nothing to show', async () => {
+    routeFetch({
+      browse: () => json({ ...emptyFeed, new_songs: feed.new_songs }),
+      recent: () => json([]),
+    });
+
+    openHome();
+
+    expect(await screen.findByRole('heading', { level: 3, name: 'New songs' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Live rooms' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Trending this week' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'New albums' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Recently played' })).not.toBeInTheDocument();
+  });
+
+  it('points to the catalogue when the whole feed is empty', async () => {
+    routeFetch({ browse: () => json(emptyFeed), recent: () => json([]) });
+
+    openHome();
+
+    expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Explore the catalogue' })).toHaveAttribute(
+      'href',
+      '/catalogue',
+    );
+    expect(screen.queryByRole('heading', { name: 'Live rooms' })).not.toBeInTheDocument();
+  });
+
+  it('reports a failed feed, keeps recently played and retries', async () => {
+    let failing = true;
+    routeFetch({
+      browse: () => (failing ? json({ detail: 'Service unavailable' }, 503) : json(feed)),
+      recent: () => json(recent),
+    });
+
+    openHome();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Service unavailable');
+    expect(screen.getByRole('heading', { level: 2, name: 'Recently played' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Live rooms' })).not.toBeInTheDocument();
+
+    failing = false;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Late Night Sessions')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(callsTo('/analytics/browse/')).toHaveLength(2);
+    expect(callsTo('/analytics/recently-played/')).toHaveLength(1);
+  });
+
+  it('keeps the feed when recently played fails, and retries only that list', async () => {
+    let failing = true;
+    routeFetch({
+      browse: () => json(feed),
+      recent: () => (failing ? json({ detail: 'History offline' }, 500) : json(recent)),
+    });
+
+    openHome();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('History offline');
+    expect(screen.getByRole('heading', { level: 2, name: 'Live rooms' })).toBeInTheDocument();
+
+    failing = false;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('link', { name: 'Midnight Drive' })).toBeInTheDocument();
+    expect(callsTo('/analytics/browse/')).toHaveLength(1);
+    expect(callsTo('/analytics/recently-played/')).toHaveLength(2);
+  });
+});

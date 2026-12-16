@@ -1,8 +1,7 @@
 // Owner: B (Lara Doğan). Shared application layout (WBS-1.5).
 
 import { useMemo, useState } from 'react';
-import { Link, Outlet } from 'react-router-dom';
-import { paths } from '../app/paths';
+import { Outlet } from 'react-router-dom';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
@@ -96,13 +95,12 @@ function AppLayoutContent() {
             />
             <button className="search-submit" type="submit">Search</button>
           </form>
-          <Link className="sign-in-link" to={paths.profile}>My profile <Icon name="arrow" width="16" height="16" /></Link>
         </header>
         <main id="main-content" className="main-content" tabIndex={-1}>
           <Outlet />
         </main>
-        <PlayerBar />
         <footer className="app-footer">Interlude <span aria-hidden="true">·</span> Built for listening together</footer>
+        <PlayerBar />
       </div>
     </div>
   );

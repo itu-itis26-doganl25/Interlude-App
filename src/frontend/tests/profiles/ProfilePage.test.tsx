@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as profileApi from '../../src/features/profiles/api';
 import type { ListenerProfile, MusicianProfile } from '../../src/features/profiles/api';
 import { ProfilePage } from '../../src/features/profiles/ProfilePage';
+import { CatalogueTestPlayer } from '../catalogue/CatalogueTestPlayer';
 
 vi.mock('../../src/features/profiles/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/features/profiles/api')>()),
@@ -36,13 +37,15 @@ const bandProfile: MusicianProfile = {
 
 function openAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/users/:userId" element={<ProfilePage />} />
-        <Route path="/musicians/:musicianId" element={<ProfilePage />} />
-      </Routes>
-    </MemoryRouter>,
+    <CatalogueTestPlayer>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/users/:userId" element={<ProfilePage />} />
+          <Route path="/musicians/:musicianId" element={<ProfilePage />} />
+        </Routes>
+      </MemoryRouter>
+    </CatalogueTestPlayer>,
   );
 }
 
@@ -79,8 +82,10 @@ describe('ProfilePage (FR-12, FR-13)', () => {
 
     expect(await screen.findByRole('heading', { name: 'The Band', level: 1 })).toBeInTheDocument();
     expect(api.getProfile).toHaveBeenCalledWith('12');
-    expect(screen.getByText('120 plays')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Nights.*2025/ })).toHaveAttribute('href', '/albums/4');
+    expect(screen.getByRole('button', { name: 'Play Blue Hour' })).toBeInTheDocument();
+    const albums = within(screen.getByRole('region', { name: 'Albums' }));
+    expect(albums.getByRole('link', { name: 'Nights' })).toHaveAttribute('href', '/albums/4');
+    expect(albums.getByText('2025')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Bandcamp' })).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByRole('link', { name: /report/i })).toHaveAttribute('href', '/musicians/12/report');
     expect(screen.queryByRole('link', { name: 'Edit profile' })).not.toBeInTheDocument();
@@ -106,5 +111,14 @@ describe('ProfilePage (FR-12, FR-13)', () => {
     openAt('/users/5');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+  });
+
+  it('offers to try again when the profile cannot be loaded', async () => {
+    api.getProfile.mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(bandProfile);
+    openAt('/musicians/12');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'The Band', level: 1 })).toBeInTheDocument();
   });
 });

@@ -12,6 +12,8 @@ from django.db import models
 
 class Room(models.Model):
     name = models.CharField(max_length=100)
+    # Optional line from the host about the room (FR-26); empty when not given.
+    description = models.CharField(max_length=200, blank=True, default="")
     host = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hosted_rooms"
     )
@@ -24,6 +26,9 @@ class Room(models.Model):
     invite_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
     # Private rooms only: off means the host approves each joiner (FR-65).
     auto_approve = models.BooleanField(default=True)
+    # The host's song and whether it is playing (WBS-11.2). The position lives
+    # on the media server, which streams the audio.
+    is_playing = models.BooleanField(default=False)
     # Closed rooms are kept (not deleted) so listening events can still point at them.
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -94,3 +99,39 @@ class JoinRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} asks to join {self.room}"
+
+
+class ChatMessage(models.Model):
+    """
+    A message in a room's chat (WBS-10.2). People post text; the server posts
+    system messages (joins, leaves, host changes); song requests (WBS-9.6) use
+    kind "request" with a song and its status. Messages are kept when the room
+    closes and deleted with their author's account (WBS-4.5).
+    """
+
+    class Kind(models.TextChoices):
+        TEXT = "text"
+        SYSTEM = "system"
+        REQUEST = "request"
+
+    MAX_LENGTH = 500
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="messages")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="room_messages",
+    )  # empty for system messages
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.TEXT)
+    text = models.CharField(max_length=MAX_LENGTH, blank=True)
+    song = models.ForeignKey(
+        "catalogue.Song", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )  # requests only (WBS-9.6)
+    request_status = models.CharField(max_length=10, blank=True, default="")  # WBS-9.6
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        indexes = [models.Index(fields=["room", "-id"], name="rooms_chat_room_recent")]
+
+    def __str__(self) -> str:
+        return f"{self.kind} in {self.room}: {self.text[:40]}"

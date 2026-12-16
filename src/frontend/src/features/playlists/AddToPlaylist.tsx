@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { playlistApi, playlistErrorMessage } from './api';
 import type { PlaylistPage } from './api';
 import './playlists.css';
@@ -6,34 +7,101 @@ import './playlists.css';
 export interface AddToPlaylistProps {
   songId: number;
   disabled?: boolean;
+  /** Button style (default: the playlist pages' text button). */
+  className?: string;
+  /** Show this icon instead of the text (the label stays for screen readers). */
+  icon?: ReactNode;
+  /** Explanation shown on hover. */
+  tooltip?: string;
 }
 
 export function AddToPlaylist({
   songId,
   disabled = false,
+  className = 'playlist-button',
+  icon,
+  tooltip,
 }: AddToPlaylistProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="playlist-picker">
       <button
-        className="playlist-button"
+        className={className}
         type="button"
         disabled={disabled}
         aria-expanded={open && !disabled}
         onClick={() => setOpen((value) => !value)}
+        aria-label={icon ? 'Add to playlist' : undefined}
+        data-tooltip={tooltip}
       >
-        Add to playlist
+        {icon ?? 'Add to playlist'}
       </button>
 
       {open && !disabled && (
-        <PlaylistPicker key={songId} songId={songId} />
+        <PlaylistPicker
+          key={songId}
+          submitLabel="Add song"
+          add={async (playlistId) => {
+            await playlistApi.addSong(playlistId, songId);
+            return 'Song added to playlist.';
+          }}
+        />
       )}
     </div>
   );
 }
 
-function PlaylistPicker({ songId }: { songId: number }) {
+/** Contributor: A (Şevval). Adds every song of an album to one of your playlists. */
+export function AddAlbumToPlaylist({ albumId, disabled = false, className = 'playlist-button', icon, tooltip }: {
+  albumId: number;
+  disabled?: boolean;
+  /** Button style, so it matches the buttons next to it. */
+  className?: string;
+  /** Show this icon instead of the text (the label stays for screen readers). */
+  icon?: ReactNode;
+  /** Explanation shown on hover. */
+  tooltip?: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="playlist-picker">
+      <button
+        className={className}
+        type="button"
+        disabled={disabled}
+        aria-expanded={open && !disabled}
+        onClick={() => setOpen((value) => !value)}
+        aria-label={icon ? 'Add album to playlist' : undefined}
+        data-tooltip={tooltip}
+      >
+        {icon ?? 'Add album to playlist'}
+      </button>
+
+      {open && !disabled && (
+        <PlaylistPicker
+          key={albumId}
+          submitLabel="Add album"
+          add={async (playlistId) => {
+            const { added, skipped } = await playlistApi.addAlbum(playlistId, albumId);
+            const songs = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
+            if (added.length === 0) return 'All of this album’s songs are already in that playlist.';
+            return skipped
+              ? `Added ${songs(added.length)}; ${skipped} already in the playlist.`
+              : `Added ${songs(added.length)} to the playlist.`;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Lists your playlists; `add` does the adding and returns the message to show. */
+function PlaylistPicker({ submitLabel, add }: {
+  submitLabel: string;
+  add: (playlistId: number) => Promise<string>;
+}) {
   const [data, setData] = useState<PlaylistPage | null>(null);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -67,7 +135,7 @@ function PlaylistPicker({ songId }: { songId: number }) {
     };
   }, [page, revision]);
 
-  async function addSong() {
+  async function submit() {
     if (!selected || busy) return;
 
     setBusy(true);
@@ -75,8 +143,7 @@ function PlaylistPicker({ songId }: { songId: number }) {
     setFeedback('');
 
     try {
-      await playlistApi.addSong(Number(selected), songId);
-      setFeedback('Song added to playlist.');
+      setFeedback(await add(Number(selected)));
     } catch (err) {
       setError(playlistErrorMessage(err));
     } finally {
@@ -115,9 +182,9 @@ function PlaylistPicker({ songId }: { songId: number }) {
                 className="playlist-button"
                 type="button"
                 disabled={!selected || busy}
-                onClick={addSong}
+                onClick={submit}
               >
-                {busy ? 'Adding...' : 'Add song'}
+                {busy ? 'Adding...' : submitLabel}
               </button>
 
               <div className="playlist-pagination">

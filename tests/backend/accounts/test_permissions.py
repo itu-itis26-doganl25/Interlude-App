@@ -9,7 +9,12 @@ import pytest
 from django.contrib.auth.models import AnonymousUser
 
 from apps.accounts.models import Role, User
-from apps.accounts.permissions import IsMusician, IsOwnerOrAdmin, IsPlatformAdmin, ReadOnly
+from apps.accounts.permissions import (
+    IsMusician,
+    IsOwnerOrAdmin,
+    IsPlatformAdmin,
+    ReadOnly,
+)
 
 PW = "Str0ng-pass!"
 

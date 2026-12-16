@@ -1,6 +1,5 @@
 /* Room UI — WBS-9.2 */
 
-.room-create-form,
 .room-actions,
 .room-pagination {
   display: flex;
@@ -9,40 +8,13 @@
   gap: 12px;
 }
 
-.room-create-form input {
-  flex: 1;
-  min-width: 0;
-  max-width: 420px;
-  padding: 13px 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  color: inherit;
+.room-list-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
 }
 
-.room-create-form input::placeholder {
-  color: var(--muted);
-}
-
-.room-create-form input:focus {
-  border-color: var(--accent);
-}
-
-.room-create-form .button-primary,
-.room-actions .button-primary {
-  border: 1px solid transparent;
-}
-
-.room-actions .button-ghost,
-.room-pagination .button-ghost,
-#active-rooms-title ~ .button-ghost,
-section[aria-labelledby="active-rooms-title"] .button-ghost,
-.room-error .button-ghost {
-  background: transparent;
-}
-
-.room-create-form button:disabled,
-.room-actions button:disabled,
 .room-pagination button:disabled {
   opacity: .45;
   cursor: not-allowed;
@@ -57,6 +29,51 @@ section[aria-labelledby="active-rooms-title"] .button-ghost,
 
 .room-back {
   margin: 0 0 20px;
+}
+
+/* The arrow icon points right; back points left. */
+.icon-back {
+  transform: rotate(180deg);
+}
+
+/* Information about the room, not something to click. */
+.room-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.room-access-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+/* Create-room pop-up */
+.room-dialog-art {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+.playlist-dialog .room-dialog-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ede5f8;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.playlist-dialog .room-dialog-option input {
+  width: 16px;
+  min-height: 0;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
 }
 
 .room-actions {
@@ -128,15 +145,6 @@ section[aria-labelledby="active-rooms-title"] .button-ghost,
   margin-left: auto;
 }
 
-.room-leave-button {
-  background: rgba(225, 130, 150, .08);
-  border: 1px solid #805060;
-  color: #f0aebe;
-}
-
-.room-leave-button:hover:not(:disabled) {
-  background: rgba(225, 130, 150, .18);
-}
 
 .room-error {
   color: #f0aebe;
@@ -151,60 +159,171 @@ section[aria-labelledby="active-rooms-title"] .button-ghost,
   .room-detail-grid {
     grid-template-columns: 1fr;
   }
-
-  .room-create-form {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .room-create-form input {
-    max-width: none;
-  }
 }
 
 /* Room access controls — WBS-9.4 */
 
-.room-create-form {
-  align-items: flex-start;
-}
-
-.room-create-form > input {
-  flex-basis: 100%;
-}
-
-.room-access-options {
-  display: grid;
-  flex-basis: 100%;
+.room-search-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
 }
 
-.room-checkbox {
+.room-list-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.room-pagination button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.room-pagination {
+  justify-content: center;
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.room-back {
+  margin: 0 0 20px;
+}
+
+/* The arrow icon points right; back points left. */
+.icon-back {
+  transform: rotate(180deg);
+}
+
+/* Information about the room, not something to click. */
+.room-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.room-access-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+/* Create-room pop-up */
+.room-dialog-art {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+.playlist-dialog .room-dialog-option {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  color: #ede5f8;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.room-create-form .room-checkbox input {
-  flex: none;
+.playlist-dialog .room-dialog-option input {
   width: 16px;
+  min-height: 0;
   height: 16px;
+  margin: 0;
   padding: 0;
   accent-color: var(--accent);
-  cursor: pointer;
 }
 
-.room-access-options p {
-  margin: 0;
-  padding-left: 26px;
-  font-size: 13px;
-  color: var(--muted);
+.room-actions {
+  margin-bottom: 28px;
 }
+
+.room-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.room-panel {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: linear-gradient(160deg, #1a1928, #151520);
+}
+
+.room-panel h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.room-panel p {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.room-participants {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+
+.room-participants li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.room-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #342949;
+  color: var(--accent);
+}
+
+.room-host-tag {
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #342949;
+  color: #d9c6ff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.room-participants .room-host-tag {
+  margin-left: auto;
+}
+
+
+.room-error {
+  color: #f0aebe;
+  overflow-wrap: anywhere;
+}
+
+.room-list-page .feature-tile {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .room-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Room access controls — WBS-9.4 */
 
 .room-search-form {
   display: flex;
@@ -314,4 +433,651 @@ section[aria-labelledby="active-rooms-title"] .button-ghost,
 
 .room-invite-panel .room-error {
   color: #f0aebe;
+}
+
+/* Room chat (WBS-10.2): like the mobile room screen, the chat is the main
+   part of the room; participants sit beside it on wide screens. */
+.room-detail-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.room-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.room-chat {
+  display: grid;
+  gap: 12px;
+}
+
+.room-chat h2 {
+  margin: 0;
+}
+
+.room-chat-earlier {
+  justify-self: center;
+}
+
+.room-chat-log {
+  max-height: 420px;
+  min-height: 160px;
+  overflow-y: auto;
+}
+
+.room-chat-log ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-chat-empty,
+.room-chat-locked {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Speech bubbles: other people on the left, yours on the right. */
+.room-chat-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.room-chat-message strong {
+  padding: 0 12px;
+  color: #d9c6ff;
+  font-size: 11px;
+}
+
+.room-chat-message > span {
+  max-width: min(75%, 520px);
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px 18px 18px 6px;
+  background: #241d33;
+  color: #f4f2fc;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.room-chat-own {
+  align-items: flex-end;
+}
+
+.room-chat-own strong {
+  color: var(--accent);
+}
+
+.room-chat-own > span {
+  border-color: transparent;
+  border-radius: 18px 18px 6px 18px;
+  background: #c2a8ff;
+  color: #24163a;
+}
+
+.room-chat-pending {
+  opacity: .55;
+}
+
+.room-chat-system {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.room-chat-request {
+  align-items: stretch;
+}
+
+.room-chat-request,
+.room-chat-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+}
+
+.room-chat-request small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.room-chat-song {
+  font-weight: 700;
+}
+
+.room-chat-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.room-chat-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.room-chat-end {
+  height: 0;
+}
+
+.room-chat-notice {
+  margin: 0;
+  color: #ffb4c0;
+  font-size: 12px;
+}
+
+.room-chat-form {
+  display: flex;
+  gap: 10px;
+}
+
+.room-chat-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.room-chat-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .room-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.room-chat-request > span {
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+
+/* Optional room description (WBS-9.1) */
+.room-description {
+  max-width: 640px;
+  margin: 0 0 12px;
+  color: #d8d2e8;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.feature-tile .room-description {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.room-dialog-description {
+  position: relative;
+}
+
+.playlist-dialog .room-dialog-description textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px 22px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  color: #f4f2fc;
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.playlist-dialog .room-dialog-description textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.room-dialog-description small {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+
+/* Compact song requests sidebar */
+
+.room-sidebar {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+
+.room-song-request-toggle {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.room-sidebar .room-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-sidebar input[type="search"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.room-sidebar input[type="search"]:focus {
+  border-color: var(--accent);
+}
+
+
+/* Final compact room layout */
+.room-detail-page {
+    gap: 12px;
+    padding-top: 12px;
+}
+
+.room-detail-page .room-toolbar {
+    display: flex;
+    align-items: center;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 12px;
+    margin: 0;
+}
+
+.room-detail-page .page-eyebrow {
+    margin: 0;
+}
+
+.room-detail-page .round-button {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    margin: 0;
+}
+
+.room-detail-page .room-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0;
+}
+
+.room-detail-page .room-heading-group {
+    min-width: 0;
+}
+
+.room-detail-page .page-heading {
+    font-size: clamp(26px, 3vw, 34px);
+    line-height: 1.15;
+    margin: 0 0 5px;
+}
+
+.room-detail-page .page-lede {
+    font-size: 14px;
+    margin: 0;
+}
+
+.room-detail-page .room-description {
+    margin: 6px 0 0;
+}
+
+.room-detail-page .room-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.room-detail-page .room-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 0;
+}
+
+.room-detail-page .room-access-summary,
+.room-detail-page .room-connection {
+    margin: 0;
+    font-size: 13px;
+}
+
+.room-detail-page .room-detail-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(230px, 25%, 280px);
+    align-items: start;
+    gap: 16px;
+    margin: 0;
+}
+
+.room-detail-page .room-main,
+.room-detail-page .room-sidebar {
+    min-width: 0;
+    gap: 12px;
+}
+
+.room-detail-page .room-panel {
+    padding: 16px;
+}
+
+.room-detail-page [aria-labelledby="now-playing-title"] {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 12px 16px;
+}
+
+.room-detail-page [aria-labelledby="now-playing-title"] .feature-icon {
+    grid-row: 1 / 3;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+}
+
+.room-detail-page #now-playing-title {
+    font-size: 16px;
+    margin: 0;
+}
+
+.room-detail-page [aria-labelledby="now-playing-title"] p {
+    font-size: 13px;
+    margin: 0;
+}
+
+.room-detail-page .room-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+}
+
+.room-detail-page .room-chat h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.room-detail-page .room-chat-log {
+    min-height: 120px;
+    height: clamp(120px, 25dvh, 260px);
+    max-height: 260px;
+    overflow-y: auto;
+    margin: 0;
+}
+
+.room-detail-page .room-chat-form {
+    margin: 0;
+}
+
+.room-detail-page .room-participants {
+    margin-bottom: 0;
+}
+
+@media (max-width: 760px) {
+    .room-detail-page .room-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .room-detail-page .room-header {
+        align-items: flex-start;
+    }
+
+    .room-detail-page .room-chat-log {
+        height: 200px;
+    }
+}
+
+
+/* Room header spacing refinement */
+.room-detail-page .room-toolbar {
+    margin-bottom: 12px;
+}
+
+.room-detail-page .room-heading-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.room-detail-page .page-heading,
+.room-detail-page .room-description,
+.room-detail-page .page-lede {
+    margin: 0;
+}
+
+.room-detail-page .room-description {
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.room-detail-page .page-lede {
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.room-detail-page .room-meta-row {
+    margin-top: 14px;
+    margin-bottom: 18px;
+    gap: 10px 16px;
+}
+
+.room-detail-page .room-access-summary .room-label {
+    display: inline-flex;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: rgba(170, 145, 230, 0.10);
+}
+
+.room-detail-page .room-connection {
+    line-height: 1.5;
+}
+
+
+/* Bounded song requests sidebar */
+@media (min-width: 761px) {
+    .room-detail-page .room-sidebar {
+        display: flex;
+        flex-direction: column;
+        align-self: stretch;
+        contain: size;
+        min-height: 0;
+        overflow-y: auto;
+        gap: 12px;
+    }
+
+    .room-detail-page .room-sidebar > * {
+        flex-shrink: 0;
+        min-width: 0;
+    }
+
+    .room-detail-page .room-sidebar:has(
+        > section[aria-label="Song requests"]
+    ) > :first-child {
+        max-height: 45%;
+        overflow-y: auto;
+    }
+
+    .room-detail-page .room-sidebar > section[aria-label="Song requests"] {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        padding: 14px;
+    }
+
+    .room-detail-page .room-sidebar > section[aria-label="Song requests"] h2 {
+        font-size: 18px;
+        margin-top: 0;
+    }
+
+    .room-detail-page .room-sidebar > section[aria-label="Song requests"] p {
+        font-size: 13px;
+        line-height: 1.5;
+    }
+}
+
+
+/* Friendly song requests panel */
+.room-sidebar [aria-label="Song requests"] {
+    padding: 14px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.room-sidebar .song-requests-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.room-sidebar .song-requests-header h2 {
+    font-size: 17px;
+    margin: 0;
+}
+
+.room-sidebar .song-requests-header button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: inherit;
+    font-size: 11px;
+    padding: 5px 9px;
+    min-height: 28px;
+    width: auto;
+    flex-shrink: 0;
+}
+
+.room-sidebar .song-requests-header button:hover {
+    background: rgba(185, 155, 245, 0.12);
+}
+
+.room-sidebar .song-requests-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px;
+    margin: 12px 0;
+}
+
+.room-sidebar .song-requests-search label {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    min-width: 0;
+}
+
+.room-sidebar .song-requests-search input {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    box-sizing: border-box;
+    font-size: 12px;
+    padding: 8px;
+    margin: 0;
+}
+
+.room-sidebar .song-requests-search > button {
+    min-height: 36px;
+    padding: 7px 10px;
+    font-size: 12px;
+    margin: 0;
+}
+
+.room-sidebar .song-requests-search > ul,
+.room-sidebar .song-requests-search > p {
+    grid-column: 1 / -1;
+}
+
+.room-sidebar .song-requests-search > ul:empty {
+    display: none;
+}
+
+.room-sidebar [aria-label="Song requests"] p[role="status"] {
+    font-size: 11px;
+    line-height: 1.5;
+    opacity: 0.85;
+    margin: 8px 0;
+}
+
+.room-sidebar .song-requests-empty {
+    text-align: center;
+    font-size: 12px;
+    padding: 12px 0;
+    margin: 0;
+}
+
+.room-sidebar [aria-label="Song requests"] li {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+
+/* Independent participant scrolling */
+@media (min-width: 761px) {
+    .room-detail-page .room-sidebar > :first-child {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        max-height: 45%;
+        overflow: hidden;
+    }
+
+    .room-detail-page .room-sidebar > :first-child .room-participants {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        margin-bottom: 0;
+    }
+
+    .room-detail-page .room-sidebar >
+    section[aria-label="Song requests"] {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+    }
 }

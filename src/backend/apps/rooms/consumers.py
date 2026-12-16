@@ -15,6 +15,8 @@ Messages are {"type": ..., "payload": {...}}; see apps/rooms/README.md.
 """
 import asyncio
 import json
+import time
+from collections import deque
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
@@ -22,9 +24,16 @@ from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Count
 
-from . import realtime, services
-from .models import JoinRequest, Room, RoomConnection, RoomParticipant
-from .serializers import JoinRequestSerializer, RoomDetailSerializer
+from . import media, playback, realtime, services
+from .models import ChatMessage, JoinRequest, Room, RoomConnection, RoomParticipant
+from .serializers import (
+    ChatMessageSerializer,
+    JoinRequestSerializer,
+    RoomDetailSerializer,
+    playback_state,
+)
+
+RECENT_MESSAGES = 50  # chat history sent with every snapshot (WBS-10.2)
 
 # Close codes (4000-4999 are free for applications).
 NOT_LOGGED_IN = 4401
@@ -42,6 +51,10 @@ class RoomConsumer(AsyncWebsocketConsumer):
     group: str = ""       # the room's group, once this socket is a participant's
     user_group: str = ""  # messages for this user only
     finished = False      # set once this user left the room or it closed
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._sent_at = deque()  # times of this socket's recent chat messages
 
     # ----------------------------------------------------------------------
     # Connect and disconnect
@@ -143,11 +156,79 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except services.RoomFull:
             await self._error("room_full", "The room is full.")
 
+    # Playback (WBS-11.2): host only; see playback.py.
+    async def on_load(self, payload):
+        await self._playback(playback.load, song_id=_field(payload, "song_id"))
+
+    async def on_play(self, payload):
+        await self._playback(playback.play)
+
+    async def on_pause(self, payload):
+        await self._playback(playback.pause)
+
+    async def on_seek(self, payload):
+        await self._playback(playback.seek, position=_field(payload, "position"))
+
+    async def _playback(self, command, **fields):
+        try:
+            await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
+        except services.NotHost:
+            await self._error("not_host", "Only the host controls playback.")
+        except playback.SongUnavailable:
+            await self._error("song_unavailable", "This song can't be played in a room.")
+        except playback.NothingLoaded:
+            await self._error("nothing_loaded", "Choose a song first.")
+        except playback.InvalidPosition:
+            await self._error("message_invalid", "Seek to a position within the song.")
+        except media.MediaServerError:
+            await self._error("media_unavailable", "Room audio is not available right now.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
+    async def on_chat_send(self, payload):
+        if not isinstance(payload, dict):
+            payload = {}
+        if not self.group:
+            return await self._error("not_a_participant", "Join the room to chat.")
+        try:
+            text = services.clean_message_text(payload.get("text"))
+        except services.MessageInvalid:
+            return await self._error(
+                "message_invalid", "Messages are 1 to 500 characters of text."
+            )
+        if self._flooding():
+            return await self._error("slow_down", "You are sending messages too fast.")
+        client_id = payload.get("client_id")
+        if not isinstance(client_id, str) or len(client_id) > 64:
+            client_id = None
+        try:
+            await database_sync_to_async(services.post_message)(
+                room_id=self.room_id, user=self.user, text=text,
+                client_id=client_id, sender=self.channel_name,
+            )
+        except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
+            await self._error("not_a_participant", "Join the room to chat.")
+
+    def _flooding(self) -> bool:
+        """True if this message would go over the limit; otherwise count it."""
+        now = time.monotonic()
+        while self._sent_at and now - self._sent_at[0] > settings.ROOM_CHAT_WINDOW_SECONDS:
+            self._sent_at.popleft()
+        if len(self._sent_at) >= settings.ROOM_CHAT_MAX_MESSAGES:
+            return True
+        self._sent_at.append(now)
+        return False
+
     client_messages = {
         "ping": on_ping,
+        "chat.send": on_chat_send,
         "room.leave": on_leave,
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
+        "playback.load": on_load,
+        "playback.play": on_play,
+        "playback.pause": on_pause,
+        "playback.seek": on_seek,
     }
 
     # ----------------------------------------------------------------------
@@ -179,6 +260,15 @@ class RoomConsumer(AsyncWebsocketConsumer):
             if event["new_host"]["id"] == self.user.id:
                 # You are the host now: a fresh snapshot brings the pending requests.
                 await self._send("room.snapshot", await self._snapshot())
+
+    async def room_playback(self, event):
+        await self._send("playback.changed", {"song": event["song"], "playing": event["playing"]})
+
+    async def room_chat(self, event):
+        message = dict(event["message"])
+        if event.get("client_id") and event.get("sender") == self.channel_name:
+            message["client_id"] = event["client_id"]
+        await self._send("chat.message", {"message": message})
 
     async def room_request_created(self, event):
         if event["host_id"] == self.user.id:
@@ -260,6 +350,11 @@ class RoomConsumer(AsyncWebsocketConsumer):
         data = RoomDetailSerializer(room, context={"user": self.user}).data
         for participant in data["participants"]:
             participant["online"] = participant["user"]["id"] in online
+        data["playback"] = playback_state(room.current_song, room.is_playing)
+        recent = ChatMessage.objects.filter(room=room).select_related("author", "song")
+        data["recent_messages"] = ChatMessageSerializer(
+            reversed(recent.order_by("-id")[:RECENT_MESSAGES]), many=True
+        ).data
         if room.host_id == self.user.id:
             data["pending_requests"] = JoinRequestSerializer(
                 room.join_requests.select_related("user"), many=True
@@ -274,3 +369,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
             services.leave_room(room_id=self.room_id, user=self.user)
         except Room.DoesNotExist:
             pass
+
+
+def _field(payload, name):
+    return payload.get(name) if isinstance(payload, dict) else None

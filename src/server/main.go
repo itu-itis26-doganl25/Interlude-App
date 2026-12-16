@@ -33,7 +33,7 @@ const defaultTrack = "testdata/beeps.flac"
 
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
-	track := flag.String("track", defaultTrack, "audio file to stream (any format ffmpeg reads)")
+	track := flag.String("track", "", "audio file every room starts with (default in -dev: a beep track; otherwise none, Django loads each room's song)")
 	dev := flag.Bool("dev", false, "skip token checks (local testing only: anyone can join any room)")
 	flag.Parse()
 
@@ -50,10 +50,11 @@ func main() {
 		log.Fatal("set MEDIA_SERVER_SECRET (the same value as Django's), or pass -dev for local testing")
 	}
 
-	if *track == defaultTrack {
+	if *track == "" && *dev {
 		if err := ensureBeepTrack(defaultTrack); err != nil {
 			log.Fatalf("creating test track: %v", err)
 		}
+		*track = defaultTrack
 	}
 
 	servers, err := loadICEServers()
@@ -70,7 +71,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("track: %s (%s)", filepath.Base(*track), rooms.duration.Round(time.Second))
+	if *track != "" {
+		log.Printf("track: %s (%s)", filepath.Base(*track), rooms.duration.Round(time.Second))
+	} else {
+		log.Print("rooms start empty; Django loads each room's song")
+	}
 	go rooms.Run(context.Background(), 500*time.Millisecond, time.Minute)
 
 	// Origins whose pages may call us from the browser: the Django site.
@@ -89,18 +94,19 @@ func newMux(rooms *Rooms, auth *Auth) *http.ServeMux {
 	mux.HandleFunc("GET /rooms/{room}/ice", s.handleICEConfig)
 	mux.Handle("GET /", http.FileServerFS(static))
 	mux.HandleFunc("POST /rooms/{room}/offer", func(w http.ResponseWriter, req *http.Request) {
-		if room, who := s.enter(w, req); room != nil {
+		if room, who := s.enter(w, req, false); room != nil {
 			room.HandleOffer(w, req, who)
 		}
 	})
-	// Any participant can control playback for now; host-only is FR-34 (WBS-11.2).
+	// Only Django controls playback, after checking the user is the host
+	// (FR-34): its control token has role "control". -dev skips the check.
 	mux.HandleFunc("POST /rooms/{room}/control", func(w http.ResponseWriter, req *http.Request) {
-		if room, _ := s.enter(w, req); room != nil {
+		if room, _ := s.enter(w, req, true); room != nil {
 			room.HandleControl(w, req)
 		}
 	})
 	mux.HandleFunc("GET /rooms/{room}/state", func(w http.ResponseWriter, req *http.Request) {
-		if room, _ := s.enter(w, req); room != nil {
+		if room, _ := s.enter(w, req, false); room != nil {
 			writeJSON(w, room.State())
 		}
 	})
@@ -113,8 +119,9 @@ type server struct {
 }
 
 // enter checks the request's token against the room in the URL and returns
-// that room. On failure it writes the error response and returns nil.
-func (s *server) enter(w http.ResponseWriter, req *http.Request) (*Room, *Claims) {
+// that room; control routes also need a control token. On failure it writes
+// the error response and returns nil.
+func (s *server) enter(w http.ResponseWriter, req *http.Request, control bool) (*Room, *Claims) {
 	id, err := strconv.Atoi(req.PathValue("room"))
 	if err != nil || id <= 0 {
 		http.NotFound(w, req)
@@ -126,6 +133,10 @@ func (s *server) enter(w http.ResponseWriter, req *http.Request) (*Room, *Claims
 			w.Header().Set("WWW-Authenticate", `Bearer realm="interlude-media"`)
 		}
 		http.Error(w, http.StatusText(status), status)
+		return nil, nil
+	}
+	if control && s.auth.secret != nil && who.Role != "control" {
+		http.Error(w, "only the room's host can control playback", http.StatusForbidden)
 		return nil, nil
 	}
 	room, err := s.rooms.Get(id)

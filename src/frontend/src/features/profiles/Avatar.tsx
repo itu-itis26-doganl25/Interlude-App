@@ -1,10 +1,11 @@
 // Owner: C (Sudenaz). A person's picture, or their initials when they have none (WBS-4.2).
 
+import { useState } from 'react';
 import type { Person } from './api';
 
 type AvatarProps = {
   person: Pick<Person, 'display_name' | 'username' | 'avatar_url'>;
-  size?: 'small' | 'large';
+  size?: 'small' | 'large' | 'xl';
 };
 
 function initials(name: string): string {
@@ -18,9 +19,16 @@ function initials(name: string): string {
 }
 
 export function Avatar({ person, size = 'small' }: AvatarProps) {
+  // A picture that can't be loaded (expired link, storage down) falls back to the initials,
+  // the same way the catalogue's covers fall back to an icon.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const url = person.avatar_url;
   const name = person.display_name || person.username;
-  if (person.avatar_url) {
-    return <img className={`avatar avatar-${size}`} src={person.avatar_url} alt="" />;
+
+  if (url && url !== failedUrl) {
+    return (
+      <img className={`avatar avatar-${size}`} src={url} alt="" onError={() => setFailedUrl(url)} />
+    );
   }
   return (
     <span className={`avatar avatar-${size} avatar-initials`} aria-hidden="true">

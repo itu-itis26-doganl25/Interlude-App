@@ -3,6 +3,7 @@ Room membership rules.
 
 WBS-9.1: FR-26 create, FR-27 join, FR-28 leave.
 WBS-9.3: FR-49 capacity, FR-50/FR-57 invite-only private rooms, FR-65 join approval.
+WBS-10.2: chat messages, including system messages for joins, leaves and host changes.
 
 The REST views and the WebSocket consumer (WBS-10.1) both call these
 functions, so the rules live in one place. Everything that changes who is in
@@ -19,7 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import realtime
-from .models import JoinRequest, Room, RoomParticipant
+from .models import ChatMessage, JoinRequest, Room, RoomParticipant
 
 
 class RoomClosed(Exception):
@@ -32,6 +33,14 @@ class RoomPrivate(Exception):
 
 class RoomFull(Exception):
     """The room already has ROOM_CAPACITY participants."""
+
+
+class MessageInvalid(Exception):
+    """A chat message that is empty, too long or not text."""
+
+
+class NotParticipant(Exception):
+    """Only people in the room can do this."""
 
 
 class NotHost(Exception):
@@ -64,10 +73,13 @@ def regenerate_invite_token(*, room_id: int, host) -> str:
 
 
 @transaction.atomic
-def create_room(*, host, name: str, is_private: bool = False, auto_approve: bool = True) -> Room:
+def create_room(
+    *, host, name: str, description: str = "", is_private: bool = False, auto_approve: bool = True,
+) -> Room:
     """Create a room; its creator becomes host and first participant (FR-26, FR-50)."""
     room = Room.objects.create(
         name=name,
+        description=description,
         host=host,
         is_private=is_private,
         auto_approve=auto_approve,
@@ -118,6 +130,7 @@ def join_room(*, room_id: int, user, invite: str | None = None, approved: bool =
     participant = RoomParticipant.objects.create(room=room, user=user)
     JoinRequest.objects.filter(room=room, user=user).delete()
     transaction.on_commit(lambda: realtime.participant_joined(room.id, participant))
+    _post_system(room, f"{user.username} joined the room")
     return room
 
 
@@ -175,10 +188,50 @@ def leave_room(*, room_id: int, user) -> Room:
         transaction.on_commit(
             lambda: realtime.participant_left(room.id, user, new_host=new_host, closed=closed)
         )
+        _post_system(room, f"{user.username} left the room")
+        if new_host is not None:
+            _post_system(room, f"{new_host.username} is now the host")
     if closed:
         for request in room.join_requests.select_related("user"):
             _resolve(room, request, "room_closed")
     return room
+
+
+def clean_message_text(text) -> str:
+    """Trim a chat message; raise MessageInvalid unless it is 1-500 characters of text."""
+    if not isinstance(text, str):
+        raise MessageInvalid
+    text = text.strip()
+    if not text or len(text) > ChatMessage.MAX_LENGTH:
+        raise MessageInvalid
+    return text
+
+
+@transaction.atomic
+def post_message(*, room_id: int, user, text, client_id: str | None = None,
+                 sender: str | None = None) -> ChatMessage:
+    """
+    Post a text message to the room chat (WBS-10.2). Only participants of an
+    open room can post. `client_id` and `sender` (the posting socket's channel
+    name) let that socket match the saved message to its pending bubble.
+    Raises MessageInvalid, Room.DoesNotExist, RoomClosed or NotParticipant.
+    """
+    text = clean_message_text(text)
+    room = Room.objects.get(pk=room_id)
+    if not room.is_active:
+        raise RoomClosed
+    if not RoomParticipant.objects.filter(room=room, user=user).exists():
+        raise NotParticipant
+    message = ChatMessage.objects.create(room=room, author=user, kind="text", text=text)
+    transaction.on_commit(
+        lambda: realtime.chat_message(room.id, message, client_id=client_id, sender=sender)
+    )
+    return message
+
+
+def _post_system(room: Room, text: str) -> None:
+    message = ChatMessage.objects.create(room=room, kind="system", text=text)
+    transaction.on_commit(lambda: realtime.chat_message(room.id, message))
 
 
 def _resolve(room: Room, request: JoinRequest, outcome: str) -> None:
@@ -193,4 +246,5 @@ def _close(room: Room) -> None:
     room.is_active = False
     room.closed_at = timezone.now()
     room.current_song = None
-    room.save(update_fields=["is_active", "closed_at", "current_song"])
+    room.is_playing = False
+    room.save(update_fields=["is_active", "closed_at", "current_song", "is_playing"])

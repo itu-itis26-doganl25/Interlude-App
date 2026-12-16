@@ -1,28 +1,29 @@
 // Owner: B (Lara Doğan). Room UI integration (WBS-9.2).
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import { roomsApi } from './api';
+import { CreateRoomDialog } from './CreateRoomDialog';
 import type { RoomListResponse } from './api';
 
 export function RoomListPage() {
-  const navigate = useNavigate();
-
   const [rooms, setRooms] = useState<RoomListResponse | null>(null);
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
-  const [name, setName] = useState('');
-  const [isPrivate, setIsPrivate] = useState(false);
-  const [autoApprove, setAutoApprove] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const openerRef = useRef<HTMLButtonElement>(null);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
-  const [createError, setCreateError] = useState('');
+
+  const closeDialog = useCallback(() => {
+    setCreating(false);
+    openerRef.current?.focus(); // back to "New room"
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -65,102 +66,33 @@ export function RoomListPage() {
     setPage(1);
   }
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const roomName = name.trim();
-
-    if (!roomName || creating) return;
-
-    setCreating(true);
-    setCreateError('');
-
-    try {
-      const room = await roomsApi.create(roomName, isPrivate, autoApprove);
-      navigate(links.room(String(room.id)));
-    } catch (err: unknown) {
-      setCreateError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to create room.',
-      );
-    } finally {
-      setCreating(false);
-    }
-  }
-
   return (
     <div className="page-container room-list-page">
-      <div className="page-eyebrow">
-        <span className="eyebrow-line" /> TOGETHER
-      </div>
-
-      <h1 className="page-heading">Listening rooms</h1>
-      <p className="page-lede">
-        Find a shared space to listen and connect through music.
-      </p>
-
-      <section aria-labelledby="create-room-title">
-        <div className="section-heading">
-          <h2 id="create-room-title">Create a room</h2>
-        </div>
-
-        <form
-          className="room-create-form"
-          onSubmit={handleCreate}
-        >
-          <input
-            aria-label="Room name"
-            placeholder="Enter room name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-            disabled={creating}
-          />
-
-          <div className="room-access-options">
-            <label className="room-checkbox">
-              <input
-                type="checkbox"
-                checked={isPrivate}
-                disabled={creating}
-                onChange={(event) => setIsPrivate(event.target.checked)}
-              />
-              Private room
-            </label>
-
-            {isPrivate && (
-              <>
-                <p>Only people with an invitation can join.</p>
-
-                <label className="room-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={autoApprove}
-                    disabled={creating}
-                    onChange={(event) => setAutoApprove(event.target.checked)}
-                  />
-                  Auto-approve join requests
-                </label>
-
-                {!autoApprove && (
-                  <p>New participants must wait for host approval.</p>
-                )}
-              </>
-            )}
+      <header className="room-list-header">
+        <div>
+          <div className="page-eyebrow">
+            <span className="eyebrow-line" /> TOGETHER
           </div>
 
-          <button
-            className="button button-primary"
-            type="submit"
-            disabled={creating || !name.trim()}
-          >
-            {creating ? 'Creating...' : 'Create room'}
-          </button>
-        </form>
+          <h1 className="page-heading">Listening rooms</h1>
+          <p className="page-lede">
+            Find a shared space to listen and connect through music.
+          </p>
+        </div>
 
-        {createError && <p role="alert">{createError}</p>}
-      </section>
+        <button
+          ref={openerRef}
+          type="button"
+          className="round-button round-button-primary round-button-tip-end"
+          onClick={() => setCreating(true)}
+          aria-label="New room"
+          data-tooltip="New room"
+        >
+          <Icon name="plus" />
+        </button>
+      </header>
+
+      {creating && <CreateRoomDialog onClose={closeDialog} />}
 
       <section aria-labelledby="active-rooms-title">
         <div className="section-heading">
@@ -170,12 +102,14 @@ export function RoomListPage() {
           </div>
 
           <button
-            className="button button-ghost"
+            className="round-button round-button-tip-end"
             type="button"
             disabled={loading}
             onClick={() => setReload((value) => value + 1)}
+            aria-label="Refresh rooms"
+            data-tooltip="Refresh rooms"
           >
-            Refresh
+            <Icon name="refresh" />
           </button>
         </div>
 
@@ -187,13 +121,13 @@ export function RoomListPage() {
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
           />
-          <button className="button button-primary" type="submit">
+          <button className="playlist-button playlist-button-primary" type="submit">
             Search
           </button>
 
           {(search || searchInput) && (
             <button
-              className="button button-ghost"
+              className="playlist-button"
               type="button"
               onClick={clearSearch}
             >
@@ -208,7 +142,7 @@ export function RoomListPage() {
           <div role="alert">
             <p>{error}</p>
             <button
-              className="button button-ghost"
+              className="playlist-button"
               onClick={() => setReload((value) => value + 1)}
             >
               Try again
@@ -233,6 +167,9 @@ export function RoomListPage() {
                     </span>
 
                     <strong>{room.name}</strong>
+                    {room.description && (
+                      <p className="room-description">{room.description}</p>
+                    )}
                     <p>Hosted by {room.host.username}</p>
 
                     <p>
@@ -260,7 +197,7 @@ export function RoomListPage() {
             {(rooms.previous || rooms.next) && (
               <div className="room-pagination">
                 <button
-                  className="button button-ghost"
+                  className="playlist-button"
                   disabled={!rooms.previous}
                   onClick={() => setPage((value) => value - 1)}
                 >
@@ -270,7 +207,7 @@ export function RoomListPage() {
                 <span>Page {page}</span>
 
                 <button
-                  className="button button-ghost"
+                  className="playlist-button"
                   disabled={!rooms.next}
                   onClick={() => setPage((value) => value + 1)}
                 >

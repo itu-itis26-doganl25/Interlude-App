@@ -4,7 +4,7 @@
 **Environment:** Staging
 **Region:** Germany West Central (`germanywestcentral`)
 **Resource group:** `rg-interlude-dev`
-**Last verified:** 5 December 2026
+**Last verified:** 13 December 2026
 
 ## 1. Overview
 
@@ -27,32 +27,32 @@ flowchart TD
 | Component | Resource / configuration |
 | --- | --- |
 | Resource group | `rg-interlude-dev` |
-| Container registry | `interludeacr26` (Basic) |
+| Container registry | `interludeacr18a344b7` (Basic) |
 | Container Apps environment | `interlude-env` (workload profiles, Consumption) |
 | Backend Container App | `interlude-backend` |
 | Frontend Container App | `interlude-frontend` |
-| User-assigned managed identity | `interlude-backend-identity` (shared for ACR image pulls) |
+| User-assigned managed identity | `interlude-backend-identity`, `interlude-frontend-identity` |
 | Database VM | `vm-interlude`, Standard_D2s_v7, Ubuntu Server 24.04 LTS, x64 |
 | VM OS disk | Standard SSD LRS |
 | Virtual network | `vnet-germanywestcentral-1`, `172.16.0.0/16` |
 | Database subnet | `snet-germanywestcentral-1`, `172.16.0.0/24` |
 | Container Apps subnet | `snet-containerapps`, `172.16.1.0/24` |
 | Network security group | `vm-interlude-nsg` |
-| Storage account | `interludestorage26` |
+| Storage account | `interludest18a344b7` |
 | Media container | `media` |
 
-Both Container Apps use 0.25 vCPU, 0.5 GiB memory, zero minimum replicas and one maximum replica. The database VM is configured for daily automatic shutdown at 23:00 Turkey Standard Time. The VM was reported deallocated after deployment testing. One backend replica was kept running temporarily during WebSocket verification, then the minimum was reported restored to zero.
+Both Container Apps currently use one minimum and one maximum replica during integration testing. The database VM is configured for daily automatic shutdown at 23:00 Turkey Standard Time. The VM was reported deallocated after deployment testing. One backend replica was kept running temporarily during WebSocket verification, then the minimum was reported restored to zero.
 
 ## 3. Staging endpoints
 
 | Endpoint | URL |
 | --- | --- |
-| Web application | https://interlude-frontend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/ |
-| Health check through frontend | https://interlude-frontend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/api/health/ |
-| Backend health check | https://interlude-backend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/api/health/ |
-| Backend API documentation | https://interlude-backend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/api/docs/ |
-| WebSocket (web proxy) | `wss://interlude-frontend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/ws/rooms/{room_id}/` |
-| WebSocket (direct backend) | `wss://interlude-backend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/ws/rooms/{room_id}/` |
+| Web application | https://interlude-frontend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/ |
+| Health check through frontend | https://interlude-frontend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/api/health/ |
+| Backend health check | https://interlude-backend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/api/health/ |
+| Backend API documentation | https://interlude-backend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/api/docs/ |
+| WebSocket (web proxy) | `wss://interlude-frontend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/ws/rooms/{room_id}/` |
+| WebSocket (direct backend) | `wss://interlude-backend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/ws/rooms/{room_id}/` |
 
 The backend does not define a route at `/`. A 404 response at that path is expected. The health endpoint is a liveness check only; it does not verify PostgreSQL or storage connectivity.
 
@@ -130,9 +130,9 @@ Expected final VM state: `VM deallocated`. This stops VM compute charges but not
 Use a fresh image tag for each deployment rather than overwriting an existing tag. Run from the repository root after reviewing the source revision and completing tests.
 
 ```bash
-az acr login --name interludeacr26
+az acr login --name interludeacr18a344b7
 TAG=$(git rev-parse --short HEAD)
-REGISTRY=interludeacr26.azurecr.io
+REGISTRY=interludeacr18a344b7.azurecr.io
 docker build --platform linux/amd64 \
   -t "$REGISTRY/interlude-backend:$TAG" src/backend
 docker build --platform linux/amd64 \
@@ -184,8 +184,8 @@ az containerapp list -g rg-interlude-dev \
   --query '[].{Name:name,Min:properties.template.scale.minReplicas,Max:properties.template.scale.maxReplicas}' -o table
 az containerapp revision list -g rg-interlude-dev -n interlude-backend -o table
 az containerapp logs show -g rg-interlude-dev -n interlude-backend --tail 50
-curl -i https://interlude-backend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/api/health/
-curl -i https://interlude-frontend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io/api/health/
+curl -i https://interlude-backend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/api/health/
+curl -i https://interlude-frontend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io/api/health/
 ```
 
 Expected health response: HTTP 200 and `{"status": "ok"}`. Allow for cold starts when replicas have scaled to zero. If the frontend returns 502, inspect frontend logs and upstream TLS configuration; do not disable certificate verification as a workaround.
@@ -213,7 +213,7 @@ Expected health response: HTTP 200 and `{"status": "ok"}`. Allow for cold starts
 
 ## 9. Cost control and remaining work
 
-- Both Container Apps are configured to scale to zero when idle. Requests can cause cold starts and incur usage-based charges.
+- Both Container Apps currently have one minimum replica for team testing. Restore minimum replicas to zero after testing. Requests can cause cold starts and incur usage-based charges.
 - The VM is deallocated after testing; automatic shutdown is configured for 23:00 Turkey Standard Time. Coordinate database uptime with the team before staging tests.
 - The ACR Basic registry, managed disk, Blob Storage and applicable networking resources may continue to generate charges even when compute is idle.
 - Verify the monthly Azure budget alert in Cost Management. A budget alert does not automatically cap spending.
@@ -248,12 +248,12 @@ Files changed for WBS-10.1:
 Build and push both images as described in Section 7. Start the database VM and temporarily keep one backend replica running. Apply the frontend/backend host and trusted-origin settings together with the backend image update. From the repository root (local shell):
 
 ```bash
-BACKEND_HOST=interlude-backend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io
-FRONTEND_HOST=interlude-frontend.greenflower-3bd3490b.germanywestcentral.azurecontainerapps.io
-TAG=713876a
+BACKEND_HOST=interlude-backend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io
+FRONTEND_HOST=interlude-frontend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io
+TAG=$(git rev-parse --short HEAD)-staging
 
 az containerapp update -g rg-interlude-dev -n interlude-backend \
-  --image "interludeacr26.azurecr.io/interlude-backend:$TAG" \
+  --image "interludeacr18a344b7.azurecr.io/interlude-backend:$TAG" \
   --min-replicas 1 --max-replicas 1 \
   --set-env-vars "ALLOWED_HOSTS=$BACKEND_HOST,$FRONTEND_HOST" \
   "CSRF_TRUSTED_ORIGINS=https://$FRONTEND_HOST" -o none
@@ -263,7 +263,7 @@ Verify the backend revision, logs, database connection and migration plan before
 
 ```bash
 az containerapp update -g rg-interlude-dev -n interlude-frontend \
-  --image "interludeacr26.azurecr.io/interlude-frontend:$TAG" -o none
+  --image "interludeacr18a344b7.azurecr.io/interlude-frontend:$TAG" -o none
 ```
 
 Use temporary accounts and rooms to exercise HTTPS API authentication and real WSS connections from an external client. The room route is `/ws/rooms/{room_id}/`. For protocol details and application-level tests, refer to `src/backend/apps/rooms/README.md` and `tests/backend/rooms/test_presence.py`.
@@ -311,3 +311,93 @@ Three temporary test users and two temporary test rooms were identified for clea
 - Browser UI integration, backup and restore, and budget alert verification remain outstanding.
 
 The WBS-10.1 deployment functionality is verified for the current single-process, single-replica staging configuration. Production readiness is outside the scope of these checks.
+
+
+---
+
+## 11. Azure subscription migration
+
+**Verification date:** 13 December 2026
+**Status:** Infrastructure migration completed
+**Environment:** Staging
+**Deployed revision:** `864fcec-staging`
+
+Sections 8 and 10 contain historical verification results
+from the initial deployment on 5 December 2026.
+
+### Current infrastructure
+
+| Component | Configuration |
+| --- | --- |
+| Resource group | `rg-interlude-dev` |
+| Region | `germanywestcentral` |
+| Container registry | `interludeacr18a344b7` |
+| Storage account | `interludest18a344b7` |
+| Media container | `media` |
+| Virtual machine | `vm-interlude` |
+| Migration snapshot | `interlude-migration-snapshot` |
+| Backend identity | `interlude-backend-identity` |
+| Frontend identity | `interlude-frontend-identity` |
+| Container Apps environment | `interlude-env` |
+| VM public IP | `4.184.142.165` |
+| Media server hostname | `interlude-media18a344b7.germanywestcentral.cloudapp.azure.com` |
+| Backend replicas | Min 1, max 1 during testing |
+| Frontend replicas | Min 1, max 1 during testing |
+
+### Migration procedure
+
+- Backed up PostgreSQL and infrastructure configurations.
+- Created migration snapshot and replacement resources.
+- Restored PostgreSQL and verified database contents.
+- Migrated and verified all 13 media blobs.
+- Recreated Container Apps and registry configurations.
+- Updated media server networking, DNS and TLS settings.
+- Verified backend and frontend revision health.
+- Deleted the old staging resource group.
+- Built and deployed development commit `864fcec`.
+- Applied the new Django database migrations.
+
+### Post-migration verification
+
+| Check | Result |
+| --- | --- |
+| Old staging resource group deleted | Pass |
+| New Azure resources | 14 resources verified |
+| PostgreSQL connectivity | Pass |
+| Database content comparison | Pass; login and session changes observed |
+| Blob Storage migration | Pass (13/13) |
+| Backend revision | Healthy, 100% traffic |
+| Frontend revision | Healthy, 100% traffic |
+| Latest frontend assets | Verified |
+| Room database migrations | Applied |
+| Browser room creation | Pass |
+| Multi-user room participation | Pass (3 users) |
+| Room Chat UI | Pass |
+| Real-time message delivery | Pass |
+| Latest Go media server deployment | Pending WBS-11.2 |
+| Full WebRTC and TURN relay verification | Pending WBS-11.2 |
+
+### Cost management
+
+Keep the VM and Container Apps available during scheduled
+team integration testing only.
+
+After testing, restore Container Apps minimum replicas to
+zero and deallocate the VM.
+
+Review the migration snapshot retention policy after final
+verification. The snapshot, managed disk, registry, storage
+and applicable networking resources may incur ongoing costs.
+
+Verify budget alerts and subscription costs in Azure Cost
+Management. Cost verification must not be inferred from
+successful resource deletion alone.
+
+### Security and operational notes
+
+- Never commit credentials, connection strings or SSH keys.
+- Restrict SSH access to approved administrator addresses.
+- Keep PostgreSQL inaccessible from the public internet.
+- Review media ingress rules before cross-network WebRTC tests.
+- Retain verified database backups securely.
+- Verify scheduled shutdown settings in the new subscription.

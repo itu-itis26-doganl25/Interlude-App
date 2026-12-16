@@ -71,8 +71,6 @@ button { cursor: pointer; }
 .search-form input::placeholder { color: #88839b; }
 .search-submit { color: #d4c3ff; background: #29243d; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 11px; font-weight: 650; }
 .search-submit:hover { background: #393052; }
-.sign-in-link { color: #e7defa; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.sign-in-link:hover { color: #c4a8ff; }
 .mobile-nav-toggle { display: none; }
 .main-content { flex: 1; width: 100%; }
 .page-container { max-width: 1380px; margin: 0 auto; padding: 17px clamp(22px, 5.2vw, 72px) 60px; }
@@ -166,8 +164,6 @@ button { cursor: pointer; }
 @media (max-width: 620px) {
   .topbar { min-height: 78px; }
   .search-submit { display: none; }
-  .sign-in-link { font-size: 0; gap: 0; }
-  .sign-in-link svg { width: 22px; height: 22px; }
   .hero { min-height: 370px; }
   .hero-content { padding: 31px 23px; width: 100%; }
   .hero h1 { font-size: clamp(32px, 8vw, 48px); }
@@ -199,3 +195,73 @@ button { cursor: pointer; }
 .player-label { margin-left: auto; letter-spacing: .08em; }
 .loading-screen { min-height: 100vh; display: grid; place-items: center; color: #cec0ea; }
 @media (max-width: 620px) { .player-label { display: none; } .player-bar { padding: 12px 22px; } }
+
+/* Round icon buttons (album and playlist actions). Owner: A (Şevval). The explanation in data-tooltip
+   appears on hover and keyboard focus; aria-label names the button. */
+.round-button {
+  position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0;
+  border: 1px solid #837098; border-radius: 999px; background: transparent; color: #ede5f8; cursor: pointer;
+}
+.round-button:hover:not(:disabled), .round-button[aria-expanded="true"] { background: rgba(255, 255, 255, .08); border-color: #c2a8ff; }
+.round-button:disabled { opacity: .35; cursor: not-allowed; }
+.round-button[aria-pressed="true"] { border-color: #c2a8ff; color: #d9caff; }
+.round-button-play { width: 48px; height: 48px; border: 0; background: #d0b5ff; color: #20162f; }
+.round-button-play:hover:not(:disabled) { background: #dcc7ff; }
+.round-button-play svg { margin-left: 2px; }
+.icon-filled { fill: currentColor; }
+[data-tooltip]::after {
+  content: attr(data-tooltip); position: absolute; top: calc(100% + 8px); left: 50%; z-index: 20;
+  width: max-content; max-width: 220px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: #1f1830; color: #ede5f8; font-size: 12px; font-weight: 500; line-height: 1.4; text-align: center;
+  white-space: normal; pointer-events: none; opacity: 0; transform: translate(-50%, -4px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+[data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .25s; }
+.round-button-danger { color: #f3a5b5; border-color: #8a5566; }
+.round-button-danger:hover:not(:disabled) { border-color: #f3a5b5; background: rgba(243, 165, 181, .1); }
+/* A checkbox drawn as an icon button: the input stays for screen readers and keyboards. */
+.icon-toggle input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.icon-toggle:has(input:checked) { border-color: #c2a8ff; background: rgba(194, 168, 255, .18); color: #d9caff; }
+.icon-toggle:has(input:disabled) { opacity: .35; cursor: not-allowed; }
+.icon-toggle:has(input:focus-visible) { outline: 2px solid #c2a8ff; outline-offset: 2px; }
+.icon-toggle:has(input:focus-visible)::after { opacity: 1; transform: translate(-50%, 0); }
+.icon-toggle .icon-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.round-button-sm { width: 34px; height: 34px; }
+.round-button-sm.round-button-play { width: 34px; height: 34px; }
+.round-button-sm svg { width: 16px; height: 16px; }
+/* Remove-from-list button: quiet until hovered, then red. Its tooltip lines up
+   with the button's right edge, since it sits at the end of a row. */
+.round-button-remove { border-color: transparent; color: var(--muted); }
+.round-button-remove:hover:not(:disabled) { border-color: #8a5566; background: rgba(243, 165, 181, .1); color: #f3a5b5; }
+.round-button-remove[data-tooltip]::after { left: auto; right: 0; transform: translateY(-4px); }
+.round-button-remove[data-tooltip]:hover::after, .round-button-remove[data-tooltip]:focus-visible::after { transform: translateY(0); }
+.icon-flip { transform: scaleX(-1); }
+.round-button-primary { border: 0; background: #d0b5ff; color: #20162f; }
+.round-button-primary:hover:not(:disabled) { background: #dcc7ff; }
+.round-button-primary svg { stroke-width: 2.4; }
+/* For buttons at the right end of a row: tooltip lined up with the right edge. */
+.round-button-tip-end[data-tooltip]::after { left: auto; right: 0; transform: translateY(-4px); }
+.round-button-tip-end[data-tooltip]:hover::after, .round-button-tip-end[data-tooltip]:focus-visible::after { transform: translateY(0); }
+
+
+/* Persistent bottom player */
+
+.workspace > .player-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  flex: 0 0 auto;
+  width: 100%;
+  max-height: 45vh;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .24);
+}
+
+@media (max-width: 620px) {
+  .workspace > .player-bar {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}

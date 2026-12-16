@@ -1,7 +1,7 @@
 "This file sets up how Album and Song models look and behave in the Django admin site at /admin/"
 from django.contrib import admin
 
-from .models import Album, Song, SongLike
+from .models import Album, Genre, Song, SongLike
 
 
 class SongInline(admin.TabularInline):
@@ -29,10 +29,26 @@ class AlbumAdmin(admin.ModelAdmin):
 
 @admin.register(Song)
 class SongAdmin(admin.ModelAdmin):
-    list_display = ("title", "artist", "album", "genre", "is_published", "created_at")
-    list_filter = ("is_published", "genre")
+    list_display = ("title", "artist", "album", "genre_list", "is_published", "created_at")
+    list_filter = ("is_published", "genres")
     search_fields = ("title", "artist__username", "album__title")
+    filter_horizontal = ("genres",)
     readonly_fields = ("duration_seconds", "file_size", "mime_type", "created_at", "updated_at")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("genres")
+
+    @admin.display(description="Genres")
+    def genre_list(self, song):
+        return ", ".join(genre.name for genre in song.genres.all())
+
+
+@admin.register(Genre)
+class GenreAdmin(admin.ModelAdmin):
+    """The fixed list musicians pick genres from: add or rename entries here."""
+
+    list_display = ("name",)
+    search_fields = ("name",)
 
 
 @admin.register(SongLike)
