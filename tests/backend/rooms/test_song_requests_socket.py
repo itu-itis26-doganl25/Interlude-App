@@ -10,7 +10,7 @@ from django.test import Client
 
 from apps.accounts.models import User
 from apps.catalogue.models import Song
-from apps.rooms import services, song_requests
+from apps.rooms import media, services, song_requests
 from apps.rooms.models import Room
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.django_db(transaction=True)]
@@ -24,6 +24,29 @@ def realtime_settings(settings):
     settings.ALLOWED_HOSTS = ["testserver"]
     settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
     settings.ROOM_RECONNECT_GRACE_SECONDS = 0.3
+    settings.MEDIA_SERVER_SECRET = "s" * 40
+    settings.BACKEND_BASE_URL = "http://backend.test"
+
+
+@pytest.fixture
+def go(monkeypatch):
+    """Stands in for the Go media server; records every command sent to it 
+    (as in test_playback.py)."""
+
+    class FakeMediaServer:
+        def __init__(self):
+            self.calls = []
+            self.down = False
+
+        def send_control(self, room_id, command):
+            if self.down:
+                raise media.MediaServerError("connection refused")
+            self.calls.append((room_id, command))
+            return {"playing": True}
+
+    fake = FakeMediaServer()
+    monkeypatch.setattr(media, "send_control", fake.send_control)
+    return fake
 
 
 # The shared fixtures in src/backend/conftest.py do not reach tests/backend/.
@@ -119,6 +142,13 @@ async def requested(host, guest, song):
     """The guest requests `song`; returns the request id the host saw."""
     await send(guest, "song_request.create", song_id=song.id)
     return (await next_of(host, "chat.message"))["message"]["id"]
+
+
+async def queued(host, guest, *songs):
+    """The guest requests each song and the host approves it, in order."""
+    for song in songs:
+        await send(host, "song_request.approve", request_id=await requested(host, guest, song))
+        await next_of(guest, "queue.changed")
 
 
 async def close(*sockets):
@@ -270,3 +300,60 @@ class TestQueue:
         assert taken.id == song.id
         assert (await next_of(guest, "queue.changed"))["queue"] == []
         await close(host, guest)
+
+
+# --------------------------------------------------------------------------
+# Playing the next song (option A, agreed with Kağan)
+# --------------------------------------------------------------------------
+class TestPlayNext:
+    async def test_host_starts_the_next_queued_song(self, listener, friend, musician, go):
+        room, host, guest = await room_with_two(listener, friend)
+        first = await song_for(musician, title="First")
+        second = await song_for(musician, title="Second")
+        await queued(host, guest, first, second)
+
+        await send(host, "playback.next")
+
+        queue = (await next_of(guest, "queue.changed"))["queue"]
+        assert [item["song"] for item in queue] == [song_ref(second)]
+        changed = await next_of(guest, "playback.changed")
+        assert (changed["song"]["id"], changed["playing"]) == (first.id, True)
+        [(_, command)] = go.calls
+        assert command["action"] == "load"
+        await close(host, guest)
+
+    async def test_an_empty_queue_gets_an_error(self, listener, friend, go):
+        room, host, guest = await room_with_two(listener, friend)
+
+        await send(host, "playback.next")
+
+        assert await error_code(host) == "queue_empty"
+        assert go.calls == []
+        await close(host, guest)
+
+    async def test_only_the_host_plays_the_next_song(self, listener, friend, musician, go):
+        room, host, guest = await room_with_two(listener, friend)
+        await queued(host, guest, await song_for(musician))
+
+        await send(guest, "playback.next")
+
+        assert await error_code(guest) == "not_host"
+        await none_of(guest, "queue.changed")
+        assert go.calls == []
+        await close(host, guest)
+
+    async def test_the_song_stays_queued_if_the_media_server_is_down(
+        self, listener, friend, musician, go
+    ):
+        room, host, guest = await room_with_two(listener, friend)
+        song = await song_for(musician)
+        await queued(host, guest, song)
+        go.down = True
+
+        await send(host, "playback.next")
+
+        assert await error_code(host) == "media_unavailable"
+        await none_of(guest, "queue.changed")
+        again, snapshot = await connect(room.id, friend)
+        assert [item["song"] for item in snapshot["queue"]] == [song_ref(song)]
+        await close(host, guest, again)

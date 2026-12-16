@@ -99,6 +99,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `song_request.create` | `{song_id}` | Participants: request a published song; see [Song requests](#song-requests-wbs-96-fr-58) |
 | `song_request.approve` | `{request_id}` | Host only: add the requested song to the room queue |
 | `song_request.reject` | `{request_id}` | Host only: turn the request down |
+| `playback.next` | `{}` | Host only: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
 
 **Server → client**
 
@@ -209,8 +210,8 @@ media server.
 | `MEDIA_CONTROL_TIMEOUT_SECONDS` | `3` | How long to wait for the media server |
 | `BACKEND_BASE_URL` | `http://localhost:8000` | Where the media server downloads locally stored audio |
 
-Not done yet: moving on to the next song when one ends follows the queue
-(WBS-9.6); until then the room stops at the end of the song.
+Moving on to the next song: the host's app sends `playback.next` when the current song
+ends (or the host presses "Play next"); Django loads the first song in the queue.
 
 ### Chat (WBS-10.2)
 
@@ -276,9 +277,11 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
 | `not_host` | Someone other than the host tried to answer |
 | `not_found` | No such request in this room |
 
-**Not done yet:** moving on to the next queued song when one ends.
-`song_requests.next_in_queue(room)` takes the next playable song off the queue and announces
-the new queue; how the end of a song reaches Django is to be agreed with playback (WBS-11.2).
+**Playing the next song:** `playback.next` (host only) takes the first song off the queue
+and loads it like `playback.load`, so everyone gets `playback.changed` and `queue.changed`.
+The host's app sends it when a song ends. With an empty queue it fails with `queue_empty`;
+if the media server fails, the song stays in the queue. If the host's app is closed when a
+song ends, the room stops until the host plays the next song.
 
 ## How it fits together
 

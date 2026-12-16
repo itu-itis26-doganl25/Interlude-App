@@ -101,8 +101,8 @@ def decide_song_request(*, room_id: int, request_id, host, approve: bool) -> Cha
 @transaction.atomic
 def next_in_queue(room: Room) -> Song | None:
     """
-    Take the first playable song off the room's queue (WBS-11.2 calls this when a song
-    ends). Songs that were unpublished meanwhile are dropped. None when the queue is empty.
+    Take the first playable song off the room's queue; playback.play_next starts it.
+    Songs that were unpublished meanwhile are dropped. None when the queue is empty.
     """
     taken, changed = None, False
     for item in QueuedSong.objects.select_for_update().filter(room=room).select_related("song"):

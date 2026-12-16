@@ -170,6 +170,9 @@ class RoomConsumer(AsyncWebsocketConsumer):
     async def on_seek(self, payload):
         await self._playback(playback.seek, position=_field(payload, "position"))
 
+    async def on_next(self, payload):
+        await self._playback(playback.play_next)
+
     async def _playback(self, command, **fields):
         try:
             await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
@@ -181,6 +184,8 @@ class RoomConsumer(AsyncWebsocketConsumer):
             await self._error("nothing_loaded", "Choose a song first.")
         except playback.InvalidPosition:
             await self._error("message_invalid", "Seek to a position within the song.")
+        except playback.QueueEmpty:
+            await self._error("queue_empty", "No songs are waiting in the queue.")
         except media.MediaServerError:
             await self._error("media_unavailable", "Room audio is not available right now.")
         except (Room.DoesNotExist, services.RoomClosed):
@@ -267,6 +272,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
         "playback.load": on_load,
+        "playback.next": on_next,
         "playback.play": on_play,
         "playback.pause": on_pause,
         "playback.seek": on_seek,
