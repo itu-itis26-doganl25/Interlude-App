@@ -117,7 +117,7 @@ export default function StudioScreen() {
                 key={album.id}
                 rank={i + 1}
                 title={album.title}
-                subtitle={`${album.songIds.length} ${album.songIds.length === 1 ? 'track' : 'tracks'}`}
+                subtitle={`${album.trackCount} ${album.trackCount === 1 ? 'track' : 'tracks'}`}
                 value={formatCount(plays)}
                 share={plays / data.albumPerformance[0].plays}
                 artworkSeed={album.id}

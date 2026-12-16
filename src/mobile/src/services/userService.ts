@@ -153,7 +153,7 @@ export const mockUserService: UserService = {
       recentlyPlayed: isMusician ? [] : songs.slice(0, 4),
       followedArtists: isMusician ? [] : artists,
       popularSongs: isMusician
-        ? songs.filter((s) => s.artistId === contentOwner).sort((a, b) => b.playCount - a.playCount)
+        ? songs.filter((s) => s.artistId === contentOwner).sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0))
         : [],
       albums: isMusician ? albums.filter((a) => a.artistId === contentOwner) : [],
       studioSummary:

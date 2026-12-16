@@ -1,11 +1,13 @@
+import { createArtistNames } from './api/artistNames';
 import { createApiAuthService } from './api/authApi';
+import { createApiMusicService } from './api/musicApi';
 import { createHttpClient } from './api/httpClient';
 import type { AuthService } from './authService';
 import { createConnectivityService } from './connectivityService';
 import { mockLibraryService, type LibraryService } from './libraryService';
 import { createListeningOutbox } from './listeningOutbox';
 import { mockListeningService, type ListeningService } from './listeningService';
-import { mockMusicService } from './musicService';
+import type { MusicService } from './musicService';
 import { mockRecommendationService, type RecommendationService } from './recommendationService';
 import { createMockRoomConnection, type RoomConnection } from './roomConnection';
 import { mockRoomService, type RoomService } from './roomService';
@@ -25,7 +27,10 @@ export const authService: AuthService = createApiAuthService({
   tokens: tokenStore,
   storage: keyValueStorage,
 });
-export const musicService = mockMusicService;   // → apiMusicService
+export const musicService: MusicService = createApiMusicService(
+  apiClient,
+  createArtistNames(apiClient),
+);
 export const userService = mockUserService;     // → apiUserService
 export const studioService = mockStudioService; // → apiStudioService
 

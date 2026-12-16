@@ -74,12 +74,12 @@ export const mockStudioService: StudioService = {
       newFollowers: { value: Math.round(total * 0.012), previous: Math.round(total * 0.013) },
       completionRate: { value: 68, previous: 64 },
       playsOverTime,
-      topSongs: byPlays(songs.map((song) => ({ song, plays: Math.round(song.playCount * scale) }))),
+      topSongs: byPlays(songs.map((song) => ({ song, plays: Math.round((song.playCount ?? 0) * scale) }))),
       albumPerformance: byPlays(
         albums.map((album) => ({
           album,
           plays: Math.round(
-            songs.filter((s) => s.albumId === album.id).reduce((sum, s) => sum + s.playCount, 0) * scale,
+            songs.filter((s) => s.albumId === album.id).reduce((sum, s) => sum + (s.playCount ?? 0), 0) * scale,
           ),
         })),
       ),
@@ -87,7 +87,7 @@ export const mockStudioService: StudioService = {
         totalRoomPlays: Math.round(total * 0.18),
         roomCount: Math.max(3, Math.ceil(days / 3)),
         topSongs: byPlays(
-          songs.slice(0, 3).map((song) => ({ song, plays: Math.round(song.playCount * scale * 0.2) })),
+          songs.slice(0, 3).map((song) => ({ song, plays: Math.round((song.playCount ?? 0) * scale * 0.2) })),
         ),
       },
       listenerCountries: COUNTRIES.map((c) => ({ ...c, listeners: Math.round(unique * c.share) })),

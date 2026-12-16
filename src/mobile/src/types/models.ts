@@ -15,7 +15,10 @@ export interface Album {
   artistId: string;
   artistName: string;
   coverUrl: string | null;
-  releaseDate: string;
+  /** null when the musician gave none. */
+  releaseDate: string | null;
+  trackCount: number;
+  /** Filled only when the album itself is loaded. */
   songIds: string[];
 }
 
@@ -28,7 +31,8 @@ export interface Song {
   coverUrl: string | null;
   durationMs: number;
   audioUrl: string;
-  playCount: number;
+  /** Left out when the server does not say. */
+  playCount?: number;
 }
 
 export interface ListeningEvent {
