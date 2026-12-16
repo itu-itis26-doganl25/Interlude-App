@@ -14,6 +14,7 @@ Requirements: FR-22, FR-35–FR-39, FR-53, FR-55, FR-56, UC-15, UC-16, NFR-06, N
 | GET | `/api/analytics/dashboard/` | musician | Statistics for the requester's own tracks |
 | GET | `/api/analytics/songs/<song_id>/` | musician (track owner) | Statistics for one own track |
 | GET | `/api/analytics/studio/` | musician | Studio figures for own tracks, with the previous period |
+| GET | `/api/analytics/my-stats/` | any logged-in user | Own plays, listening time and top 5 songs, artists, albums and genres |
 | GET | `/api/analytics/recently-played/` | any logged-in user | Own last 10 distinct songs |
 | GET | `/api/analytics/trending/` | any logged-in user | Top 10 songs of the last 7 days |
 | GET | `/api/analytics/history/` | any logged-in user | Own listens, newest first (cursor) |
@@ -178,6 +179,35 @@ GET /api/analytics/up-next/?seed=12&exclude=14,15,21&limit=10
 - A fixed rule, no model or training. Two queries whatever the catalogue size.
 - `400` for a missing / non-numeric `seed`, a bad `limit`, or a bad or too long
   `exclude`; `401` when not logged in.
+
+### Your stats (WBS-12.2, listener statistics)
+
+Query param: `range` = `7d` | `30d` | `90d` (default `30d`), rolling and ending today
+(`Europe/Istanbul`), as for the Studio figures.
+
+```json
+GET /api/analytics/my-stats/?range=7d
+{
+  "range": {"name": "7d", "start": "2026-12-10", "end": "2026-12-16", "tz": "Europe/Istanbul"},
+  "plays": 42,
+  "listening_seconds": 8100,
+  "top_songs":   [{"song": { /* discovery song card */ }, "plays": 9}],
+  "top_artists": [{"artist": {"id": 3, "username": "mert"}, "plays": 12}],
+  "top_albums":  [{"album": {"id": 4, "title": "Night Shift EP",
+                             "artist": {"id": 3, "username": "mert"}, "cover": null}, "plays": 7}],
+  "top_genres":  [{"name": "Indie", "plays": 15}]
+}
+```
+
+- Always the requester's own events; there is no parameter for another user.
+- Plays and listening time are defined as above (play rule FR-36, `listening_seconds`).
+  Listens in rooms and alone both count.
+- Lists hold the **top 5** (Efe's decision, 16 Dec), most played first, then by name.
+  Only items with a play are listed. A song with several genres counts for each of
+  them; a song without an album or genre is missing from that list only.
+- Songs the user can no longer open (unpublished, removed) are left out of every
+  figure, as in the listening history.
+- `400` for an unknown `range`; `401` when not logged in.
 
 ### Offline event buffer and playback recovery (FR-53, WBS-12.3)
 
