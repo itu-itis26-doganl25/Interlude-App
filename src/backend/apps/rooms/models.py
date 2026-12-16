@@ -135,3 +135,24 @@ class ChatMessage(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind} in {self.room}: {self.text[:40]}"
+    
+
+class QueuedSong(models.Model):
+    """
+    A song waiting to be played in a room (WBS-9.6, FR-58). Approving a song request adds
+    it at the end; playback takes songs from the front (song_requests.next_in_queue).
+    """
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="queue")
+    song = models.ForeignKey("catalogue.Song", on_delete=models.CASCADE, related_name="+")
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"{self.song} queued in {self.room}"
