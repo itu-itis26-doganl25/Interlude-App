@@ -95,7 +95,12 @@ export const mockAuthService: AuthService = {
 };
 
 /** Mock only: lets other mock services know who is logged in. */
-export const getMockSessionUser = () => currentSession?.user ?? null;
+/** The really signed-in user, for the parts that are still mock. Goes with the last of them. */
+let appUser: User | null = null;
+export const setMockSessionUser = (user: User | null) => {
+  appUser = user;
+};
+export const getMockSessionUser = () => appUser ?? currentSession?.user ?? null;
 
 /** Mock only: lets the profile mock change the logged-in user; null when nobody is. */
 export const updateMockSessionUser = (patch: Partial<Pick<User, 'displayName' | 'avatarUrl'>>) => {

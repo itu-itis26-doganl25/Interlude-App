@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -312,10 +311,8 @@ export function RoomView({ id, invite, startSongId }: Props) {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      {/* Needed on Android too: the window does not shrink for the keyboard. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <RoomHeader
           room={room}
           onLeave={pressLeave}

@@ -1,3 +1,4 @@
+import { setMockSessionUser } from '@/services/authService';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authService, LoginCredentials, SignUpPayload } from '@/services';
 import type { User } from '@/types/models';
@@ -20,6 +21,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<User | null>(null);
+
+  // The mock rooms have to know who is writing. Removed once rooms use the server.
+  useEffect(() => setMockSessionUser(user), [user]);
 
   useEffect(() => {
     let cancelled = false;
