@@ -34,7 +34,11 @@ function listeners<T extends unknown[]>() {
   };
 }
 
-export function createExpoPlayerService(urls: StreamUrls): PlayerService {
+export function createExpoPlayerService(
+  urls: StreamUrls,
+  /** Off where the background playback service does not exist (Expo Go). */
+  { lockScreen = true }: { lockScreen?: boolean } = {},
+): PlayerService {
   const progress = listeners<[number]>();
   const ended = listeners<[]>();
   const failed = listeners<[string]>();
@@ -89,15 +93,17 @@ export function createExpoPlayerService(urls: StreamUrls): PlayerService {
         if (id !== request || !player) return;
         player.replace({ uri });
         sourceSet = true;
-        player.setActiveForLockScreen(
-          true,
-          {
-            title: current.title,
-            artist: current.artistName,
-            ...(current.coverUrl && { artworkUrl: current.coverUrl }),
-          },
-          { showSeekBackward: true, showSeekForward: true },
-        );
+        if (lockScreen) {
+          player.setActiveForLockScreen(
+            true,
+            {
+              title: current.title,
+              artist: current.artistName,
+              ...(current.coverUrl && { artworkUrl: current.coverUrl }),
+            },
+            { showSeekBackward: true, showSeekForward: true },
+          );
+        }
         // With a position to go back to, playing waits until the song is loaded.
         if (wanted && pendingSeekMs === null) player.play();
       },

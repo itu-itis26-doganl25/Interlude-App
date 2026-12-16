@@ -40,7 +40,7 @@ function createNativePlayer() {
 const song = makeSong({ id: '11', title: 'Midnight Static', coverUrl: 'https://cdn/c.jpg' });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup() {
+function setup(options?: { lockScreen?: boolean }) {
   const native = createNativePlayer();
   jest.mocked(createAudioPlayer).mockReturnValue(native as never);
   let n = 0;
@@ -49,7 +49,7 @@ function setup() {
     isFresh: jest.fn(() => true),
     prefetch: jest.fn(async () => {}),
   };
-  const service = createExpoPlayerService(urls);
+  const service = createExpoPlayerService(urls, options);
   const events = {
     progress: jest.fn(),
     ended: jest.fn(),
@@ -101,6 +101,15 @@ describe('loading and playing', () => {
       { title: 'Midnight Static', artist: 'Nova Wave', artworkUrl: 'https://cdn/c.jpg' },
       expect.any(Object),
     );
+  });
+
+  it('leaves the lock screen alone where it is not supported', async () => {
+    const { native, service } = setup({ lockScreen: false });
+    service.load(song);
+    service.play();
+    await flush();
+    expect(native.play).toHaveBeenCalled();
+    expect(native.setActiveForLockScreen).not.toHaveBeenCalled();
   });
 
   it('only loads when play was not asked', async () => {
