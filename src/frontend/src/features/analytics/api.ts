@@ -1,6 +1,7 @@
-// Owner: E (Efe). Analytics API calls for the web app (WBS-13.1). Aggregates only (FR-39).
+// Owner: E (Efe). Analytics API calls for the web app (WBS-13.1, WBS-12.2). Aggregates only (FR-39).
 
 import { api } from '../../lib/api/client';
+import type { Artist } from '../catalogue/api';
 
 export const RANGES = ['7d', '30d', '90d'] as const;
 export type RangeName = (typeof RANGES)[number];
@@ -65,7 +66,29 @@ export interface DashboardData {
   stats: DashboardStats;
 }
 
+/**
+ * GET /api/analytics/my-stats/: the signed-in user's own listening. Each list holds up
+ * to 5 entries, most played first.
+ */
+export interface ListenerStats {
+  range: { name: RangeName; start: string; end: string; tz: string };
+  plays: number;
+  listening_seconds: number;
+  top_songs: {
+    song: { id: number; title: string; artist: Artist; cover: string | null };
+    plays: number;
+  }[];
+  top_artists: { artist: Artist; plays: number }[];
+  top_albums: {
+    album: { id: number; title: string; artist: Artist; cover: string | null };
+    plays: number;
+  }[];
+  top_genres: { name: string; plays: number }[];
+}
+
 export const analyticsApi = {
+  listenerStats: (range: RangeName) =>
+    api.get<ListenerStats>('/analytics/my-stats/', { query: { range } }),
   /**
    * Everything the dashboard shows for one range. The second call uses the dates the
    * first one answered with, so both cover the same days (server time zone) even when

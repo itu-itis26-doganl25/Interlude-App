@@ -24,6 +24,7 @@ export const paths = {
   user: '/users/:userId',
   musician: '/musicians/:musicianId',
   reportMusician: '/musicians/:musicianId/report',
+  stats: '/stats',
   dashboard: '/dashboard',
   studio: '/studio',
   studioUpload: '/studio/upload',
