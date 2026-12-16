@@ -36,8 +36,24 @@ screen. `RoomDetailPage` owns the socket and the chat state:
   the text goes back into the box with a notice.
 - The host's join requests are cards in the chat (Approve / Decline), in time
   order with the messages.
-- Not yet: whispers (WBS-10.5) and approving song requests (WBS-9.6); requests
-  only show their status.
+- Song requests show their status in the chat; the host approves them in
+  `SongRequestsPanel`.
+
+## Whispers, kick and ban (WBS-10.5)
+
+- Each participant row (except yours) has a "⋯" button that opens Whisper,
+  and for the host Kick and Ban.
+- Whisper sets who the next messages go to: a "Whispering to X" bar sits above
+  the message box until you press × (or Escape), and messages are sent as
+  `chat.whisper {to, text, client_id}`. Whispers are dashed, italic bubbles
+  ("You whisper to X" / "X whispers to you", with Reply). If that person
+  leaves, whispering stops; on `not_found` the text goes back into the box.
+- Kick sends `participant.kick`; Ban asks first, then sends `participant.ban`.
+  The list updates from `participant.left`.
+- If you are removed, `room.removed` then close 4403 shows "The host removed
+  you from this room." / "The host banned you from this room." A refused join
+  (`room_banned`) shows "The host has banned you from this room."
+- Tests: `tests/rooms/RoomModeration.test.tsx`.
 
 ## Buttons
 

@@ -96,6 +96,9 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `join_request.approve` | `{request_id}` | Host only: let the person in (fails with `room_full` if there is no place) |
 | `join_request.decline` | `{request_id}` | Host only: turn the request down |
 | `chat.send` | `{text, client_id?}` | Post to the room chat (participants only); see [Chat](#chat-wbs-102) |
+| `chat.whisper` | `{to, text, client_id?}` | A private message to participant `to` (user id); see [Whispers](#whispers-wbs-105-fr-61) |
+| `participant.kick` | `{user_id}` | Host only: remove someone; they may join again. See [Kick and ban](#kick-and-ban-wbs-105-fr-62) |
+| `participant.ban` | `{user_id}` | Host only: remove someone for good (this room only) |
 | `song_request.create` | `{song_id}` | Participants: request a published song; see [Song requests](#song-requests-wbs-96-fr-58) |
 | `song_request.approve` | `{request_id}` | Host only: add the requested song to the room queue |
 | `song_request.reject` | `{request_id}` | Host only: turn the request down |
@@ -109,10 +112,11 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `participant.joined` | `{user, joined_at, online: false}` | Someone joined over REST (they are not connected yet) |
 | `participant.online` | `{user}` | Someone's first socket opened |
 | `participant.offline` | `{user}` | Someone's last socket closed (they may come back, see below) |
-| `participant.left` | `{user}` | Someone left: explicitly, or by not coming back in time |
+| `participant.left` | `{user, reason?}` | Someone left: explicitly, or by not coming back in time. `reason` is `kicked` or `banned` only when the host removed them |
+| `room.removed` | `{banned}` | The host kicked or banned you; the socket then closes with 4403 |
 | `host.changed` | `{host}` | Follows `participant.left` when the host left |
 | `room.closed` | `{}` | The last participant left; the socket then closes with 4404 |
-| `chat.message` | `{message}` | A new chat message, yours included |
+| `chat.message` | `{message}` | A new chat message, yours included (whispers: only their two parties) |
 | `pong` | `{}` | Reply to `ping` |
 | `join_request.created` | `{request: {id, user, created_at}}` | Host only: someone is waiting |
 | `join_request.resolved` | `{request_id, outcome}` | Host only: drop it from the list. `outcome` is `approved`, `declined` or `cancelled` |
@@ -219,14 +223,14 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
 
 ```json
 {"id": 41, "kind": "text", "author": {"id": 9, "username": "mert"},
- "text": "this song!", "song": null, "request_status": null,
+ "recipient": null, "text": "this song!", "song": null, "request_status": null,
  "created_at": "2026-12-13T18:04:11Z", "client_id": "c-17"}
 ```
 
 - **Kinds:** `text` (people), `system` (the server: "mert joined the room",
   "ayse left the room", "mert is now the host"; `author` is `null`) and
-  `request` (song requests, WBS-9.6: `song` and `request_status` filled in).
-  Whispers come with WBS-10.5.
+  `request` (song requests, WBS-9.6: `song` and `request_status` filled in) and
+  `whisper` (WBS-10.5: `recipient` filled in; `null` for every other kind).
 - **Sending:** `chat.send` with `text` (trimmed; 1–500 characters, otherwise
   `error message_invalid`). Everyone in the room, you included, gets
   `chat.message`. Pass a `client_id` (any string up to 64 characters) to show
@@ -244,6 +248,33 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
 - Messages are kept when the room closes and deleted with their author's account
   (WBS-4.5). System messages are plain text, so they keep the username they were
   written with.
+
+### Whispers (WBS-10.5, FR-61)
+
+- `chat.whisper {to, text, client_id}`: a private message to another
+  participant. Same text rules and flood limit as `chat.send` (whispers count
+  towards it).
+- Stored as a chat message with `kind: "whisper"`, the sender as `author` and
+  `recipient`. Only the author's and the recipient's sockets (all their
+  devices) get it as `chat.message`; the sender's socket gets its `client_id`.
+- Nobody else ever sees it (NFR-14): `recent_messages` in the snapshot and the
+  history endpoint leave out whispers between other people.
+- Errors: `not_found` (`to` is not a user id, or that person is not in the
+  room), `message_invalid` (bad text, or a whisper to yourself), `slow_down`.
+
+### Kick and ban (WBS-10.5, FR-62)
+
+- The host sends `participant.kick {user_id}` or `participant.ban {user_id}`.
+  The person leaves the room (`services.remove_participant`), and a system
+  message says "mert was removed by the host" or "mert was banned by the host".
+- Their sockets get `room.removed {"banned": false|true}` and close with 4403.
+  Everyone else gets `participant.left {user, reason: "kicked"|"banned"}`.
+- A kicked user may join again. A banned one is stored in `RoomBan` and every
+  join is refused with **403 `room_banned`**, even with the invite and even in
+  rooms where the host approves joiners (no join request is made). The ban is
+  for that room only and stays when the host changes. There is no unban yet.
+- Errors: `not_host`, `not_found` (not in the room, or `user_id` is not a user
+  id), `message_invalid` (the host cannot remove themselves; they leave instead).
 
 ### Song requests (WBS-9.6, FR-58)
 
@@ -326,7 +357,8 @@ WebSockets too. In production run the ASGI app: `daphne config.asgi:application`
 `tests/backend/rooms/`: `test_room_api.py`, `test_services.py`, `test_song_requests.py`,
 `test_media_token.py`, `test_access.py` (WBS-9.3 over REST),
 `test_description.py` (room description), and the WebSocket tests
-`test_presence.py`, `test_join_requests.py`, `test_chat.py` and
+`test_presence.py`, `test_join_requests.py`, `test_chat.py`, `test_whispers.py`,
+`test_moderation.py` (kick and ban) and
 `test_playback.py`,  `test_song_requests_socket.py` (through the full ASGI app, with the media server replaced
 by a recorder); `test_media_control.py` tests the real HTTP call against a
 local server. The race for the last place in `test_access.py` needs PostgreSQL
