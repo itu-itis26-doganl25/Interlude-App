@@ -1,37 +1,54 @@
 /**
- * Songs, albums and rooms only carry the username, so the display name is read from
- * the profile. Delete this when the server sends `display_name` with them.
+ * Songs, albums and rooms only carry the username, so the display name and photo are
+ * read from the profile. Delete this when the server sends them along.
  */
 import type { Names, PersonRef } from './catalogAdapters';
 import type { HttpClient } from './httpClient';
 import { mapLimit, REQUEST_LIMIT } from './mapLimit';
 
+export interface PersonCard {
+  displayName: string;
+  avatarUrl: string | null;
+}
+
 export interface ArtistNames {
   resolve(people: PersonRef[]): Promise<Names>;
 }
 
+export interface People {
+  /** The username and no photo when the profile cannot be read. */
+  card(person: PersonRef): Promise<PersonCard>;
+}
+
 export function createArtistNames(
   http: HttpClient,
-): ArtistNames & { forget(userId: number): void } {
+): ArtistNames & People & { forget(userId: number): void } {
   /** Finished and running look-ups; a failed one is removed, so it is tried again. */
-  const known = new Map<number, Promise<string>>();
+  const known = new Map<number, Promise<PersonCard>>();
 
-  const lookUp = ({ id, username }: PersonRef) => {
-    let name = known.get(id);
-    if (!name) {
-      name = http.request<{ user: { display_name: string } }>(`profiles/${id}/`).then(
-        (profile) => profile.user.display_name || username,
-        () => {
-          known.delete(id);
-          return username;
-        },
-      );
-      known.set(id, name);
+  const card = ({ id, username }: PersonRef) => {
+    let found = known.get(id);
+    if (!found) {
+      found = http
+        .request<{ user: { display_name: string; avatar_url?: string | null } }>(`profiles/${id}/`)
+        .then(
+          ({ user }) => ({
+            displayName: user.display_name || username,
+            avatarUrl: user.avatar_url ?? null,
+          }),
+          () => {
+            known.delete(id);
+            return { displayName: username, avatarUrl: null };
+          },
+        );
+      known.set(id, found);
     }
-    return name;
+    return found;
   };
 
   return {
+    card,
+
     /** For a name that has just been changed. */
     forget(userId) {
       known.delete(userId);
@@ -39,8 +56,8 @@ export function createArtistNames(
 
     async resolve(people) {
       const unique = [...new Map(people.map((person) => [person.id, person])).values()];
-      const names = await mapLimit(unique, REQUEST_LIMIT, lookUp);
-      return new Map(unique.map((person, i) => [person.id, names[i]]));
+      const cards = await mapLimit(unique, REQUEST_LIMIT, card);
+      return new Map(unique.map((person, i) => [person.id, cards[i].displayName]));
     },
   };
 }

@@ -76,6 +76,7 @@ describe('artistNames', () => {
         running -= 1;
         return profile('x') as T;
       },
+      accessToken: async () => null,
       onSessionExpired: () => () => {},
     });
 

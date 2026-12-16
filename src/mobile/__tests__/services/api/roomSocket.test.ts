@@ -1,0 +1,219 @@
+import { createSocketRoomConnection, type Socket } from '@/services/api/roomSocket';
+import type { RoomEvent } from '@/services/roomConnection';
+import { makeSong } from '../../helpers/fixtures';
+
+const user = (id: number) => ({ id, username: `u${id}` });
+const snapshot = (patch: object = {}) => ({
+  id: 4,
+  name: 'Friday',
+  host: user(1),
+  participant_count: 1,
+  current_song: null,
+  is_private: false,
+  auto_approve: true,
+  invite_token: null,
+  created_at: '2026-12-16T12:00:00Z',
+  participants: [{ user: user(1), joined_at: '2026-12-16T12:00:00Z' }],
+  playback: { song: null, playing: false },
+  ...patch,
+});
+const chat = (patch: object) => ({
+  id: 50,
+  kind: 'chat',
+  author: user(1),
+  text: 'hi',
+  song: null,
+  request_status: null,
+  created_at: '2026-12-16T12:00:01Z',
+  ...patch,
+});
+
+function setup() {
+  const sockets: (Socket & { url: string; sent: any[]; closed: boolean })[] = [];
+  const http = {
+    request: jest.fn(async () => undefined as never),
+    accessToken: jest.fn(async (refused?: string) => (refused ? 'new' : 'old')),
+    onSessionExpired: jest.fn(),
+  };
+  const connection = createSocketRoomConnection({
+    baseUrl: 'https://api.test/',
+    http,
+    people: { card: async ({ username }) => ({ displayName: username, avatarUrl: null }) },
+    getSongs: async (ids) => ids.map((id) => makeSong({ id, title: `Song ${id}` })),
+    openSocket: (url) => {
+      const socket = {
+        url,
+        sent: [] as any[],
+        closed: false,
+        onopen: null,
+        onmessage: null,
+        onclose: null,
+        send(data: string) {
+          this.sent.push(JSON.parse(data));
+        },
+        close() {
+          this.closed = true;
+        },
+      };
+      sockets.push(socket);
+      return socket;
+    },
+  });
+  const events: RoomEvent[] = [];
+  const statuses: string[] = [];
+  connection.onEvent((event) => events.push(event));
+  connection.onStatus((status) => statuses.push(status));
+  const flush = () => jest.advanceTimersByTimeAsync(0);
+  const receive = async (type: string, payload: object = {}) => {
+    sockets.at(-1)!.onmessage!({ data: JSON.stringify({ type, payload }) });
+    await flush();
+  };
+  const connect = async (patch?: object) => {
+    connection.connect('4');
+    await flush();
+    sockets.at(-1)!.onopen!();
+    await receive('room.snapshot', snapshot(patch));
+  };
+  const close = async (code: number) => {
+    sockets.at(-1)!.onclose!({ code });
+    await flush();
+  };
+  const sent = () => sockets.at(-1)!.sent;
+  return { connection, http, sockets, events, statuses, connect, receive, close, sent, flush };
+}
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
+describe('room socket', () => {
+  it('opens with the token and turns the snapshot into room state', async () => {
+    const t = setup();
+    await t.connect({ playback: { song: { id: 11, title: 'x' }, playing: true } });
+
+    expect(t.sockets[0].url).toBe('wss://api.test/ws/rooms/4/?token=old');
+    expect(t.statuses).toEqual(['connecting', 'open']);
+    expect(t.events[0]).toMatchObject({
+      type: 'snapshot',
+      state: {
+        room: { id: '4', hostId: '1' },
+        members: [{ user: { id: '1', displayName: 'u1' } }],
+        playback: { isPlaying: true, song: { id: '11', title: 'Song 11' } },
+      },
+    });
+  });
+
+  it('pings while open', async () => {
+    const t = setup();
+    await t.connect();
+    await jest.advanceTimersByTimeAsync(25_000);
+    expect(t.sent()).toContainEqual({ type: 'ping', payload: {} });
+  });
+
+  it('passes on messages and people coming and going', async () => {
+    const t = setup();
+    await t.connect();
+    await t.receive('chat.message', { message: chat({}) });
+    await t.receive('participant.joined', { user: user(2), joined_at: 'x' });
+    await t.receive('participant.left', { user: user(2) });
+
+    expect(t.events.map((e) => e.type)).toEqual([
+      'snapshot',
+      'message',
+      'member_joined',
+      'message',
+      'member_left',
+      'message',
+    ]);
+  });
+
+  it('turns commands into server messages', async () => {
+    const t = setup();
+    await t.connect();
+    t.connection.send({ type: 'chat', text: 'hi' });
+    t.connection.send({ type: 'add_song', songId: '11' });
+    t.connection.send({ type: 'resolve_join', requestId: '9', approve: false });
+    t.connection.send({ type: 'whisper', toUserId: '2', text: 'psst' });
+
+    expect(t.sent()).toEqual([
+      { type: 'chat.send', payload: { text: 'hi' } },
+      { type: 'playback.load', payload: { song_id: 11 } },
+      { type: 'join_request.decline', payload: { request_id: 9 } },
+    ]);
+  });
+
+  it('queues the song the host picks while another one is loaded', async () => {
+    const t = setup();
+    await t.connect({ playback: { song: { id: 11, title: 'x' }, playing: true } });
+    t.connection.send({ type: 'add_song', songId: '12' });
+    await t.receive('chat.message', {
+      message: chat({ kind: 'request', song: { id: 12, title: 'y' }, request_status: 'pending' }),
+    });
+
+    expect(t.sent()).toEqual([
+      { type: 'song_request.create', payload: { song_id: 12 } },
+      { type: 'song_request.approve', payload: { request_id: 50 } },
+    ]);
+  });
+
+  it('reconnects after a drop, waiting longer each time', async () => {
+    const t = setup();
+    await t.connect();
+    await t.close(1006);
+    expect(t.statuses.at(-1)).toBe('reconnecting');
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(t.sockets).toHaveLength(2);
+    await t.close(1006);
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(t.sockets).toHaveLength(2);
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(t.sockets).toHaveLength(3);
+  });
+
+  it('renews a refused token before reconnecting', async () => {
+    const t = setup();
+    await t.connect();
+    await t.close(4401);
+    expect(t.http.accessToken).toHaveBeenCalledWith('old');
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(t.sockets).toHaveLength(2);
+  });
+
+  it('ends when the room is gone', async () => {
+    const t = setup();
+    await t.connect();
+    await t.close(4404);
+    expect(t.events.at(-1)).toEqual({ type: 'room_ended' });
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(t.sockets).toHaveLength(1);
+  });
+
+  it('joins again when it was away too long', async () => {
+    const t = setup();
+    await t.connect();
+    await t.close(1006);
+    await jest.advanceTimersByTimeAsync(1000);
+    await t.close(4403);
+    expect(t.http.request).toHaveBeenCalledWith('rooms/4/join/', { method: 'POST', body: {} });
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(t.sockets).toHaveLength(3);
+  });
+
+  it('withdraws a join request it stops waiting for', async () => {
+    const t = setup();
+    t.connection.connect('4');
+    await t.flush();
+    t.sockets[0].onopen!();
+    await t.receive('join_request.pending', { request_id: 9 });
+    t.connection.disconnect();
+    expect(t.http.request).toHaveBeenCalledWith('rooms/4/join/', { method: 'DELETE' });
+    expect(t.sockets[0].closed).toBe(true);
+  });
+
+  it('leaves over REST when the socket is down', async () => {
+    const t = setup();
+    await t.connect();
+    await t.close(1006);
+    t.connection.send({ type: 'leave' });
+    expect(t.http.request).toHaveBeenCalledWith('rooms/4/leave/', { method: 'POST' });
+  });
+});

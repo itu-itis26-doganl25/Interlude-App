@@ -46,8 +46,25 @@ export type RoomEvent =
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
-/** One live connection to one room. WBS-14.3 implements this over a WebSocket. */
+/** What a server can do in a room; screens hide the rest. */
+export interface RoomFeatures {
+  whisper: boolean;
+  /** Kick and ban. */
+  moderation: boolean;
+  /** Whether the playback position is known, so there is a progress bar and listens count. */
+  position: boolean;
+}
+
+export const ALL_ROOM_FEATURES: RoomFeatures = {
+  whisper: true,
+  moderation: true,
+  position: true,
+};
+
+/** One live connection to one room. */
 export interface RoomConnection {
+  /** Everything when absent. */
+  features?: RoomFeatures;
   connect(roomId: string): void;
   send(command: RoomCommand): void;
   onEvent(listener: (event: RoomEvent) => void): () => void;

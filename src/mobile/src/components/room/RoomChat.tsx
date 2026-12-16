@@ -14,7 +14,8 @@ interface Props {
   memberIds: Set<string>;
   isHost: boolean;
   disabled: boolean;
-  onPressUser: (user: RoomUser) => void;
+  /** Absent when there is nothing to do with a person. */
+  onPressUser?: (user: RoomUser) => void;
   onResolveRequest: (messageId: string, approve: boolean) => void;
 }
 
@@ -97,7 +98,7 @@ function MessageRow({
 
   const isOwn = author.id === userId;
   const isWhisper = message.kind === 'whisper';
-  const hasMenu = !isOwn && memberIds.has(author.id);
+  const hasMenu = !!onPressUser && !isOwn && memberIds.has(author.id);
 
   let heading: string | null = !isOwn && startsGroup ? author.displayName : null;
   if (isWhisper && startsGroup) {
@@ -123,7 +124,7 @@ function MessageRow({
         <View style={styles.avatarSlot}>
           {!endsGroup ? null : hasMenu ? (
             // The name above is the button screen readers use.
-            <Pressable accessible={false} onPress={() => onPressUser(author)}>
+            <Pressable accessible={false} onPress={() => onPressUser?.(author)}>
               {avatar}
             </Pressable>
           ) : (
@@ -138,7 +139,7 @@ function MessageRow({
             accessibilityRole="button"
             accessibilityLabel={`Options for ${author.displayName}`}
             hitSlop={4}
-            onPress={() => onPressUser(author)}
+            onPress={() => onPressUser?.(author)}
           >
             {headingText}
           </Pressable>

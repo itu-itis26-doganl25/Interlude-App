@@ -11,7 +11,14 @@ export type RoomErrorCode =
   | 'room_banned'
   | 'room_not_found'
   | 'not_host'
-  | 'invalid_name';
+  | 'invalid_name'
+  | 'room_full'
+  | 'slow_down'
+  | 'queue_empty'
+  | 'already_requested'
+  | 'song_unavailable'
+  | 'media_unavailable'
+  | 'failed';
 
 export class RoomError extends Error {
   constructor(public code: RoomErrorCode, message: string) {

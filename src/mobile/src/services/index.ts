@@ -13,8 +13,10 @@ import { createListeningOutbox } from './listeningOutbox';
 import type { ListeningService } from './listeningService';
 import type { MusicService } from './musicService';
 import type { RecommendationService } from './recommendationService';
-import { createMockRoomConnection, type RoomConnection } from './roomConnection';
-import { mockRoomService, type RoomService } from './roomService';
+import { createApiRoomService } from './api/roomApi';
+import { createSocketRoomConnection } from './api/roomSocket';
+import type { RoomConnection } from './roomConnection';
+import type { RoomService } from './roomService';
 import { createSecureTokenStore } from './secureTokenStore';
 import { keyValueStorage } from './storageService';
 import { mockStudioService } from './studioService';
@@ -89,10 +91,15 @@ export const listeningService: ListeningService = {
 
 export * from './roomService';
 
-export const roomService: RoomService = mockRoomService;
+export const roomService: RoomService = createApiRoomService(apiClient, artistNames);
 
 export * from './roomConnection';
 
 /** A new connection for every opened room. */
 export const createRoomConnection = (): RoomConnection =>
-  createMockRoomConnection({ demoActivity: true }); // → createSocketRoomConnection
+  createSocketRoomConnection({
+    baseUrl: process.env.EXPO_PUBLIC_API_URL,
+    http: apiClient,
+    people: artistNames,
+    getSongs: (ids) => musicService.getSongs(ids),
+  });

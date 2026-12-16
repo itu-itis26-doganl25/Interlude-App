@@ -14,6 +14,11 @@ export interface RequestOptions {
 export interface HttpClient {
   /** `path` is relative to /api/, for example 'auth/me/'. */
   request<T>(path: string, options?: RequestOptions): Promise<T>;
+  /**
+   * For connections that carry the token themselves. Pass the token the server refused
+   * to get a new one. null without a session.
+   */
+  accessToken(refused?: string): Promise<string | null>;
   /** Called when the server no longer accepts the refresh token. */
   onSessionExpired(listener: () => void): () => void;
 }
@@ -130,6 +135,13 @@ export function createHttpClient({
         if (next) answer = await send(path, options, next.access);
       }
       return parse<T>(answer);
+    },
+
+    async accessToken(refused) {
+      const current = await tokens.read();
+      if (!current) return null;
+      if (refused === undefined || current.access !== refused) return current.access;
+      return (await renew(current))?.access ?? null;
     },
 
     onSessionExpired(listener) {
