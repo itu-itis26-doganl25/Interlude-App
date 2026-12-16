@@ -31,7 +31,8 @@ const signUpPayload = {
   role: 'listener' as const,
 };
 
-function setup({ signedIn = false, cached = signedIn } = {}) {
+function setup(options: { signedIn?: boolean; cached?: boolean } = {}) {
+  const { signedIn = false, cached = signedIn } = options;
   const server = createFakeFetch();
   const tokens = createMemoryTokenStore(signedIn ? TOKENS : null);
   const storage = createMemoryStorage(cached ? { [USER_KEY]: JSON.stringify(user) } : {});
