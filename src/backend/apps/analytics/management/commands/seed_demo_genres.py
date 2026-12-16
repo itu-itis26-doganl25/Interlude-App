@@ -6,17 +6,27 @@ genre grid has a clear ranking to show.
     python manage.py seed_demo_genres          # (re)create the demo data
     python manage.py seed_demo_genres --clear  # remove it again
 
+Local development only. It refuses to run unless DEBUG is on, and also whenever
+media is stored in Azure (staging and production), even with DEBUG on by mistake.
+There is no override.
+
 Everything hangs off the demo accounts (usernames starting with "demo_"), so
 --clear removes it all: deleting the artist deletes their songs and those songs'
-plays. Nothing is uploaded: the demo songs reuse an existing song's audio file, so
-they play if that file does (and show up in the catalogue and trending too).
-Only runs with DEBUG on, unless --force is given.
+plays, and --clear then deletes the demo songs' audio files.
+
+Each demo song gets its own short silent MP3, never another song's file. Deleting
+a demo song (for example as an admin through the API) also deletes its file, so a
+shared file would have taken a real song's audio with it. Demo data made by older
+versions of this command does share a real song's file: --clear keeps any file
+that a non-demo song still uses.
 """
 
 import random
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -27,7 +37,12 @@ from apps.catalogue.models import Genre, Song
 
 ARTIST = "demo_artist"
 LISTENERS = ["demo_listener_1", "demo_listener_2", "demo_listener_3"]
-PLACEHOLDER_AUDIO = "audio/demo/placeholder.mp3"
+
+# Silent audio for the demo songs: MPEG-1 Layer III frames (128 kbps, 44.1 kHz,
+# mono), ~26 ms each. 10 seconds is about 160 KB per song.
+_MP3_FRAME = b"\xff\xfb\x90\xc4" + b"\x00" * 413
+DEMO_AUDIO_SECONDS = 10
+DEMO_AUDIO = _MP3_FRAME * round(DEMO_AUDIO_SECONDS * 44100 / 1152)
 
 # Genre, its demo song titles, and how many plays it gets (most popular first).
 CATALOGUE = [
@@ -51,16 +66,25 @@ def _genre(name: str) -> Genre:
     return Genre.objects.filter(name__iexact=name).first() or Genre.objects.create(name=name)
 
 
+def _media_in_azure() -> bool:
+    """Staging and production keep media in Azure Blob Storage."""
+    backend = settings.STORAGES.get("default", {}).get("BACKEND", "")
+    return "azure" in backend.lower()
+
+
 class Command(BaseCommand):
-    help = "Create (or with --clear remove) demo songs and plays for the popular genres grid."
+    help = "Local development only: create (or with --clear remove) demo songs and plays."
 
     def add_arguments(self, parser):
         parser.add_argument("--clear", action="store_true", help="Remove the demo data.")
-        parser.add_argument("--force", action="store_true", help="Run even with DEBUG off.")
 
-    def handle(self, *args, clear=False, force=False, **options):
-        if not settings.DEBUG and not force:
-            raise CommandError("Demo data is for local development; use --force to run anyway.")
+    def handle(self, *args, clear=False, **options):
+        if not settings.DEBUG:
+            raise CommandError("Demo data is for local development only (DEBUG is off).")
+        if _media_in_azure():
+            raise CommandError(
+                "Media is stored in Azure (staging or production): demo data is not allowed there."
+            )
 
         with transaction.atomic():
             removed = self._clear()
@@ -74,8 +98,19 @@ class Command(BaseCommand):
 
     def _clear(self) -> int:
         demo = User.objects.filter(username__in=[ARTIST, *LISTENERS])
+        files = set(
+            Song.objects.filter(artist__in=demo).exclude(audio_file="")
+            .values_list("audio_file", flat=True)
+        )
+        # Older demo songs shared a real song's file: never delete one still in use.
+        files -= set(
+            Song.objects.exclude(artist__in=demo).filter(audio_file__in=files)
+            .values_list("audio_file", flat=True)
+        )
         count = demo.count()
         demo.delete()  # cascades to the artist's songs and their plays
+        # Only once the rows are really gone, so a rollback keeps the files.
+        transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
         return count
 
     def _seed(self) -> tuple[int, int]:
@@ -90,11 +125,6 @@ class Command(BaseCommand):
             )
             for name in LISTENERS
         ]
-        # Reuse a real song's audio so demo songs can play; nothing new is uploaded.
-        source = Song.objects.filter(is_published=True).exclude(audio_file="").first()
-        audio = source.audio_file.name if source else PLACEHOLDER_AUDIO
-        duration = (source.duration_seconds if source else None) or 180
-        mime_type = (source.mime_type if source else "") or "audio/mpeg"
 
         rng = random.Random(7)  # same demo every time
         now = timezone.now()
@@ -103,9 +133,10 @@ class Command(BaseCommand):
             genre = _genre(genre_name)
             songs = []
             for title in titles:
+                # Its own file (Song.save reads its length and type): see the docstring.
                 song = Song.objects.create(
-                    title=title, artist=artist, audio_file=audio,
-                    duration_seconds=duration, mime_type=mime_type,
+                    title=title, artist=artist,
+                    audio_file=ContentFile(DEMO_AUDIO, name="demo.mp3"),
                     rights_confirmed=True, is_published=True,
                 )
                 song.genres.add(genre)
@@ -116,7 +147,7 @@ class Command(BaseCommand):
                 event = ListeningEvent.objects.create(
                     song=rng.choice(songs), user=rng.choice(listeners),
                     event_type=ListeningEvent.EventType.COMPLETE,
-                    position_seconds=duration,
+                    position_seconds=DEMO_AUDIO_SECONDS,
                 )
                 # created_at is auto_now_add, so spread the plays afterwards.
                 when = now - timedelta(days=rng.randint(0, 27), hours=rng.randint(0, 23))
