@@ -15,6 +15,7 @@ import type { MusicService } from './musicService';
 import type { RecommendationService } from './recommendationService';
 import { createApiRoomService } from './api/roomApi';
 import { createSocketRoomConnection } from './api/roomSocket';
+import { createNativeRoomAudio } from './nativeRoomAudio';
 import type { RoomConnection } from './roomConnection';
 import type { RoomService } from './roomService';
 import { createSecureTokenStore } from './secureTokenStore';
@@ -117,4 +118,5 @@ export const createRoomConnection = (): RoomConnection =>
     http: apiClient,
     people: artistNames,
     getSongs: (ids) => musicService.getSongs(ids),
+    audio: createNativeRoomAudio(apiClient),
   });

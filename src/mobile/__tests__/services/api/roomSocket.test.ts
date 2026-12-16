@@ -28,14 +28,22 @@ const chat = (patch: object) => ({
   ...patch,
 });
 
-function setup() {
+function setup({ withAudio = false } = {}) {
   const sockets: (Socket & { url: string; sent: any[]; closed: boolean })[] = [];
   const http = {
     request: jest.fn(async () => undefined as never),
     accessToken: jest.fn(async (refused?: string) => (refused ? 'new' : 'old')),
     onSessionExpired: jest.fn(),
   };
+  let hear: (state: any) => void = () => {};
+  const audio = {
+    connect: jest.fn((_: string, onState: typeof hear) => {
+      hear = onState;
+    }),
+    disconnect: jest.fn(),
+  };
   const connection = createSocketRoomConnection({
+    audio: withAudio ? audio : undefined,
     baseUrl: 'https://api.test/',
     http,
     people: { card: async ({ username }) => ({ displayName: username, avatarUrl: null }) },
@@ -79,7 +87,8 @@ function setup() {
     await flush();
   };
   const sent = () => sockets.at(-1)!.sent;
-  return { connection, http, sockets, events, statuses, connect, receive, close, sent, flush };
+  const sound = (state: object) => hear(state);
+  return { audio, sound, connection, http, sockets, events, statuses, connect, receive, close, sent, flush };
 }
 
 beforeEach(() => jest.useFakeTimers());
@@ -215,5 +224,33 @@ describe('room socket', () => {
     await t.close(1006);
     t.connection.send({ type: 'leave' });
     expect(t.http.request).toHaveBeenCalledWith('rooms/4/leave/', { method: 'POST' });
+  });
+
+  it('takes the position from the room audio', async () => {
+    const t = setup({ withAudio: true });
+    await t.connect({ playback: { song: { id: 11, title: 'x' }, playing: true } });
+    t.sound({ playing: true, positionMs: 5000, durationMs: 200_000, songId: '11' });
+
+    expect(t.connection.features?.position).toBe(true);
+    expect(t.audio.connect).toHaveBeenCalledWith('4', expect.any(Function));
+    expect(t.events.at(-1)).toMatchObject({
+      type: 'play_state',
+      playback: { positionMs: 5000, isPlaying: true },
+    });
+    t.connection.disconnect();
+    expect(t.audio.disconnect).toHaveBeenCalled();
+  });
+
+  it('has the host move on when a song ends', async () => {
+    const t = setup({ withAudio: true });
+    await t.connect({
+      playback: { song: { id: 11, title: 'x' }, playing: true },
+      queue: [{ song: { id: 12, title: 'y' } }],
+      pending_requests: [],
+    });
+    t.sound({ playing: true, positionMs: 199_500, durationMs: 200_000, songId: '11' });
+    t.sound({ playing: false, positionMs: 0, durationMs: 200_000, songId: '11' });
+
+    expect(t.sent()).toContainEqual({ type: 'playback.next', payload: {} });
   });
 });

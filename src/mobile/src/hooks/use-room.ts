@@ -127,6 +127,14 @@ function createListenTracker(roomId: string) {
     }
     if (!listen) {
       listen = { song, startedAt: new Date().toISOString(), heardMs: 0, resumedAt: Date.now() };
+      const { startedAt } = listen;
+      try {
+        void Promise.resolve(
+          listeningService.reportStart({ songId: song.id, roomId, startedAt }),
+        ).catch(() => {});
+      } catch {
+        // Reporting must never disturb the room.
+      }
     } else if (listen.resumedAt === null) {
       listen.resumedAt = Date.now();
     }

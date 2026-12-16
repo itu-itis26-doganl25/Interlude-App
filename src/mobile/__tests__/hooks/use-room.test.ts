@@ -23,7 +23,7 @@ jest.mock('@/providers/PlayerProvider');
 jest.mock('@/services', () => ({
   ...jest.requireActual('@/services'),
   roomService: { join: jest.fn(), getMessages: jest.fn(), getInviteLink: jest.fn() },
-  listeningService: { report: jest.fn() },
+  listeningService: { report: jest.fn(), reportStart: jest.fn() },
   createRoomConnection: jest.fn(),
 }));
 
@@ -44,6 +44,7 @@ beforeEach(() => {
   svc.getMessages.mockReset().mockResolvedValue([]);
   svc.getInviteLink.mockReset().mockResolvedValue('interlude://room/r1');
   listening.report.mockReset().mockResolvedValue(undefined);
+  listening.reportStart.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => jest.useRealTimers());
@@ -575,6 +576,15 @@ describe('useRoom: listening reports', () => {
   });
 
   const leave = (hook: Hook) => run(() => hook.result.current.leave());
+
+  it('reports the start of a listen once', async () => {
+    const hook = await goLive();
+    await wait(5000);
+    await leave(hook);
+    expect(listening.reportStart.mock.calls).toEqual([
+      [{ songId: 's1', roomId: 'r1', startedAt: START.toISOString() }],
+    ]);
+  });
 
   it('reports the heard time, not the song position', async () => {
     const hook = await goLive(

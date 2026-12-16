@@ -9,6 +9,7 @@ import type {
   RoomConnection,
   RoomEvent,
 } from '../roomConnection';
+import type { RoomAudio, RoomAudioState } from '../roomAudio';
 import type { RoomErrorCode } from '../roomService';
 import type { RoomPlayback, Song } from '@/types/models';
 import { isServerId, toId } from './adapters';
@@ -69,6 +70,7 @@ export function createSocketRoomConnection({
   http,
   people,
   getSongs,
+  audio,
   openSocket = (url) => new WebSocket(url) as unknown as Socket,
 }: {
   /** The server's http(s) address without /api. */
@@ -78,6 +80,8 @@ export function createSocketRoomConnection({
   /** Fills in artists and covers, which the room does not send. */
   getSongs: (ids: string[]) => Promise<Song[]>;
   openSocket?: (url: string) => Socket;
+  /** Without it there is no sound and no playback position. */
+  audio?: RoomAudio;
 }): RoomConnection {
   const eventListeners = new Set<(event: RoomEvent) => void>();
   const statusListeners = new Set<(status: ConnectionStatus) => void>();
@@ -104,7 +108,12 @@ export function createSocketRoomConnection({
   let work: Promise<void> = Promise.resolve();
 
   let hostId = '';
+  let isHost = false;
   let hasSong = false;
+  /** The loaded song as the screen knows it, and what the media server says about it. */
+  let song: Song | null = null;
+  let playing = false;
+  let heard: RoomAudioState | null = null;
   let queueLength = 0;
   /** Songs the host picked while something was playing: requested, then approved at once. */
   const ownPicks = new Set<string>();
@@ -125,19 +134,39 @@ export function createSocketRoomConnection({
     return songs.map((song) => found.find((s) => s.id === toId(song.id)) ?? toBareSong(song));
   };
 
-  const toPlayback = async (song: SongDto | null, playing: boolean): Promise<RoomPlayback> => {
-    const [detailed] = song ? await withDetails([song]) : [];
+  const playbackNow = (positionMs: number): RoomPlayback => {
     const now = new Date().toISOString();
-    return {
-      song: detailed
-        ? { ...detailed, durationMs: detailed.durationMs || toBareSong(song!).durationMs }
-        : null,
-      isPlaying: playing,
-      // Only the media server knows the position.
-      positionMs: 0,
-      updatedAt: now,
-      serverTime: now,
-    };
+    return { song, isPlaying: playing, positionMs, updatedAt: now, serverTime: now };
+  };
+
+  const toPlayback = async (dto: SongDto | null, isPlaying: boolean): Promise<RoomPlayback> => {
+    const [detailed] = dto ? await withDetails([dto]) : [];
+    song = detailed
+      ? { ...detailed, durationMs: detailed.durationMs || toBareSong(dto!).durationMs }
+      : null;
+    playing = isPlaying;
+    // Only the media server knows the position.
+    return playbackNow(heard && heard.songId === song?.id ? heard.positionMs : 0);
+  };
+
+  /** Within this much of the end, a stop means the song is over. */
+  const END_MS = 2000;
+
+  const hearAudio = (state: RoomAudioState) => {
+    // The socket announces the song; until then this is about another one.
+    if (!song || state.songId !== song.id) return;
+    const previous = heard?.songId === song.id ? heard : null;
+    heard = state;
+    playing = state.playing;
+    if (!song.durationMs) song = { ...song, durationMs: state.durationMs };
+    emit({ type: 'play_state', playback: playbackNow(state.positionMs) });
+
+    const ended =
+      previous?.playing &&
+      !state.playing &&
+      state.positionMs === 0 &&
+      previous.durationMs - previous.positionMs <= END_MS;
+    if (ended && isHost && queueLength > 0) frame('playback.next');
   };
 
   const system = (text: string): RoomEvent => ({
@@ -176,6 +205,8 @@ export function createSocketRoomConnection({
           Promise.all((dto.pending_song_requests ?? []).map((m) => toMessage(m, people))),
         ]);
         hostId = room.hostId;
+        // Only the host is told who is waiting.
+        isHost = dto.pending_requests !== undefined;
         hasSong = !!playback.song;
         queueLength = queue.length;
         inRoom = true;
@@ -186,6 +217,7 @@ export function createSocketRoomConnection({
         report('open');
         emitLive({ type: 'snapshot', state: { room, members, queue, playback, joinRequests } });
         requests.forEach((message) => emitLive({ type: 'message', message }));
+        audio?.connect(roomId, hearAudio);
         return;
       }
       case 'chat.message': {
@@ -229,6 +261,8 @@ export function createSocketRoomConnection({
       case 'host.changed': {
         const host = await toRoomUser(payload.host, people);
         hostId = host.id;
+        // A new host gets a snapshot right after.
+        isHost = false;
         emitLive({ type: 'host_changed', hostId: host.id, hostName: host.displayName });
         emitLive(system(`${host.displayName} is the host now.`));
         return;
@@ -276,6 +310,8 @@ export function createSocketRoomConnection({
 
   const handleClose = async (current: number, code: number | undefined, wasInRoom: boolean) => {
     if (current !== generation) return;
+    // A dropped socket keeps the sound; a room we are out of does not.
+    if (code === ROOM_GONE || code === NOT_A_PARTICIPANT) audio?.disconnect();
     if (code === ROOM_GONE) {
       emit({ type: 'room_ended' });
       return;
@@ -383,7 +419,7 @@ export function createSocketRoomConnection({
   };
 
   return {
-    features: { whisper: false, moderation: false, position: false },
+    features: { whisper: false, moderation: false, position: !!audio },
 
     connect(id) {
       if (!isServerId(id)) return;
@@ -407,6 +443,9 @@ export function createSocketRoomConnection({
       waiting = false;
       isOpen = false;
       socket?.close();
+      audio?.disconnect();
+      heard = null;
+      song = null;
       socket = null;
       report('closed');
     },
