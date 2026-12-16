@@ -1,10 +1,11 @@
 import { createArtistNames } from './api/artistNames';
-import { createApiAuthService } from './api/authApi';
+import { createApiAuthService, USER_KEY } from './api/authApi';
 import { createApiLibraryService } from './api/libraryApi';
 import { createApiListeningService } from './api/listeningApi';
 import { createApiRecommendationService } from './api/recommendationApi';
 import { createApiMusicService } from './api/musicApi';
 import { createHttpClient } from './api/httpClient';
+import { createApiUserService } from './api/userApi';
 import type { AuthService } from './authService';
 import { createConnectivityService } from './connectivityService';
 import type { LibraryService } from './libraryService';
@@ -17,7 +18,8 @@ import { mockRoomService, type RoomService } from './roomService';
 import { createSecureTokenStore } from './secureTokenStore';
 import { keyValueStorage } from './storageService';
 import { mockStudioService } from './studioService';
-import { mockUserService } from './userService';
+import type { UserService } from './userService';
+import { readFile } from './nativeFile';
 
 const tokenStore = createSecureTokenStore();
 export const apiClient = createHttpClient({
@@ -25,14 +27,21 @@ export const apiClient = createHttpClient({
   tokens: tokenStore,
 });
 
+const artistNames = createArtistNames(apiClient);
 export const authService: AuthService = createApiAuthService({
   http: apiClient,
   tokens: tokenStore,
   storage: keyValueStorage,
 });
-const artistNames = createArtistNames(apiClient);
 export const musicService: MusicService = createApiMusicService(apiClient, artistNames);
-export const userService = mockUserService;     // → apiUserService
+export const userService: UserService = createApiUserService({
+  http: apiClient,
+  readFile,
+  onProfileSaved: (user) => {
+    artistNames.forget(Number(user.id));
+    keyValueStorage.setItem(USER_KEY, JSON.stringify(user)).catch(() => {});
+  },
+});
 export const studioService = mockStudioService; // → apiStudioService
 
 export * from './authService';

@@ -10,7 +10,9 @@ export interface ArtistNames {
   resolve(people: PersonRef[]): Promise<Names>;
 }
 
-export function createArtistNames(http: HttpClient): ArtistNames {
+export function createArtistNames(
+  http: HttpClient,
+): ArtistNames & { forget(userId: number): void } {
   /** Finished and running look-ups; a failed one is removed, so it is tried again. */
   const known = new Map<number, Promise<string>>();
 
@@ -30,6 +32,11 @@ export function createArtistNames(http: HttpClient): ArtistNames {
   };
 
   return {
+    /** For a name that has just been changed. */
+    forget(userId) {
+      known.delete(userId);
+    },
+
     async resolve(people) {
       const unique = [...new Map(people.map((person) => [person.id, person])).values()];
       const names = await mapLimit(unique, REQUEST_LIMIT, lookUp);

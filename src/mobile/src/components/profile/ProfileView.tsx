@@ -20,8 +20,10 @@ import { ListeningNow } from '@/components/profile/ListeningNow';
 import { useRecentSongs } from '@/hooks/use-recent-songs';
 import { StatItem } from '@/components/profile/StatItem';
 import { StudioSummaryCard } from '@/components/profile/StudioSummaryCard';
+import { Artwork } from '@/components/ui/Artwork';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { MediaRow } from '@/components/ui/MediaRow';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -116,7 +118,6 @@ export function ProfileView({ userId, withTopInset }: Props) {
             label="Following"
             onPress={() => openConnections('following')}
           />
-          <StatItem value={formatCount(profile.totalPlays)} label={isMusician ? 'Plays' : 'Listens'} />
           {isSelf && (
             <Pressable
               onPress={() => router.push('/user-search')}
@@ -183,6 +184,21 @@ export function ProfileView({ userId, withTopInset }: Props) {
               key={a.id}
               album={a}
               onPress={() => router.push({ pathname: '/album/[id]', params: { id: a.id } })}
+            />
+          ))}
+        </View>
+      )}
+
+      {profile.playlists.length > 0 && (
+        <View>
+          <SectionHeader title="Playlists" />
+          {profile.playlists.map((playlist) => (
+            <MediaRow
+              key={playlist.id}
+              title={playlist.name}
+              subtitle={`${playlist.songCount} ${playlist.songCount === 1 ? 'song' : 'songs'}`}
+              leading={<Artwork uri={playlist.coverUrl} seed={playlist.id} size={48} />}
+              onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: playlist.id } })}
             />
           ))}
         </View>

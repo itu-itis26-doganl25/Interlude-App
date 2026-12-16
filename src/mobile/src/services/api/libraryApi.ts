@@ -21,7 +21,7 @@ import { mapLimit, REQUEST_LIMIT } from './mapLimit';
 const OVERVIEW_LIMIT = 50;
 const PAGE_SIZE = 100;
 
-interface PlaylistDto {
+export interface PlaylistDto {
   id: number;
   name: string;
   owner: PersonRef;
@@ -42,6 +42,17 @@ interface Section<T> {
   count: number;
   results: T[];
 }
+
+export const toPlaylist = (dto: PlaylistDto, names: Names, songIds: string[]): Playlist => ({
+  id: toId(dto.id),
+  name: dto.name,
+  ownerId: toId(dto.owner.id),
+  ownerName: names.get(dto.owner.id) ?? dto.owner.username,
+  coverUrl: dto.cover_url,
+  songIds,
+  songCount: dto.item_count,
+  createdAt: dto.created_at,
+});
 
 export function createApiLibraryService(
   http: HttpClient,
@@ -73,17 +84,6 @@ export function createApiLibraryService(
       if (!body.next) return all;
     }
   };
-
-  const toPlaylist = (dto: PlaylistDto, names: Names, songIds: string[]): Playlist => ({
-    id: toId(dto.id),
-    name: dto.name,
-    ownerId: toId(dto.owner.id),
-    ownerName: names.get(dto.owner.id) ?? dto.owner.username,
-    coverUrl: dto.cover_url,
-    songIds,
-    songCount: dto.item_count,
-    createdAt: dto.created_at,
-  });
 
   const getDetail = async (playlistId: string) => {
     const dto = await http.request<PlaylistDetailDto>(`playlists/${playlistId}/`);

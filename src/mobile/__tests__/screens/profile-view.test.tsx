@@ -62,7 +62,7 @@ describe('ProfileView – own listener profile', () => {
     expect(screen.getByText('Listener')).toBeOnTheScreen();
     expect(screen.getByText('Followers')).toBeOnTheScreen();
     expect(screen.getByText('Following')).toBeOnTheScreen();
-    expect(screen.getByText('Listens')).toBeOnTheScreen();
+    expect(screen.queryByText('Listens')).toBeNull();
     expect(screen.getByText('Recently played')).toBeOnTheScreen();
     expect(screen.getByText('Recent Song')).toBeOnTheScreen();
     expect(screen.getByText('Following artists')).toBeOnTheScreen();
@@ -212,7 +212,7 @@ describe('ProfileView – own musician profile', () => {
     await render(<ProfileView userId="a1" />);
     expect(await screen.findByText('Nova Wave')).toBeOnTheScreen();
     expect(screen.getByText('Musician')).toBeOnTheScreen();
-    expect(screen.getByText('Plays')).toBeOnTheScreen();
+    expect(screen.queryByText('Plays')).toBeNull();
     expect(screen.getByText('Studio')).toBeOnTheScreen();
     expect(screen.getByText('Popular songs')).toBeOnTheScreen();
     expect(screen.getByText('Popular Song')).toBeOnTheScreen();
@@ -295,5 +295,19 @@ describe('ProfileView – errors', () => {
     expect(await screen.findByText('Could not load this profile.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Taha')).toBeOnTheScreen();
+  });
+});
+describe('ProfileView – public playlists', () => {
+  it('lists them and opens one', async () => {
+    svc.getProfile.mockResolvedValue({
+      ...musicianProfile,
+      playlists: [
+        { id: '9', name: 'Mix', ownerId: 'a1', coverUrl: null, songIds: [], songCount: 4, createdAt: '' },
+      ],
+    });
+    await render(<ProfileView userId="a1" />);
+    await fireEvent.press(await screen.findByText('Mix'));
+    expect(screen.getByText('4 songs')).toBeOnTheScreen();
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/playlist/[id]', params: { id: '9' } });
   });
 });

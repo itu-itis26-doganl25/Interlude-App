@@ -122,22 +122,22 @@ describe('privacy settings', () => {
   const read = () => settle(mockUserService.getPrivacySettings());
 
   it('shows everything by default', async () => {
-    expect(await read()).toEqual({ showListeningNow: true, showRecentlyPlayed: true });
+    expect(await read()).toEqual({ showListeningNow: true });
   });
 
   it('changes only what is sent and remembers it', async () => {
     const updated = await settle(
       mockUserService.updatePrivacySettings({ showListeningNow: false }),
     );
-    expect(updated).toEqual({ showListeningNow: false, showRecentlyPlayed: true });
+    expect(updated).toEqual({ showListeningNow: false });
     expect(await read()).toEqual(updated);
     await settle(mockUserService.updatePrivacySettings({ showListeningNow: true }));
   });
 
   it('does not let callers change the stored settings from outside', async () => {
     const settings = await read();
-    settings.showRecentlyPlayed = false;
-    expect((await read()).showRecentlyPlayed).toBe(true);
+    settings.showListeningNow = false;
+    expect((await read()).showListeningNow).toBe(true);
   });
 });
 

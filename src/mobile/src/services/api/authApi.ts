@@ -7,7 +7,7 @@ import type { HttpClient } from './httpClient';
 import type { Tokens, TokenStore } from './tokenStore';
 
 /** The last known user, so that the app opens signed in without a connection. */
-const USER_KEY = 'interlude.user';
+export const USER_KEY = 'interlude.user';
 
 function toAuthError(error: unknown): AuthError {
   if (error instanceof ApiError) {
