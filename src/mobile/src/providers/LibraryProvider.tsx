@@ -21,6 +21,8 @@ interface LibraryContextValue {
   toggleLike: (song: Song) => Promise<void>;
   isAlbumSaved: (albumId: string) => boolean;
   toggleAlbumSaved: (album: Album) => Promise<void>;
+  isPlaylistSaved: (playlistId: string) => boolean;
+  togglePlaylistSaved: (playlist: Playlist) => Promise<void>;
   /** Rejects when the playlist could not be created. */
   createPlaylist: (name: string) => Promise<Playlist>;
   /** Both resolve false when the change could not be saved and was undone. */
@@ -145,6 +147,40 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const isPlaylistSaved = useCallback(
+    (playlistId: string) => !!library?.savedPlaylists.some((item) => item.id === playlistId),
+    [library],
+  );
+
+  const togglePlaylistSaved = useCallback(
+    async (playlist: Playlist) => {
+      const before = libraryRef.current;
+      if (!before) return;
+
+      const index = before.savedPlaylists.findIndex((item) => item.id === playlist.id);
+      const wasSaved = index !== -1;
+      commit({
+        ...before,
+        savedPlaylists: wasSaved
+          ? before.savedPlaylists.filter((item) => item.id !== playlist.id)
+          : [playlist, ...before.savedPlaylists],
+      });
+
+      try {
+        await libraryService.setPlaylistSaved(playlist.id, !wasSaved);
+      } catch {
+        const current = libraryRef.current;
+        if (!current) return;
+        const without = current.savedPlaylists.filter((item) => item.id !== playlist.id);
+        const restored = wasSaved
+          ? [...without.slice(0, index), playlist, ...without.slice(index)]
+          : without;
+        commit({ ...current, savedPlaylists: restored });
+      }
+    },
+    [commit],
+  );
+
   const createPlaylist = useCallback(
     async (name: string) => {
       const playlist = await libraryService.createPlaylist(name);
@@ -222,6 +258,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       toggleLike,
       isAlbumSaved,
       toggleAlbumSaved,
+      isPlaylistSaved,
+      togglePlaylistSaved,
       createPlaylist,
       addToPlaylist,
       removeFromPlaylist,
@@ -235,6 +273,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       toggleLike,
       isAlbumSaved,
       toggleAlbumSaved,
+      isPlaylistSaved,
+      togglePlaylistSaved,
       createPlaylist,
       addToPlaylist,
       removeFromPlaylist,

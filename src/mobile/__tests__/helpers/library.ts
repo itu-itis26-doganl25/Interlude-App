@@ -10,6 +10,8 @@ export function mockUseLibrary(overrides: Record<string, unknown> = {}) {
     retry: jest.fn(),
     isLiked: jest.fn(() => false),
     toggleLike: jest.fn().mockResolvedValue(undefined),
+    isPlaylistSaved: jest.fn(() => false),
+    togglePlaylistSaved: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   };
   (useLibrary as jest.Mock).mockReturnValue(value);

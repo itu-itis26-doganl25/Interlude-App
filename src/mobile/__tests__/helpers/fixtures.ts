@@ -114,6 +114,7 @@ export const makeLibrary = (o: Partial<Library> = {}): Library => ({
   savedAlbums: [makeAlbum()],
   followedArtists: [makeUser({ id: 'a1', displayName: 'Nova Wave', role: 'musician' })],
   playlists: [makePlaylist()],
+  savedPlaylists: [],
   ...o,
 });
 

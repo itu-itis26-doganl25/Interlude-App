@@ -1,12 +1,13 @@
 import { createArtistNames } from './api/artistNames';
 import { createApiAuthService } from './api/authApi';
+import { createApiLibraryService } from './api/libraryApi';
 import { createApiListeningService } from './api/listeningApi';
 import { createApiRecommendationService } from './api/recommendationApi';
 import { createApiMusicService } from './api/musicApi';
 import { createHttpClient } from './api/httpClient';
 import type { AuthService } from './authService';
 import { createConnectivityService } from './connectivityService';
-import { mockLibraryService, type LibraryService } from './libraryService';
+import type { LibraryService } from './libraryService';
 import { createListeningOutbox } from './listeningOutbox';
 import type { ListeningService } from './listeningService';
 import type { MusicService } from './musicService';
@@ -49,7 +50,7 @@ export type {
 } from './listeningService';
 export type { UpNextParams } from './recommendationService';
 
-export const libraryService: LibraryService = mockLibraryService;
+export const libraryService: LibraryService = createApiLibraryService(apiClient, artistNames);
 export const recommendationService: RecommendationService = createApiRecommendationService(
   apiClient,
   artistNames,

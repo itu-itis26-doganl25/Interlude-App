@@ -48,8 +48,12 @@ export interface Playlist {
   id: string;
   name: string;
   ownerId: string;
+  /** Shown on playlists of other people. */
+  ownerName?: string;
   coverUrl: string | null;
   songIds: string[];
+  /** For lists whose songs have not been loaded. */
+  songCount?: number;
   createdAt: string;
 }
 

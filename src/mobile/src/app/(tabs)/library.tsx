@@ -12,6 +12,7 @@ import { MediaRow } from '@/components/ui/MediaRow';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useLibrary } from '@/providers/LibraryProvider';
 import { usePlayer } from '@/providers/PlayerProvider';
+import type { Playlist } from '@/types/models';
 
 type Filter = 'songs' | 'albums' | 'artists' | 'playlists';
 
@@ -58,6 +59,17 @@ export default function LibraryScreen() {
       );
     }
 
+    const songCount = (count: number) => `${count} ${count === 1 ? 'song' : 'songs'}`;
+    const playlistRow = (playlist: Playlist, subtitle: string) => (
+      <MediaRow
+        key={playlist.id}
+        title={playlist.name}
+        subtitle={subtitle}
+        leading={<Artwork uri={playlist.coverUrl} seed={playlist.id} size={ART_SIZE} />}
+        onPress={() => openPlaylist(playlist.id)}
+      />
+    );
+
     const rows = {
       songs: library.likedSongs.map((song) => (
         <MediaRow
@@ -88,15 +100,24 @@ export default function LibraryScreen() {
           onPress={() => router.push({ pathname: '/user/[id]', params: { id: artist.id } })}
         />
       )),
-      playlists: library.playlists.map((playlist) => (
-        <MediaRow
-          key={playlist.id}
-          title={playlist.name}
-          subtitle={`${playlist.songIds.length} ${playlist.songIds.length === 1 ? 'song' : 'songs'}`}
-          leading={<Artwork uri={playlist.coverUrl} seed={playlist.id} size={ART_SIZE} />}
-          onPress={() => openPlaylist(playlist.id)}
-        />
-      )),
+      playlists: [
+        ...library.playlists.map((playlist) =>
+          playlistRow(playlist, songCount(playlist.songIds.length)),
+        ),
+        ...(library.savedPlaylists.length > 0
+          ? [
+              <Text key="saved" style={styles.sectionTitle}>
+                Saved
+              </Text>,
+            ]
+          : []),
+        ...library.savedPlaylists.map((playlist) =>
+          playlistRow(
+            playlist,
+            `${playlist.ownerName} · ${songCount(playlist.songCount ?? playlist.songIds.length)}`,
+          ),
+        ),
+      ],
     }[filter];
 
     if (rows.length === 0) {
@@ -151,6 +172,13 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.title, color: colors.textPrimary },
   list: { paddingVertical: spacing.sm },
+  sectionTitle: {
+    ...typography.label,
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
   center: {
     flex: 1,
     alignItems: 'center',
