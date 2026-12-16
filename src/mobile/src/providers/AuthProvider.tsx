@@ -10,7 +10,7 @@ interface AuthContextValue {
   login: (c: LoginCredentials) => Promise<void>;
   signUp: (p: SignUpPayload) => Promise<void>;
   logout: () => Promise<void>;
-  deleteAccount: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   /** Shows a changed profile everywhere without signing in again. */
   updateUser: (user: User) => void;
 }
@@ -36,6 +36,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(
+    () =>
+      authService.onSessionExpired(() => {
+        setUser(null);
+        setStatus('unauthenticated');
+      }),
+    [],
+  );
+
   // Errors propagate to the caller (the screen) so it can show them.
   const login = useCallback(async (c: LoginCredentials) => {
     const session = await authService.login(c);
@@ -55,8 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus('unauthenticated');
   }, []);
 
-  const deleteAccount = useCallback(async () => {
-    await authService.deleteAccount();
+  const deleteAccount = useCallback(async (password: string) => {
+    await authService.deleteAccount(password);
     setUser(null);
     setStatus('unauthenticated');
   }, []);

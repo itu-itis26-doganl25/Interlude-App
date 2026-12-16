@@ -1,4 +1,6 @@
-import { mockAuthService } from './authService';
+import { createApiAuthService } from './api/authApi';
+import { createHttpClient } from './api/httpClient';
+import type { AuthService } from './authService';
 import { createConnectivityService } from './connectivityService';
 import { mockLibraryService, type LibraryService } from './libraryService';
 import { createListeningOutbox } from './listeningOutbox';
@@ -7,16 +9,28 @@ import { mockMusicService } from './musicService';
 import { mockRecommendationService, type RecommendationService } from './recommendationService';
 import { createMockRoomConnection, type RoomConnection } from './roomConnection';
 import { mockRoomService, type RoomService } from './roomService';
+import { createSecureTokenStore } from './secureTokenStore';
 import { keyValueStorage } from './storageService';
 import { mockStudioService } from './studioService';
 import { mockUserService } from './userService';
 
-export const authService = mockAuthService;     // → apiAuthService
+const tokenStore = createSecureTokenStore();
+export const apiClient = createHttpClient({
+  baseUrl: process.env.EXPO_PUBLIC_API_URL,
+  tokens: tokenStore,
+});
+
+export const authService: AuthService = createApiAuthService({
+  http: apiClient,
+  tokens: tokenStore,
+  storage: keyValueStorage,
+});
 export const musicService = mockMusicService;   // → apiMusicService
 export const userService = mockUserService;     // → apiUserService
 export const studioService = mockStudioService; // → apiStudioService
 
 export * from './authService';
+export { ApiError } from './api/errors';
 export * from './musicService';
 export * from './userService';
 export * from './studioService';
