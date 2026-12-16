@@ -52,12 +52,14 @@ def participant_joined(room_id: int, participant) -> None:
     })
 
 
-def participant_left(room_id: int, user, *, new_host=None, closed=False) -> None:
+def participant_left(room_id: int, user, *, new_host=None, closed=False, reason=None) -> None:
+    """reason: None when they left, "kicked" or "banned" when the host removed them."""
     _send(group_name(room_id), {
         "type": "room.left",
         "user": user_ref(user),
         "new_host": user_ref(new_host) if new_host else None,
         "closed": closed,
+        "reason": reason,
     })
 
 
@@ -102,6 +104,18 @@ def chat_message(room_id: int, message, *, client_id=None, sender=None) -> None:
         "client_id": client_id,
         "sender": sender,
     })
+
+
+def whisper(room_id: int, message, *, client_id=None, sender=None) -> None:
+    """A whisper (WBS-10.5): only its author's and recipient's sockets get it."""
+    event = {
+        "type": "room.chat",
+        "message": dict(ChatMessageSerializer(message).data),
+        "client_id": client_id,
+        "sender": sender,
+    }
+    for user_id in (message.author_id, message.recipient_id):
+        _send(user_group_name(room_id, user_id), event)
 
 
 def song_request_updated(room_id: int, request) -> None:

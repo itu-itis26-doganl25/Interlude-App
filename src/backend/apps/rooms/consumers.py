@@ -255,6 +255,62 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
             await self._error("not_a_participant", "Join the room to chat.")
 
+    # Whispers (WBS-10.5, FR-61): only the two parties get them.
+    async def on_whisper(self, payload):
+        if not isinstance(payload, dict):
+            payload = {}
+        if not self.group:
+            return await self._error("not_a_participant", "Join the room to chat.")
+        to = payload.get("to")
+        try:
+            text = services.clean_message_text(payload.get("text"))
+        except services.MessageInvalid:
+            return await self._error(
+                "message_invalid", "Messages are 1 to 500 characters of text."
+            )
+        if not _is_id(to):
+            return await self._error("not_found", "That person is not in the room.")
+        if self._flooding():
+            return await self._error("slow_down", "You are sending messages too fast.")
+        client_id = payload.get("client_id")
+        if not isinstance(client_id, str) or len(client_id) > 64:
+            client_id = None
+        try:
+            await database_sync_to_async(services.post_whisper)(
+                room_id=self.room_id, user=self.user, to=to, text=text,
+                client_id=client_id, sender=self.channel_name,
+            )
+        except services.CannotWhisperSelf:
+            await self._error("message_invalid", "You can't whisper to yourself.")
+        except services.NotParticipant:
+            await self._error("not_found", "That person is not in the room.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_a_participant", "Join the room to chat.")
+
+    # Kick and ban (WBS-10.5, FR-62): host only.
+    async def on_kick(self, payload):
+        await self._remove(payload, ban=False)
+
+    async def on_ban(self, payload):
+        await self._remove(payload, ban=True)
+
+    async def _remove(self, payload, *, ban):
+        user_id = _field(payload, "user_id")
+        if not _is_id(user_id):
+            return await self._error("not_found", "That person is not in the room.")
+        try:
+            await database_sync_to_async(services.remove_participant)(
+                room_id=self.room_id, host=self.user, user_id=user_id, ban=ban
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can do this.")
+        except services.CannotRemoveSelf:
+            await self._error("message_invalid", "You can't remove yourself; leave instead.")
+        except services.NotParticipant:
+            await self._error("not_found", "That person is not in the room.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     def _flooding(self) -> bool:
         """True if this message would go over the limit; otherwise count it."""
         now = time.monotonic()
@@ -268,6 +324,9 @@ class RoomConsumer(AsyncWebsocketConsumer):
     client_messages = {
         "ping": on_ping,
         "chat.send": on_chat_send,
+        "chat.whisper": on_whisper,
+        "participant.kick": on_kick,
+        "participant.ban": on_ban,
         "room.leave": on_leave,
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
@@ -300,11 +359,18 @@ class RoomConsumer(AsyncWebsocketConsumer):
             self.finished = True
             await self._send("room.closed")
             return await self.close(code=ROOM_GONE)
+        reason = event.get("reason")
         if event["user"]["id"] == self.user.id:
-            # You left (maybe on another device): this socket has no room any more.
+            # You left (maybe on another device) or the host removed you
+            # (WBS-10.5): this socket has no room any more.
             self.finished = True
+            if reason:
+                await self._send("room.removed", {"banned": reason == "banned"})
             return await self.close(code=NOT_A_PARTICIPANT)
-        await self._send("participant.left", {"user": event["user"]})
+        left = {"user": event["user"]}
+        if reason:
+            left["reason"] = reason
+        await self._send("participant.left", left)
         if event["new_host"]:
             await self._send("host.changed", {"host": event["new_host"]})
             if event["new_host"]["id"] == self.user.id:
@@ -415,7 +481,9 @@ class RoomConsumer(AsyncWebsocketConsumer):
             ).select_related("author", "song"),
             many=True,
         ).data
-        recent = ChatMessage.objects.filter(room=room).select_related("author", "song")
+        recent = services.visible_messages(room, self.user).select_related(
+            "author", "recipient", "song"
+        )
         data["recent_messages"] = ChatMessageSerializer(
             reversed(recent.order_by("-id")[:RECENT_MESSAGES]), many=True
         ).data
@@ -437,3 +505,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
 
 def _field(payload, name):
     return payload.get(name) if isinstance(payload, dict) else None
+
+
+def _is_id(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)

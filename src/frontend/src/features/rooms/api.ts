@@ -111,11 +111,15 @@ export const roomsApi = {
     api.get<ChatHistory>(`rooms/${id}/messages/`, { query: { before } }),
 };
 
-/** A chat message (WBS-10.2). `author` is null for system lines. */
+/**
+ * A chat message (WBS-10.2). `author` is null for system lines; whispers
+ * (WBS-10.5) have a `recipient` and only reach their two parties.
+ */
 export interface ChatMessage {
   id: number;
-  kind: 'text' | 'system' | 'request';
+  kind: 'text' | 'system' | 'request' | 'whisper';
   author: RoomUser | null;
+  recipient?: RoomUser | null;
   text: string;
   song: RoomSong | null;
   request_status: 'pending' | 'queued' | 'rejected' | null;

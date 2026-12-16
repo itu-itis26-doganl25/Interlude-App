@@ -1,15 +1,18 @@
 // Owner: D (Kağan Temur). Room chat (WBS-10.2, FR-30), laid out like the
 // mobile room screen: messages and the host's join requests in one list, a
 // message box under it. State lives in RoomDetailPage (it owns the socket).
+// Whispers (WBS-10.5, FR-61) are private lines between two participants.
 import type { FormEvent } from 'react';
 import { useEffect, useRef } from 'react';
 import { CHAT_MAX_LENGTH } from './api';
-import type { ChatMessage, JoinRequest } from './api';
+import type { ChatMessage, JoinRequest, RoomUser } from './api';
 
 /** A message on its way: shown greyed until the server sends it back. */
 export interface PendingChatMessage {
   clientId: string;
   text: string;
+  /** Set for a whisper. */
+  to?: RoomUser;
 }
 
 type Item =
@@ -38,6 +41,9 @@ export function RoomChat({
   onSend,
   onLoadEarlier,
   onDecide,
+  whisperTo = null,
+  onStopWhisper = () => {},
+  onWhisper = () => {},
 }: {
   messages: ChatMessage[];
   pending: PendingChatMessage[];
@@ -55,6 +61,10 @@ export function RoomChat({
   onSend: () => void;
   onLoadEarlier: () => void;
   onDecide: (requestId: number, decision: 'approve' | 'decline') => void;
+  /** Who the next message is whispered to; null sends to everyone. */
+  whisperTo?: RoomUser | null;
+  onStopWhisper?: () => void;
+  onWhisper?: (user: RoomUser) => void;
 }) {
   const endRef = useRef<HTMLLIElement>(null);
   const items: Item[] = [
@@ -116,11 +126,20 @@ export function RoomChat({
                 </span>
               </li>
             ) : (
-              <MessageItem key={item.key} message={item.message} userId={userId} />
+              <MessageItem
+                key={item.key}
+                message={item.message}
+                userId={userId}
+                onWhisper={onWhisper}
+              />
             )))}
             {pending.map((message) => (
-              <li key={message.clientId} className="room-chat-message room-chat-own room-chat-pending">
-                <strong>You</strong>
+              <li
+                key={message.clientId}
+                className={`room-chat-message room-chat-own room-chat-pending${
+                  message.to ? ' room-chat-whisper' : ''}`}
+              >
+                <strong>{message.to ? `You whisper to ${message.to.username}` : 'You'}</strong>
                 <span>{message.text}</span>
               </li>
             ))}
@@ -133,15 +152,34 @@ export function RoomChat({
         <p role="status" aria-label="Chat notice" className="room-chat-notice">{notice}</p>
       )}
 
+      {whisperTo && (
+        <div className="room-chat-whisper-bar">
+          <span>{`Whispering to ${whisperTo.username}`}</span>
+          <button
+            type="button"
+            className="room-chat-whisper-stop"
+            aria-label="Stop whispering"
+            onClick={onStopWhisper}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       <form className="room-chat-form" onSubmit={submit}>
         <input
           aria-label="Message"
-          placeholder={connected ? 'Say something...' : 'Reconnecting...'}
+          placeholder={
+            !connected ? 'Reconnecting...'
+              : whisperTo ? `Whisper to ${whisperTo.username}...`
+                : 'Say something...'
+          }
           value={draft}
           maxLength={CHAT_MAX_LENGTH}
           disabled={!connected}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={(event) => {
+            if (event.key === 'Escape' && whisperTo) onStopWhisper();
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               if (connected && draft.trim()) onSend();
@@ -160,12 +198,43 @@ export function RoomChat({
   );
 }
 
-function MessageItem({ message, userId }: { message: ChatMessage; userId: string | null }) {
+function MessageItem({
+  message,
+  userId,
+  onWhisper,
+}: {
+  message: ChatMessage;
+  userId: string | null;
+  onWhisper: (user: RoomUser) => void;
+}) {
   if (message.kind === 'system' || !message.author) {
     return <li className="room-chat-system">{message.text}</li>;
   }
   const own = String(message.author.id) === userId;
   const name = own ? 'You' : message.author.username;
+
+  if (message.kind === 'whisper') {
+    const author = message.author;
+    const label = own
+      ? `You whisper to ${message.recipient?.username ?? 'someone'}`
+      : `${author.username} whispers to you`;
+    return (
+      <li className={`room-chat-message room-chat-whisper${own ? ' room-chat-own' : ''}`}>
+        <strong>{label}</strong>
+        <span>{message.text}</span>
+        {!own && (
+          <button
+            type="button"
+            className="room-chat-reply"
+            aria-label={`Reply to ${author.username}`}
+            onClick={() => onWhisper(author)}
+          >
+            Reply
+          </button>
+        )}
+      </li>
+    );
+  }
 
   if (message.kind === 'request') {
     return (

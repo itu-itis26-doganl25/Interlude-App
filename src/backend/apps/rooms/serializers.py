@@ -128,10 +128,13 @@ class ChatMessageSerializer(serializers.ModelSerializer):
     author = RoomUserSerializer(read_only=True, allow_null=True)
     song = RoomSongSerializer(read_only=True, allow_null=True)
     request_status = serializers.SerializerMethodField()
+    recipient = RoomUserSerializer(read_only=True, allow_null=True)  # whispers only (WBS-10.5)
 
     class Meta:
         model = ChatMessage
-        fields = ["id", "kind", "author", "text", "song", "request_status", "created_at"]
+        fields = [
+            "id", "kind", "author", "recipient", "text", "song", "request_status", "created_at",
+        ]
         read_only_fields = fields
 
     def get_request_status(self, message) -> str | None:

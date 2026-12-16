@@ -22,7 +22,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from . import media, services
-from .models import ChatMessage, JoinRequest, Room
+from .models import JoinRequest, Room
 from .serializers import (
     ChatHistorySerializer,
     ChatMessageSerializer,
@@ -35,6 +35,7 @@ from .serializers import (
 ROOM_GONE = "This room is no longer available."
 CHAT_PAGE_SIZE = 50
 ROOM_PRIVATE = "This room is private. Ask the host for an invite link."
+BANNED = "The host has banned you from this room."
 
 
 class RoomFullError(APIException):
@@ -152,6 +153,7 @@ class RoomViewSet(
             200: RoomWithMediaSerializer,
             202: OpenApiResponse(JoinPending, description="Waiting for the host's approval"),
             404: OpenApiResponse(description="No such room, closed, or private without invite"),
+            403: OpenApiResponse(description="The host banned you from this room (room_banned)"),
             409: OpenApiResponse(description="Room is full"),
         },
     )
@@ -166,6 +168,8 @@ class RoomViewSet(
             raise private_room_error() from None
         except services.RoomFull:
             raise RoomFullError from None
+        except services.Banned:
+            raise PermissionDenied(BANNED, code="room_banned") from None
         if isinstance(result, JoinRequest):
             return Response(
                 {"status": "pending", "request_id": result.pk}, status=status.HTTP_202_ACCEPTED
@@ -239,7 +243,9 @@ class RoomViewSet(
         room = self.get_object()  # active rooms only
         if not room.participants.filter(user=request.user).exists():
             raise NotFound(ROOM_GONE)
-        messages = ChatMessage.objects.filter(room=room).select_related("author", "song")
+        messages = services.visible_messages(room, request.user).select_related(
+            "author", "recipient", "song"
+        )
         before = request.query_params.get("before")
         if before is not None:
             if not before.isdigit() or int(before) < 1:
