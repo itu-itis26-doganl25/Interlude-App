@@ -92,7 +92,9 @@ def decide_song_request(*, room_id: int, request_id, host, approve: bool) -> Cha
     else:
         request.request_status = REJECTED
     request.save(update_fields=["request_status"])
-    # Step 2 announces the new status (and the queue) on the room socket here.
+    transaction.on_commit(lambda: realtime.song_request_updated(room.id, request))
+    if approve:
+        transaction.on_commit(lambda: realtime.queue_changed(room.id))
     return request
 
 
@@ -102,8 +104,13 @@ def next_in_queue(room: Room) -> Song | None:
     Take the first playable song off the room's queue (WBS-11.2 calls this when a song
     ends). Songs that were unpublished meanwhile are dropped. None when the queue is empty.
     """
+    taken, changed = None, False
     for item in QueuedSong.objects.select_for_update().filter(room=room).select_related("song"):
         item.delete()
+        changed = True
         if item.song.is_published:
-            return item.song
-    return None
+            taken = item.song
+            break
+    if changed:
+        transaction.on_commit(lambda: realtime.queue_changed(room.id))
+    return taken

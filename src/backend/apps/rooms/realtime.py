@@ -16,6 +16,7 @@ from .serializers import (
     JoinRequestSerializer,
     RoomUserSerializer,
     playback_state,
+    queue_state,
 )
 
 
@@ -101,3 +102,16 @@ def chat_message(room_id: int, message, *, client_id=None, sender=None) -> None:
         "client_id": client_id,
         "sender": sender,
     })
+
+
+def song_request_updated(room_id: int, request) -> None:
+    """The host approved or rejected a song request (WBS-9.6)."""
+    _send(group_name(room_id), {
+        "type": "room.song_request",
+        "message": dict(ChatMessageSerializer(request).data),
+    })
+
+
+def queue_changed(room_id: int) -> None:
+    """The room queue changed (WBS-9.6); everyone gets the whole queue."""
+    _send(group_name(room_id), {"type": "room.queue", "queue": queue_state(room_id)})
