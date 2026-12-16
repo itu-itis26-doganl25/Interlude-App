@@ -55,7 +55,7 @@ describe('mockAuthService', () => {
 
   it('clears the session when the account is deleted', async () => {
     await settle(mockAuthService.login(creds));
-    await settle(mockAuthService.deleteAccount());
+    await settle(mockAuthService.deleteAccount('password123'));
     expect(await settle(mockAuthService.restoreSession())).toBeNull();
     expect(getMockSessionUser()).toBeNull();
   });

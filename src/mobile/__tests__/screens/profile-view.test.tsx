@@ -1,8 +1,8 @@
 import React from 'react';
-import { Alert, Linking } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ProfileView } from '@/components/profile/ProfileView';
-import { listeningService, userService } from '@/services';
+import { AuthError, listeningService, userService } from '@/services';
 import { mockUseAuth } from '../helpers/auth';
 import { makeAlbum, makeProfile, makeSong, makeUser } from '../helpers/fixtures';
 import { mockRouter } from '../helpers/mockRouter';
@@ -140,45 +140,64 @@ describe('ProfileView – own listener profile', () => {
 });
 
 describe('ProfileView – delete account', () => {
-  let alertSpy: jest.SpyInstance;
-  beforeEach(() => {
-    svc.getProfile.mockResolvedValue(listenerProfile);
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  });
-  afterEach(() => alertSpy.mockRestore());
+  beforeEach(() => svc.getProfile.mockResolvedValue(listenerProfile));
 
-  const open = async () => {
+  const open = async (auth = mockUseAuth({ user: me })) => {
     await render(<ProfileView userId="u1" />);
     await screen.findByText('Taha');
     await fireEvent.press(screen.getByRole('button', { name: 'Delete account' }));
-    const [title, , buttons] = alertSpy.mock.calls[0];
-    return { title, buttons: buttons as { text: string; style?: string; onPress?: () => Promise<void> }[] };
+    return auth;
   };
+  const confirm = () =>
+    fireEvent.press(screen.getByRole('button', { name: 'Delete permanently' }));
+  const typePassword = (value: string) =>
+    fireEvent.changeText(screen.getByLabelText('Password'), value);
 
-  it('asks for confirmation before deleting', async () => {
-    const auth = mockUseAuth({ user: me });
-    const { title, buttons } = await open();
-    expect(title).toBe('Delete account?');
-    expect(buttons.map((b) => b.text)).toEqual(['Cancel', 'Delete']);
+  it('asks for the password before deleting', async () => {
+    const auth = await open();
+    expect(screen.getByText('Delete account?')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Password')).toBeOnTheScreen();
     expect(auth.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it('deletes the account when confirmed', async () => {
-    const auth = mockUseAuth({ user: me });
-    const { buttons } = await open();
-    await act(async () => {
-      await buttons.find((b) => b.style === 'destructive')!.onPress!();
-    });
-    expect(auth.deleteAccount).toHaveBeenCalled();
+  it('does nothing without a password', async () => {
+    const auth = await open();
+    await confirm();
+    expect(auth.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it('shows an error alert when deleting fails', async () => {
-    mockUseAuth({ user: me, deleteAccount: jest.fn().mockRejectedValue(new Error('x')) });
-    const { buttons } = await open();
-    await act(async () => {
-      await buttons.find((b) => b.style === 'destructive')!.onPress!();
-    });
-    expect(alertSpy).toHaveBeenLastCalledWith('Something went wrong', expect.any(String));
+  it('closes on cancel', async () => {
+    const auth = await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('Password')).not.toBeOnTheScreen();
+    expect(auth.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('deletes the account with the typed password', async () => {
+    const auth = await open();
+    await typePassword('password123');
+    await confirm();
+    expect(auth.deleteAccount).toHaveBeenCalledWith('password123');
+  });
+
+  it('says when the password is wrong', async () => {
+    const deleteAccount = jest
+      .fn()
+      .mockRejectedValue(new AuthError('INVALID_CREDENTIALS', 'Incorrect password.'));
+    await open(mockUseAuth({ user: me, deleteAccount }));
+    await typePassword('nope');
+    await confirm();
+    expect(await screen.findByText('Incorrect password.')).toBeOnTheScreen();
+  });
+
+  it('shows an error when deleting fails', async () => {
+    const deleteAccount = jest.fn().mockRejectedValue(new Error('x'));
+    await open(mockUseAuth({ user: me, deleteAccount }));
+    await typePassword('password123');
+    await confirm();
+    expect(
+      await screen.findByText('Your account could not be deleted. Please try again.'),
+    ).toBeOnTheScreen();
   });
 });
 

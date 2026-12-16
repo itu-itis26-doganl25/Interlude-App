@@ -13,6 +13,7 @@ jest.mock('@/services', () => ({
     logout: jest.fn(),
     deleteAccount: jest.fn(),
     restoreSession: jest.fn(),
+    onSessionExpired: jest.fn(),
   },
 }));
 
@@ -25,6 +26,7 @@ beforeEach(() => {
   svc.restoreSession.mockResolvedValue(null);
   svc.logout.mockResolvedValue(undefined);
   svc.deleteAccount.mockResolvedValue(undefined);
+  svc.onSessionExpired.mockReturnValue(() => {});
 });
 
 describe('AuthProvider', () => {
@@ -102,9 +104,9 @@ describe('AuthProvider', () => {
     const { result } = await renderHook(() => useAuth(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('authenticated'));
     await act(async () => {
-      await result.current.deleteAccount();
+      await result.current.deleteAccount('password123');
     });
-    expect(svc.deleteAccount).toHaveBeenCalled();
+    expect(svc.deleteAccount).toHaveBeenCalledWith('password123');
     expect(result.current.status).toBe('unauthenticated');
   });
 
@@ -142,9 +144,35 @@ describe('AuthProvider', () => {
     const { result } = await renderHook(() => useAuth(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('authenticated'));
     await act(async () => {
-      await expect(result.current.deleteAccount()).rejects.toThrow('server');
+      await expect(result.current.deleteAccount('password123')).rejects.toThrow('server');
     });
     expect(result.current.status).toBe('authenticated');
+  });
+});
+
+describe('AuthProvider – expired session', () => {
+  it('signs out when the session expires', async () => {
+    let expire = () => {};
+    svc.onSessionExpired.mockImplementation((listener) => {
+      expire = listener;
+      return () => {};
+    });
+    svc.restoreSession.mockResolvedValue(session);
+    const { result } = await renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    await act(async () => {
+      expire();
+    });
+    expect(result.current.status).toBe('unauthenticated');
+    expect(result.current.user).toBeNull();
+  });
+
+  it('stops listening when it unmounts', async () => {
+    const unsubscribe = jest.fn();
+    svc.onSessionExpired.mockReturnValue(unsubscribe);
+    const { unmount } = await renderHook(() => useAuth(), { wrapper });
+    await unmount();
+    expect(unsubscribe).toHaveBeenCalled();
   });
 });
 
