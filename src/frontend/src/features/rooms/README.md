@@ -60,23 +60,38 @@ description). Run with `npm test` in `src/frontend`.
 
 ## Song Requests UI (WBS-9.7)
 
-The SongRequestsPanel provides:
+The SongRequestsPanel supports:
 
 - Catalogue-backed song search and selection.
-- Song request submission interface.
-- Request status display from loaded room chat messages.
-- Host-only approval and rejection controls.
+- Song request submission by room participants.
+- Host-only approval and rejection.
+- Real-time pending, queued and rejected statuses.
+- Live room queue updates.
 - Loading, empty, error and disconnected states.
-- Callback-based integration with the song request workflow.
 
-### Backend dependency
+### WebSocket integration
 
-WBS-9.6 is required for request submission, host decisions,
-real-time request status updates and room queue integration.
+| Event | Purpose |
+|---|---|
+| `song_request.create` | Submit a song request |
+| `song_request.approve` | Approve a pending request |
+| `song_request.reject` | Reject a pending request |
+| `chat.message` | Receive a new song request |
+| `song_request.updated` | Update the request status |
+| `queue.changed` | Update the room queue |
+| `room.snapshot` | Restore room and queue state |
 
-Until the backend contract is available, catalogue browsing remains
-functional, while unsupported request actions are disabled.
-No mock requests are submitted in the deployed application.
+Submission and moderation actions wait for server confirmation.
+Backend errors, connection failures and confirmation timeouts are handled.
 
-The current panel displays requests from loaded chat messages;
-it does not represent a complete server-side pending request list.
+### Testing
+
+- `SongRequestsPanel.test.tsx`: UI behavior and interaction.
+- `SongRequestsIntegration.test.tsx`: WebSocket integration, authorization
+  controls, status updates, queue synchronization, errors and reconnection.
+
+### Remaining validation
+
+Final integration with WBS-9.6 requires synchronization with the
+completed backend API, including restoration of older pending requests.
+Manual host and listener testing is required before closing WBS-9.7.

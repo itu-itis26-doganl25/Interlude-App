@@ -2,7 +2,7 @@ import { RoomAtmosphere } from './RoomAtmosphere';
 import type { Atmosphere } from './RoomAtmosphere';
 // Owner: B (Lara Doğan). Room UI integration (WBS-9.2).
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Link,
   useNavigate,
@@ -20,15 +20,24 @@ import type { PendingChatMessage } from './RoomChat';
 import type {
   ChatMessage,
   JoinRequest,
+  QueuedSong,
   RoomDetail,
   RoomSnapshot,
   RoomParticipant,
+  RoomSong,
   RoomUser,
 } from './api';
 import { ApiError } from '../../lib/api/client';
 import { useRoomSocket } from './useRoomSocket';
 import { RoomInvitePanel } from './RoomInvitePanel';
 import type { RoomSocketMessage } from './useRoomSocket';
+
+interface PendingSongAction {
+  matches: (message: ChatMessage) => boolean;
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timeout: number;
+}
 
 function roomErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -93,6 +102,19 @@ function RoomDetailContent({
 
   // Chat (WBS-10.2)
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [queue, setQueue] = useState<QueuedSong[]>([]);
+  const pendingSongAction = useRef<PendingSongAction | null>(null);
+
+  const finishSongAction = useCallback((error?: string) => {
+    const action = pendingSongAction.current;
+    if (!action) return;
+
+    pendingSongAction.current = null;
+    window.clearTimeout(action.timeout);
+
+    if (error) action.reject(new Error(error));
+    else action.resolve();
+  }, []);
   const [outgoing, setOutgoing] = useState<PendingChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [atmosphere, setAtmosphere] =
@@ -171,6 +193,7 @@ function RoomDetailContent({
         ) break;
 
         setRoom(snapshot);
+        setQueue(snapshot.queue ?? []);
         setRequests(snapshot.pending_requests ?? []);
         if (Array.isArray(snapshot.recent_messages)) {
           const recent = snapshot.recent_messages;
@@ -290,6 +313,8 @@ function RoomDetailContent({
       }
 
       case 'room.closed':
+        finishSongAction('This room is no longer available.');
+        setQueue([]);
         setPending(null);
         setRoom(null);
         setRequests([]);
@@ -306,10 +331,44 @@ function RoomDetailContent({
           setOutgoing((current) => current.filter((m) => m.clientId !== clientId));
         }
         setMessages((current) => mergeMessages(current, [message]));
+
+        if (pendingSongAction.current?.matches(message)) {
+          finishSongAction();
+        }
+
         break;
       }
 
+      case 'song_request.updated': {
+        const message = payload.message as ChatMessage | undefined;
+
+        if (message?.kind !== 'request' || typeof message.id !== 'number') break;
+
+        setMessages((current) => mergeMessages(current, [message]));
+
+        if (pendingSongAction.current?.matches(message)) {
+          finishSongAction();
+        }
+
+        break;
+      }
+
+      case 'queue.changed':
+        if (Array.isArray(payload.queue)) {
+          setQueue(payload.queue as QueuedSong[]);
+        }
+        break;
+
       case 'error':
+        if (pendingSongAction.current) {
+          finishSongAction(
+            typeof payload.message === 'string'
+              ? payload.message
+              : 'Unable to complete the song request action.',
+          );
+          break;
+        }
+
         if (payload.code === 'slow_down' || payload.code === 'message_invalid') {
           // The message was not posted: take it back into the box.
           setOutgoing((current) => current.slice(0, -1));
@@ -334,6 +393,7 @@ function RoomDetailContent({
   }
 
   function handleSocketClose(code: number) {
+    finishSongAction('Room connection was closed.');
     setRequests([]);
     setDecisionId(null);
 
@@ -373,6 +433,91 @@ function RoomDetailContent({
     onMessage: handleSocketMessage,
     onClose: handleSocketClose,
   });
+
+  useEffect(() => {
+    if (socketStatus !== 'connected') {
+      finishSongAction('Room connection is unavailable.');
+    }
+  }, [socketStatus, finishSongAction]);
+
+  useEffect(() => {
+    return () => finishSongAction('Room connection was closed.');
+  }, [finishSongAction]);
+
+  function sendSongAction(
+    type: string,
+    payload: Record<string, unknown>,
+    matches: (message: ChatMessage) => boolean,
+  ): Promise<void> {
+    if (!isParticipant || socketStatus !== 'connected') {
+      return Promise.reject(new Error('Room connection is unavailable.'));
+    }
+
+    if (
+      pendingSongAction.current ||
+      outgoing.length > 0 ||
+      decisionId !== null
+    ) {
+      return Promise.reject(
+        new Error('Please wait for the current room action to finish.'),
+      );
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        finishSongAction(
+          'No confirmation received. Check the requests before retrying.',
+        );
+      }, 10000);
+
+      pendingSongAction.current = {
+        matches,
+        resolve,
+        reject,
+        timeout,
+      };
+
+      try {
+        if (!send(type, payload)) {
+          finishSongAction('Room connection is unavailable.');
+        }
+      } catch {
+        finishSongAction('Unable to send the request.');
+      }
+    });
+  }
+
+  function handleRequestSong(song: RoomSong): Promise<void> {
+    return sendSongAction(
+      'song_request.create',
+      { song_id: song.id },
+      (message) =>
+        message.kind === 'request' &&
+        message.request_status === 'pending' &&
+        message.song?.id === song.id &&
+        String(message.author?.id) === userId,
+    );
+  }
+
+  function handleSongDecision(
+    requestId: number,
+    decision: 'approve' | 'reject',
+  ): Promise<void> {
+    if (!isHost) {
+      return Promise.reject(new Error('Only the host can decide requests.'));
+    }
+
+    return sendSongAction(
+      `song_request.${decision}`,
+      { request_id: requestId },
+      (message) =>
+        message.kind === 'request' &&
+        message.id === requestId &&
+        message.request_status === (
+          decision === 'approve' ? 'queued' : 'rejected'
+        ),
+    );
+  }
 
   function handleSendChat() {
     const text = draft.trim();
@@ -430,6 +575,11 @@ function RoomDetailContent({
         return;
     }
 
+    if (pendingSongAction.current) {
+      setChatNotice('Please wait for the song request action to finish.');
+      return;
+    }
+
     nextClientId.current += 1;
     const clientId = `c${nextClientId.current}`;
     if (!send('chat.send', { text, client_id: clientId })) {
@@ -481,6 +631,11 @@ function RoomDetailContent({
     decision: 'approve' | 'decline',
   ) {
     if (!isHost || decisionId !== null) return;
+
+    if (pendingSongAction.current) {
+      setActionError('Please wait for the song request action to finish.');
+      return;
+    }
 
     setActionError('');
 
@@ -779,12 +934,31 @@ function RoomDetailContent({
               </section>
 
               {isParticipant && (
+                <section className="room-panel" aria-label="Room queue">
+                  <h2>Room queue</h2>
+                  {queue.length === 0 ? (
+                    <p>No songs queued yet.</p>
+                  ) : (
+                    <ol className="room-participants">
+                      {queue.map((item, index) => (
+                        <li key={item.id}>
+                          <span>{index + 1}. {item.song.title}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              )}
+
+              {isParticipant && (
                 <SongRequestsPanel
                   compact
                   messages={messages}
                   isHost={isHost}
                   connected={socketStatus === 'connected'}
                     searchSongs={searchRequestSongs}
+                  onRequest={handleRequestSong}
+                  onDecision={handleSongDecision}
                   />
               )}
             </aside>

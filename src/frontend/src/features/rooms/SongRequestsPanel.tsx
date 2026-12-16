@@ -73,8 +73,8 @@ export function SongRequestsPanel({
       setQuery('');
       setSongs([]);
       setSearched(false);
-    } catch {
-      setError('Unable to request this song.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to request this song.');
     } finally {
       setBusy(false);
     }
@@ -91,8 +91,8 @@ export function SongRequestsPanel({
 
     try {
       await onDecision(requestId, decision);
-    } catch {
-      setError('Unable to update the song request.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to update the song request.');
     } finally {
       setBusy(false);
     }
