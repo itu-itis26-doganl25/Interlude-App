@@ -96,12 +96,16 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `join_request.approve` | `{request_id}` | Host only: let the person in (fails with `room_full` if there is no place) |
 | `join_request.decline` | `{request_id}` | Host only: turn the request down |
 | `chat.send` | `{text, client_id?}` | Post to the room chat (participants only); see [Chat](#chat-wbs-102) |
+| `song_request.create` | `{song_id}` | Participants: request a published song; see [Song requests](#song-requests-wbs-96-fr-58) |
+| `song_request.approve` | `{request_id}` | Host only: add the requested song to the room queue |
+| `song_request.reject` | `{request_id}` | Host only: turn the request down |
+| `playback.next` | `{}` | Host only: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
 
 **Server → client**
 
 | type | payload | When |
 |---|---|---|
-| `room.snapshot` | the room page (as `GET /api/rooms/<id>/`), each participant with `online`, the last 50 chat messages as `recent_messages` (oldest first); for the host also `pending_requests` | First message on every connect and reconnect, and again for a participant who just became host. Replace your whole room state with it. |
+| `room.snapshot` | the room page (as `GET /api/rooms/<id>/`), each participant with `online`, the last 50 chat messages as `recent_messages` (oldest first); the room queue as `queue`; every pending song request as `pending_song_requests` (oldest first, even if older than the recent chat); for the host also `pending_requests` (join requests) | First message on every connect and reconnect, and again for a participant who just became host. Replace your whole room state with it. |
 | `participant.joined` | `{user, joined_at, online: false}` | Someone joined over REST (they are not connected yet) |
 | `participant.online` | `{user}` | Someone's first socket opened |
 | `participant.offline` | `{user}` | Someone's last socket closed (they may come back, see below) |
@@ -113,6 +117,8 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `join_request.created` | `{request: {id, user, created_at}}` | Host only: someone is waiting |
 | `join_request.resolved` | `{request_id, outcome}` | Host only: drop it from the list. `outcome` is `approved`, `declined` or `cancelled` |
 | `playback.changed` | `{song, playing}` | The host loaded a song, or played or paused it (see Playback) |
+| `song_request.updated` | `{message}` | The host approved or rejected a song request; `message.request_status` is `queued` or `rejected` |
+| `queue.changed` | `{queue}` | The room queue changed; replace your whole queue with it |
 | `error` | `{code, message}` | Your message was not understood (`bad_message`, `unknown_type`) or refused (`not_host`, `not_found`, `room_full`, `message_invalid`, `slow_down`, `not_a_participant`, and the playback codes below); the socket stays open |
 
 `user` and `host` are `{"id": 7, "username": "ayse"}`. You do not get
@@ -204,8 +210,8 @@ media server.
 | `MEDIA_CONTROL_TIMEOUT_SECONDS` | `3` | How long to wait for the media server |
 | `BACKEND_BASE_URL` | `http://localhost:8000` | Where the media server downloads locally stored audio |
 
-Not done yet: moving on to the next song when one ends follows the queue
-(WBS-9.6); until then the room stops at the end of the song.
+Moving on to the next song: the host's app sends `playback.next` when the current song
+ends (or the host presses "Play next"); Django loads the first song in the queue.
 
 ### Chat (WBS-10.2)
 
@@ -238,6 +244,48 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
 - Messages are kept when the room closes and deleted with their author's account
   (WBS-4.5). System messages are plain text, so they keep the username they were
   written with.
+
+### Song requests (WBS-9.6, FR-58)
+
+Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py` and
+`test_song_requests_socket.py`.
+
+- A participant requests a **published** catalogue song with `song_request.create`. The
+  request is a chat message with `kind: "request"`, the song and `request_status: "pending"`,
+  so everyone gets it as `chat.message` and it appears in `recent_messages`.
+- The host answers with `song_request.approve` or `song_request.reject`. Everyone gets
+  `song_request.updated` with the same message and its new `request_status`: `queued` or
+  `rejected`. A request is answered only once.
+- Approving adds the song to the end of the room queue. Everyone gets `queue.changed` with
+  the whole queue, and `room.snapshot` includes it as `queue`:
+
+```json
+{"queue": [{"id": 4, "song": {"id": 12, "title": "Night Shift"},
+            "requested_by": {"id": 9, "username": "mert"}, "added_at": "2026-12-16T18:00:00Z"}]}
+```
+
+- A user has at most one pending request per song, enforced by a database constraint
+  (`rooms_one_pending_request`), so simultaneous requests cannot slip through. Requests
+  count towards the chat flood limit (`slow_down`).
+- `room.snapshot` lists every pending song request as `pending_song_requests`, so the host
+  can still answer requests that are older than the 50 messages in `recent_messages`.
+- A queued song that is unpublished later (a copyright takedown, or its musician turning it
+  back into a draft) is left out of the queue, and `playback.next` removes it for good, even
+  when no playable song is left.
+
+| Error | When |
+|---|---|
+| `song_unavailable` | The song does not exist or is not published (also when approving, if it was unpublished meanwhile) |
+| `already_requested` | You already have a pending request for this song |
+| `already_decided` | The request was already approved or rejected |
+| `not_host` | Someone other than the host tried to answer |
+| `not_found` | No such request in this room |
+
+**Playing the next song:** `playback.next` (host only) takes the first song off the queue
+and loads it like `playback.load`, so everyone gets `playback.changed` and `queue.changed`.
+The host's app sends it when a song ends. With an empty queue it fails with `queue_empty`;
+if the media server fails, the song stays in the queue. If the host's app is closed when a
+song ends, the room stops until the host plays the next song.
 
 ## How it fits together
 
@@ -275,11 +323,11 @@ WebSockets too. In production run the ASGI app: `daphne config.asgi:application`
 
 ## Tests
 
-`tests/backend/rooms/`: `test_room_api.py`, `test_services.py`,
+`tests/backend/rooms/`: `test_room_api.py`, `test_services.py`, `test_song_requests.py`,
 `test_media_token.py`, `test_access.py` (WBS-9.3 over REST),
 `test_description.py` (room description), and the WebSocket tests
 `test_presence.py`, `test_join_requests.py`, `test_chat.py` and
-`test_playback.py` (through the full ASGI app, with the media server replaced
+`test_playback.py`,  `test_song_requests_socket.py` (through the full ASGI app, with the media server replaced
 by a recorder); `test_media_control.py` tests the real HTTP call against a
 local server. The race for the last place in `test_access.py` needs PostgreSQL
 (`DATABASE_URL`) and is skipped on SQLite. From `src/backend`, run plain `pytest` (it reads `pytest.ini`), or only
