@@ -1,6 +1,8 @@
 """
 Popular genres for the search page: genres with published songs, ordered by counted
 plays (FR-36 rule) in the last 30 days, then by published song count, then by name.
+The API sends only the name and song count: play counts stay private (FR-39), so the
+ordering tests read them from discovery.popular_genres() instead.
 """
 
 from datetime import timedelta
@@ -9,6 +11,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.analytics import discovery
 from apps.analytics.models import ListeningEvent
 from apps.catalogue.models import Genre
 
@@ -43,6 +46,11 @@ def names(response) -> list[str]:
     return [item["name"] for item in response.data]
 
 
+def plays() -> dict[str, int]:
+    """Each listed genre's counted plays, as the ranking sees them."""
+    return {g.name: g.plays for g in discovery.popular_genres()}
+
+
 def test_requires_login(api_client):
     assert api_client.get(POPULAR_GENRES).status_code == 401
 
@@ -56,7 +64,7 @@ def test_only_genres_with_published_songs(api_client, listener, song_in):
 
     assert response.status_code == 200
     assert names(response) == ["Jazz"]
-    assert response.data[0] == {"name": "Jazz", "plays": 0, "song_count": 1}
+    assert response.data[0] == {"name": "Jazz", "song_count": 1}
 
 
 def test_most_played_first(api_client, listener, song_in, make_event):
@@ -71,7 +79,20 @@ def test_most_played_first(api_client, listener, song_in, make_event):
     response = api_client.get(POPULAR_GENRES)
 
     assert names(response) == ["Rock", "Jazz", "Pop"]
-    assert [item["plays"] for item in response.data] == [3, 1, 0]
+    assert plays() == {"Rock": 3, "Jazz": 1, "Pop": 0}
+
+
+def test_play_counts_are_never_sent(api_client, other_musician, song_in, make_event):
+    """FR-39: with one song in a genre, its plays would be that musician's own figure."""
+    solo = song_in("Jazz")
+    for _ in range(4):
+        make_event(solo, other_musician, COMPLETE, on=days_ago(1))
+    api_client.force_authenticate(other_musician)
+
+    response = api_client.get(POPULAR_GENRES)
+
+    assert response.data == [{"name": "Jazz", "song_count": 1}]
+    assert plays() == {"Jazz": 4}  # still used for the order
 
 
 def test_only_counted_plays_in_the_last_30_days(api_client, listener, song_in, make_event):
@@ -83,11 +104,8 @@ def test_only_counted_plays_in_the_last_30_days(api_client, listener, song_in, m
     make_event(rock, listener, PLAY, on=days_ago(1))
     make_event(rock, listener, SKIP, on=days_ago(1), position=45)  # counts: 30 s or more
     make_event(rock, listener, PLAY, on=days_ago(1))
-    api_client.force_authenticate(listener)
 
-    response = api_client.get(POPULAR_GENRES)
-
-    assert {item["name"]: item["plays"] for item in response.data} == {"Jazz": 1, "Rock": 1}
+    assert plays() == {"Jazz": 1, "Rock": 1}
 
 
 def test_plays_of_unpublished_songs_do_not_count(api_client, listener, song_in, make_event):
@@ -95,11 +113,10 @@ def test_plays_of_unpublished_songs_do_not_count(api_client, listener, song_in, 
     hidden = song_in("Jazz", "Hidden", published=False)
     for _ in range(5):
         make_event(hidden, listener, COMPLETE, on=days_ago(1))
+
+    assert plays() == {"Jazz": 0}
     api_client.force_authenticate(listener)
-
-    response = api_client.get(POPULAR_GENRES)
-
-    assert response.data == [{"name": "Jazz", "plays": 0, "song_count": 1}]
+    assert api_client.get(POPULAR_GENRES).data == [{"name": "Jazz", "song_count": 1}]
 
 
 def test_ties_by_song_count_then_name(api_client, listener, song_in):
@@ -116,11 +133,8 @@ def test_song_in_two_genres_counts_for_both(api_client, listener, song_in, make_
     song = song_in("Jazz")
     song.genres.add(genre("Soul"))
     make_event(song, listener, COMPLETE, on=days_ago(1))
-    api_client.force_authenticate(listener)
 
-    response = api_client.get(POPULAR_GENRES)
-
-    assert {item["name"]: item["plays"] for item in response.data} == {"Jazz": 1, "Soul": 1}
+    assert plays() == {"Jazz": 1, "Soul": 1}
 
 
 def test_limited_to_12(api_client, listener, song_in):

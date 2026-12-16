@@ -68,8 +68,8 @@ afterEach(() => {
 describe('Search page (WBS-7.2)', () => {
   it('shows popular genres when there is no query, without searching', async () => {
     const mock = mockSearch(() => json([
-      { name: 'Rock', plays: 12, song_count: 4 },
-      { name: 'Jazz', plays: 3, song_count: 1 },
+      { name: 'Rock', song_count: 4 },
+      { name: 'Jazz', song_count: 1 },
     ]));
     openAt('/search');
 
@@ -82,7 +82,7 @@ describe('Search page (WBS-7.2)', () => {
   });
 
   it('opens the catalogue filtered by a genre', async () => {
-    mockSearch(() => json([{ name: 'Hip-Hop & Rap', plays: 0, song_count: 2 }]));
+    mockSearch(() => json([{ name: 'Hip-Hop & Rap', song_count: 2 }]));
     openAt('/search');
 
     fireEvent.click(await screen.findByRole('link', { name: /Hip-Hop & Rap/ }));

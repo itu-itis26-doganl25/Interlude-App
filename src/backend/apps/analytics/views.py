@@ -200,7 +200,10 @@ class TrendingView(APIView):
 
 
 class PopularGenresView(APIView):
-    """Search page default: up to 12 genres, most played in the last 30 days first."""
+    """
+    Search page default: up to 12 genres, most played in the last 30 days first.
+    Only the order reflects plays; the numbers are not returned (FR-39).
+    """
 
     permission_classes = [IsAuthenticated]
 

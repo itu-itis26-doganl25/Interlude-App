@@ -32,10 +32,12 @@ export interface DiscoveryAlbum {
   updated_at: string;
 }
 
-/** A genre on the search page: plays in the last 30 days and published songs. */
+/**
+ * A genre on the search page and its published songs. Listed most played first,
+ * but play counts are not sent (FR-39: only musicians see their own figures).
+ */
 export interface PopularGenre {
   name: string;
-  plays: number;
   song_count: number;
 }
 

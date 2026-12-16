@@ -196,10 +196,13 @@ class UpNextQuerySerializer(serializers.Serializer):
 
 
 class PopularGenreSerializer(serializers.Serializer):
-    """A genre on the search page: its name, plays in the last 30 days and song count."""
+    """
+    A genre on the search page: its name and published song count. The play count
+    only sets the order and is never sent (FR-39): for a genre with one song it
+    would be that song's plays, which only its musician may see. Same as trending/.
+    """
 
     name = serializers.CharField()
-    plays = serializers.IntegerField()
     song_count = serializers.IntegerField()
 
 
