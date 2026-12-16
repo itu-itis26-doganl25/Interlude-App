@@ -37,6 +37,7 @@ export const makeAlbum = (o: Partial<Album> = {}): Album => ({
   coverUrl: null,
   releaseDate: '2026-10-20',
   songIds: ['s1', 's4'],
+  trackCount: 2,
   ...o,
 });
 

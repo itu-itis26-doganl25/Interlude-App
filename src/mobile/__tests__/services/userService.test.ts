@@ -24,7 +24,7 @@ describe('getProfile', () => {
 
   it('sorts popular songs by play count', async () => {
     const { popularSongs } = await settle(mockUserService.getProfile('a2'));
-    const counts = popularSongs.map((s) => s.playCount);
+    const counts = popularSongs.map((s) => s.playCount ?? 0);
     expect(counts).toEqual([...counts].sort((a, b) => b - a));
   });
 
