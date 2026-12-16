@@ -18,7 +18,7 @@ from django.db import transaction
 from apps.catalogue.models import Song
 from apps.catalogue.streaming import AudioUnavailable, StorageUnavailable, stream_url
 
-from . import media, realtime
+from . import media, realtime, song_requests
 from .models import Room
 from .services import NotHost, RoomClosed
 
@@ -33,6 +33,10 @@ class NothingLoaded(Exception):
 
 class InvalidPosition(Exception):
     """A seek position that is not a number within the song."""
+
+
+class QueueEmpty(Exception):
+    """Play next with no song waiting in the room queue (WBS-9.6)."""
 
 
 class _BaseUrl:
@@ -130,3 +134,17 @@ def seek(*, room_id: int, user, position) -> Room:
         "url": _audio_url(room.current_song),
     })
     return room
+
+
+@transaction.atomic
+def play_next(*, room_id: int, user) -> Room:
+    """
+    Start the first song in the room queue (WBS-9.6). The host's app sends this when the
+    current song ends, or the host presses "Play next". It loads the song exactly like
+    `load`; if that fails (e.g. the media server is down), the song stays in the queue.
+    """
+    room = _host_room(room_id, user)
+    song = song_requests.next_in_queue(room)
+    if song is None:
+        raise QueueEmpty
+    return load(room_id=room_id, user=user, song_id=song.id)

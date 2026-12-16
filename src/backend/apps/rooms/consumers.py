@@ -24,13 +24,14 @@ from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Count
 
-from . import media, playback, realtime, services
+from . import media, playback, realtime, services, song_requests
 from .models import ChatMessage, JoinRequest, Room, RoomConnection, RoomParticipant
 from .serializers import (
     ChatMessageSerializer,
     JoinRequestSerializer,
     RoomDetailSerializer,
     playback_state,
+    queue_state,
 )
 
 RECENT_MESSAGES = 50  # chat history sent with every snapshot (WBS-10.2)
@@ -169,6 +170,9 @@ class RoomConsumer(AsyncWebsocketConsumer):
     async def on_seek(self, payload):
         await self._playback(playback.seek, position=_field(payload, "position"))
 
+    async def on_next(self, payload):
+        await self._playback(playback.play_next)
+
     async def _playback(self, command, **fields):
         try:
             await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
@@ -180,10 +184,52 @@ class RoomConsumer(AsyncWebsocketConsumer):
             await self._error("nothing_loaded", "Choose a song first.")
         except playback.InvalidPosition:
             await self._error("message_invalid", "Seek to a position within the song.")
+        except playback.QueueEmpty:
+            await self._error("queue_empty", "No songs are waiting in the queue.")
         except media.MediaServerError:
             await self._error("media_unavailable", "Room audio is not available right now.")
         except (Room.DoesNotExist, services.RoomClosed):
             await self._error("not_found", "This room is no longer available.")
+
+        # Song requests (WBS-9.6): see song_requests.py.
+    async def on_song_request(self, payload):
+        if not self.group:
+            return await self._error("not_a_participant", "Join the room to request songs.")
+        if self._flooding():
+            return await self._error("slow_down", "You are sending messages too fast.")
+        try:
+            await database_sync_to_async(song_requests.request_song)(
+                room_id=self.room_id, user=self.user, song_id=_field(payload, "song_id")
+            )
+        except song_requests.SongUnavailable:
+            await self._error("song_unavailable", "This song can't be requested.")
+        except song_requests.AlreadyRequested:
+            await self._error("already_requested", "You already requested this song.")
+        except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
+            await self._error("not_a_participant", "Join the room to request songs.")
+
+    async def on_song_request_approve(self, payload):
+        await self._decide_song(payload, approve=True)
+
+    async def on_song_request_reject(self, payload):
+        await self._decide_song(payload, approve=False)
+
+    async def _decide_song(self, payload, *, approve):
+        request_id = _field(payload, "request_id")
+        if not isinstance(request_id, int) or isinstance(request_id, bool):
+            return await self._error("not_found", "No such song request.")
+        try:
+            await database_sync_to_async(song_requests.decide_song_request)(
+                room_id=self.room_id, request_id=request_id, host=self.user, approve=approve
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can do this.")
+        except song_requests.AlreadyDecided:
+            await self._error("already_decided", "This request was already answered.")
+        except song_requests.SongUnavailable:
+            await self._error("song_unavailable", "This song is no longer available.")
+        except (ChatMessage.DoesNotExist, Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "No such song request.")
 
     async def on_chat_send(self, payload):
         if not isinstance(payload, dict):
@@ -226,9 +272,13 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
         "playback.load": on_load,
+        "playback.next": on_next,
         "playback.play": on_play,
         "playback.pause": on_pause,
         "playback.seek": on_seek,
+        "song_request.create": on_song_request,
+        "song_request.approve": on_song_request_approve,
+        "song_request.reject": on_song_request_reject,
     }
 
     # ----------------------------------------------------------------------
@@ -269,6 +319,12 @@ class RoomConsumer(AsyncWebsocketConsumer):
         if event.get("client_id") and event.get("sender") == self.channel_name:
             message["client_id"] = event["client_id"]
         await self._send("chat.message", {"message": message})
+
+    async def room_song_request(self, event):
+        await self._send("song_request.updated", {"message": event["message"]})
+
+    async def room_queue(self, event):
+        await self._send("queue.changed", {"queue": event["queue"]})
 
     async def room_request_created(self, event):
         if event["host_id"] == self.user.id:
@@ -351,6 +407,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         for participant in data["participants"]:
             participant["online"] = participant["user"]["id"] in online
         data["playback"] = playback_state(room.current_song, room.is_playing)
+        data["queue"] = queue_state(room.id)
         recent = ChatMessage.objects.filter(room=room).select_related("author", "song")
         data["recent_messages"] = ChatMessageSerializer(
             reversed(recent.order_by("-id")[:RECENT_MESSAGES]), many=True
