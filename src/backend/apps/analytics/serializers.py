@@ -162,6 +162,9 @@ class StudioSerializer(serializers.Serializer):
     room_plays = CountMetricSerializer()
     solo_plays = CountMetricSerializer()
     likes = CountMetricSerializer()
+    new_followers = CountMetricSerializer(
+        help_text="Follows gained in the period that still stand, from active accounts."
+    )
 
 
 # Song ids are BigAutoField; larger numbers would overflow in the database query.

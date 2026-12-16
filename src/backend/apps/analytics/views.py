@@ -138,9 +138,10 @@ class SongStatsView(APIView):
 
 class StudioView(APIView):
     """
-    WBS-12.2 Studio figures (mobile Studio screen): plays, unique listeners,
-    listening time, completion and skip rate, room vs solo plays and likes for
-    the requester's own tracks, each with the previous period of the same length.
+    WBS-12.2 Studio figures (mobile Studio screen, web dashboard): plays, unique
+    listeners, listening time, completion and skip rate, room vs solo plays and likes
+    for the requester's own tracks, plus the requester's new followers, each with the
+    previous period of the same length.
     """
 
     permission_classes = [IsMusician]
@@ -172,6 +173,10 @@ class StudioView(APIView):
             **{
                 field: {"value": getattr(current, field), "previous": getattr(previous, field)}
                 for field in services.StudioMetrics.__dataclass_fields__
+            },
+            "new_followers": {
+                "value": services.new_followers(request.user, start, end),
+                "previous": services.new_followers(request.user, previous_start, previous_end),
             },
         }
         return Response(StudioSerializer(payload).data)

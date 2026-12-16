@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from enum import Enum
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import (
     Case,
     Count,
@@ -34,6 +35,7 @@ from django.db.models.functions import Coalesce, Trunc
 from django.utils import timezone
 
 from apps.catalogue.models import Song, SongLike
+from apps.profiles.models import Follow
 
 from .models import ListeningEvent
 
@@ -169,6 +171,21 @@ def plays_over_time(
         series.append({"period": bucket, "plays": counts.get(bucket, 0)})
         bucket = _next_bucket(bucket, interval)
     return series
+
+
+def new_followers(musician: AbstractBaseUser, start: date, end: date) -> int:
+    """
+    Follows the musician gained between two inclusive local dates (WBS-13.1). Like the
+    profile's follower count, only follows that still stand, from active accounts: an
+    unfollow deletes the row, so it also lowers the period it was given in.
+    """
+    lower, upper = _bounds(start, end)
+    return Follow.objects.filter(
+        followee=musician,
+        follower__is_active=True,
+        created_at__gte=lower,
+        created_at__lt=upper,
+    ).count()
 
 
 @dataclass(frozen=True)

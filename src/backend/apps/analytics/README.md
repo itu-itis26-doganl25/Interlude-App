@@ -85,7 +85,7 @@ GET /api/analytics/dashboard/?start=2026-11-01&end=2026-11-07
 - `401` when not logged in; listeners and other musicians' published tracks get
   `403`; unknown tracks and other musicians' drafts `404` (existence is not revealed). Responses contain only aggregates — no listener identifiers (NFR-14).
 
-### Studio figures (WBS-12.2, mobile Studio screen)
+### Studio figures (WBS-12.2, mobile Studio screen and web dashboard)
 
 Query param: `range` = `7d` | `30d` | `90d` (default `30d`; the ranges of the mobile
 Studio contract). The range is rolling and ends today (`Europe/Istanbul`); every
@@ -104,7 +104,8 @@ GET /api/analytics/studio/?range=7d
   "skip_rate":         {"value": 50.0, "previous": 0.0},
   "room_plays":        {"value": 1,    "previous": 0},
   "solo_plays":        {"value": 1,    "previous": 1},
-  "likes":             {"value": 3,    "previous": 1}
+  "likes":             {"value": 3,    "previous": 1},
+  "new_followers":     {"value": 2,    "previous": 1}
 }
 ```
 
@@ -120,9 +121,11 @@ Definitions (Efe, 6 Dec 2026), all over the requester's own tracks:
   the length is unknown) plus the reached position for each `skip`. Seeking moves the
   position, so this is an estimate.
 - `likes`: likes given to the tracks in the period that still stand, as on the
-  dashboard (the mobile contract's `totalLikes`). New followers come from the follow
-  API (WBS-4.3); listener countries are not collected. Top songs and plays
-  over time: `dashboard/`.
+  dashboard (the mobile contract's `totalLikes`).
+- `new_followers` (Efe, 16 Dec 2026): follows of the musician given in the period that
+  still stand, from active accounts, as in the profile's follower count (WBS-4.3). An
+  unfollow deletes the follow, so it also lowers past periods.
+- Listener countries are not collected. Top songs and plays over time: `dashboard/`.
 - `400` for an unknown `range`; `401` / `403` as for the dashboard.
 
 ### Discovery (WBS-7.3, FR-55, FR-56)
@@ -131,7 +134,7 @@ Song lists use one card shape (never the audio file; play through the streaming 
 
 ```json
 {"id": 12, "title": "Night Shift", "artist": {"id": 3, "username": "mert"},
- "album": 4, "album_title": "Night Shift EP", "genre": "indie",
+ "album": 4, "album_title": "Night Shift EP", "genres": ["Indie"],
  "cover": "https://…", "duration_seconds": 214}
 ```
 
@@ -167,8 +170,8 @@ GET /api/analytics/up-next/?seed=12&exclude=14,15,21&limit=10
   `exclude`: comma-separated ids already in the queue, at most **100** (Efe's
   decision, 6 Dec). `limit`: 1–10, default 10 (Project Plan v4: "up to 10").
 - Returns up to `limit` published songs in the discovery card shape, best first:
-  same artist and same genre, then same artist, then same genre (genre compared
-  ignoring case; a blank genre matches nothing), then any other song played in the
+  same artist and same genre, then same artist, then same genre (sharing at
+  least one of the seed's genres; a seed without genres matches nothing), then any other song played in the
   last 7 days. Inside each group: more plays this week (play rule above) first, then
   the oldest song. The seed and excluded songs are never returned; unrelated songs
   nobody played this week are not recommended, so the list can be shorter than 10.
