@@ -1,12 +1,9 @@
 import { Route } from 'react-router-dom';
 import { paths } from '../../app/paths';
-import { FeaturePlaceholder } from '../../components/FeaturePlaceholder';
+import { AdminReportsPage } from '../moderation/AdminReportsPage';
 
-// FR-52: role-restricted shell; auth/profiles owner integrates admin report handling.
+// FR-11, FR-52 (WBS-3.3): admins review copyright reports. AppRoutes limits these to admins;
+// the server checks the role again on every request.
 export const adminRoutes = [
-  <Route key="admin-reports" path={paths.adminReports} element={
-    <FeaturePlaceholder label="ADMIN" title="Copyright reports" icon="user"
-      description="Review submitted copyright complaints."
-      detail="The auth and profiles owner will connect report moderation to server-authorized APIs." />
-  } />,
+  <Route key="admin-reports" path={paths.adminReports} element={<AdminReportsPage />} />,
 ];
