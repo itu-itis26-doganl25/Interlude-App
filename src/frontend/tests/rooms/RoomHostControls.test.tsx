@@ -1,7 +1,14 @@
 // Host playback controls (WBS-11.2, FR-34): the commands they send, and the
 // automatic "next song" when one ends.
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as rtlRender,
+  screen,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { catalogueApi } from '../../src/features/catalogue/api';
@@ -11,6 +18,9 @@ import { RoomNowPlaying } from '../../src/features/rooms/RoomNowPlaying';
 import { songEnded } from '../../src/features/rooms/roomMediaConnection';
 import type { RoomMediaState } from '../../src/features/rooms/roomMediaConnection';
 import { useRoomMedia } from '../../src/features/rooms/useRoomMedia';
+
+// People and songs are links now, so everything renders inside a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../src/features/rooms/useRoomMedia', () => ({ useRoomMedia: vi.fn() }));
 

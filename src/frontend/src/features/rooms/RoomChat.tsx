@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { CHAT_MAX_LENGTH } from './api';
+import { RoomSongLink, RoomUserLink } from './RoomLinks';
 import type { ChatMessage, JoinRequest, RoomUser } from './api';
 
 /** A message on its way: shown greyed until the server sends it back. */
@@ -216,7 +217,9 @@ export function RoomChat({
                 key={item.key}
                 className={`room-chat-card${fresh(item.at) ? ' room-chat-new' : ''}`}
               >
-                <span><strong>{item.request.user.username}</strong> wants to join</span>
+                <span>
+                  <strong><RoomUserLink user={item.request.user} userId={userId} /></strong> wants to join
+                </span>
                 <span className="room-chat-card-actions">
                   <button
                     type="button"
@@ -363,9 +366,10 @@ function MessageItem({
 
   if (message.kind === 'whisper') {
     const author = message.author;
+    const recipient = message.recipient;
     const label = own
-      ? `You whisper to ${message.recipient?.username ?? 'someone'}`
-      : `${author.username} whispers to you`;
+      ? <>You whisper to {recipient ? <RoomUserLink user={recipient} userId={userId} /> : 'someone'}</>
+      : <><RoomUserLink user={author} userId={userId} /> whispers to you</>;
     return (
       <li className={`room-chat-message room-chat-whisper${own ? ' room-chat-own' : ''}${enter}`}>
         <strong>{label}</strong>
@@ -387,8 +391,12 @@ function MessageItem({
   if (message.kind === 'request') {
     return (
       <li className={`room-chat-message room-chat-request${enter}`}>
-        <strong>{`${name} requested`}</strong>
-        <span className="room-chat-song">{message.song?.title ?? 'A song'}</span>
+        <strong>
+          {own ? name : <RoomUserLink user={message.author} userId={userId} />} requested
+        </strong>
+        <span className="room-chat-song">
+          {message.song ? <RoomSongLink song={message.song} /> : 'A song'}
+        </span>
         <small>{songDecision?.busy ? 'Updating...' : REQUEST_STATUS[message.request_status ?? 'pending']}</small>
         {songDecision && message.request_status === 'pending' && (
           <span className="room-chat-card-actions">
@@ -421,7 +429,7 @@ function MessageItem({
 
   return (
     <li className={`room-chat-message${own ? ' room-chat-own' : ''}${enter}`}>
-      <strong>{name}</strong>
+      <strong>{own ? name : <RoomUserLink user={message.author} userId={userId} />}</strong>
       <span>{message.text}</span>
     </li>
   );

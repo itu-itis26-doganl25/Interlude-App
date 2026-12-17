@@ -9,6 +9,7 @@ import { PlayerContext } from '../player/PlayerContext';
 import type { RoomSong } from './api';
 import { RoomHostControls } from './RoomHostControls';
 import type { RoomCommand } from './RoomHostControls';
+import { RoomSongLink } from './RoomLinks';
 import { formatPlaybackTime } from './roomMediaConnection';
 import { roomPlayback } from './roomPlayback';
 import { useRoomMedia } from './useRoomMedia';
@@ -82,7 +83,7 @@ export function RoomNowPlaying({ roomId, roomName, enabled, fallbackSong, host }
       <h2 id="now-playing-title">Now playing</h2>
 
       <p className="room-now-playing-title">
-        {song?.title ?? 'No track playing'}
+        {song ? <RoomSongLink song={song} /> : 'No track playing'}
         {showProgress && !state.playing && (
           <span className="room-label room-now-playing-paused">Paused</span>
         )}

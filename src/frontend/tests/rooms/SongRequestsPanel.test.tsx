@@ -1,7 +1,17 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SongRequestsPanel } from '../../src/features/rooms/SongRequestsPanel';
 import type { ChatMessage } from '../../src/features/rooms/api';
+
+// People and songs are links now, so everything renders inside a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 const song = { id: 10, title: 'Test Song' };
 

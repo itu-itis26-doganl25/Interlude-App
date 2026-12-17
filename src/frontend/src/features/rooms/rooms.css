@@ -1476,3 +1476,103 @@ body:has(.song-requests-popup) {
     animation: none;
   }
 }
+
+/* People and songs on the room page link to their pages (new tab). */
+.room-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.room-link:hover,
+.room-link:focus-visible {
+  color: #d9caff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.room-chat-own > strong .room-link,
+.room-chat-own .room-link:hover {
+  color: inherit;
+}
+
+/* Room queue: number, title over "added by", and the next song marked. */
+.room-queue {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  transition: background .15s ease;
+}
+
+.room-queue-item:hover {
+  background: rgba(255, 255, 255, .04);
+}
+
+.room-queue-item:first-child {
+  background: rgba(194, 168, 255, .08);
+}
+
+.room-queue-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-queue-item:first-child .room-queue-number {
+  background: #c2a8ff;
+  color: #24163a;
+}
+
+.room-queue-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.room-queue-text strong,
+.room-queue-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-queue-text strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.room-queue-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.room-queue-next {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(194, 168, 255, .16);
+  color: #d9caff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}

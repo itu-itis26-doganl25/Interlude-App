@@ -1,10 +1,18 @@
 // Now playing panel with room audio (#101).
 
-import { render, screen } from '@testing-library/react';
+import {
+  render as rtlRender,
+  screen,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RoomNowPlaying } from '../../src/features/rooms/RoomNowPlaying';
 import { useRoomMedia } from '../../src/features/rooms/useRoomMedia';
+
+// People and songs are links now, so everything renders inside a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../src/features/rooms/useRoomMedia', () => ({ useRoomMedia: vi.fn() }));
 

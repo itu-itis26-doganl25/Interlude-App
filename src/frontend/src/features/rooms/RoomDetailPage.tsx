@@ -31,6 +31,7 @@ import { ApiError } from '../../lib/api/client';
 import { useRoomSocket } from './useRoomSocket';
 import { RoomInvitePanel } from './RoomInvitePanel';
 import { RoomNowPlaying } from './RoomNowPlaying';
+import { RoomSongLink, RoomUserLink } from './RoomLinks';
 import type { RoomSocketMessage } from './useRoomSocket';
 
 interface PendingSongAction {
@@ -937,7 +938,7 @@ function RoomDetailContent({
 
 
           <p className="page-lede">
-            Hosted by {room.host.username}
+            Hosted by <RoomUserLink user={room.host} userId={userId} />
             {' · '}
             {room.participant_count}/{room.capacity} participants
           </p>
@@ -1119,7 +1120,9 @@ function RoomDetailContent({
                           <Icon name="user" />
                         </span>
 
-                        <span className="room-participant-name">{user.username}</span>
+                        <span className="room-participant-name">
+                          <RoomUserLink user={user} userId={userId} />
+                        </span>
 
                         {user.id === room.host.id && (
                           <span className="room-host-tag">Host</span>
@@ -1186,10 +1189,18 @@ function RoomDetailContent({
                   {queue.length === 0 ? (
                     <p>No songs queued yet.</p>
                   ) : (
-                    <ol className="room-participants">
+                    <ol className="room-queue">
                       {queue.map((item, index) => (
-                        <li key={item.id}>
-                          <span>{index + 1}. {item.song.title}</span>
+                        <li key={item.id} className="room-queue-item">
+                          <span className="room-queue-number" aria-hidden="true">{index + 1}</span>
+                          <span className="room-queue-text">
+                            <strong><RoomSongLink song={item.song} /></strong>
+                            {item.requested_by && (
+                              <small>
+                                added by <RoomUserLink user={item.requested_by} userId={userId} />
+                              </small>
+                            )}
+                          </span>
                         </li>
                       ))}
                     </ol>

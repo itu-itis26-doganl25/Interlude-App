@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChatMessage, RoomSong } from './api';
 import { DialogShell } from '../playlists/PlaylistDialogs';
+import { RoomSongLink, RoomUserLink } from './RoomLinks';
 import { SongRequestLibrary } from './SongRequestLibrary';
 
 interface SongRequestsPanelProps {
@@ -125,8 +126,15 @@ export function SongRequestsPanel({
         {items.map((request) => (
           <li key={request.id}>
             <div className="song-request-info">
-              <strong>{request.song?.title ?? 'Unavailable song'}</strong>
-              <p>Requested by {request.author?.username ?? 'Unknown user'}</p>
+              <strong>
+                {request.song ? <RoomSongLink song={request.song} /> : 'Unavailable song'}
+              </strong>
+              <p>
+                Requested by{' '}
+                {request.author
+                  ? <RoomUserLink user={request.author} userId={null} />
+                  : 'Unknown user'}
+              </p>
               <span className="room-label">
                 {request.request_status === 'queued'
                   ? 'Queued'

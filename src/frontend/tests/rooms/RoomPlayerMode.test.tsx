@@ -2,7 +2,14 @@
 // room's song with only the volume under your control, and goes back to
 // normal when you leave.
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as rtlRender,
+  screen,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PlayerContext } from '../../src/features/player/PlayerContext';
@@ -11,6 +18,9 @@ import { PlayerControls } from '../../src/features/player/PlayerControls';
 import { RoomNowPlaying } from '../../src/features/rooms/RoomNowPlaying';
 import { roomPlayback } from '../../src/features/rooms/roomPlayback';
 import { useRoomMedia } from '../../src/features/rooms/useRoomMedia';
+
+// People and songs are links now, so everything renders inside a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../src/features/rooms/useRoomMedia', () => ({ useRoomMedia: vi.fn() }));
 

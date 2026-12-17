@@ -8,6 +8,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 
 import { MemoryRouter } from 'react-router-dom';
@@ -320,9 +321,11 @@ describe('Room UI integration (WBS-9.2)', () => {
       }),
     ).toBeInTheDocument();
 
+    // The host's name links to their profile, in the header and the list.
     expect(
-      screen.getByText('host-user'),
-    ).toBeInTheDocument();
+      within(screen.getByRole('list', { name: 'Participants' }))
+        .getByRole('link', { name: 'host-user' }),
+    ).toHaveAttribute('href', '/users/1');
 
     expect(
       screen.getByText('Host'),

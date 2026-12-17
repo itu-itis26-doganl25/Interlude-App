@@ -1,11 +1,20 @@
 // The chat follows new messages by scrolling its own list, never the page.
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render as rtlRender,
+  screen,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { ChatMessage } from '../../src/features/rooms/api';
 import { RoomChat } from '../../src/features/rooms/RoomChat';
 import type { PendingChatMessage } from '../../src/features/rooms/RoomChat';
+
+// People and songs are links now, so everything renders inside a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 const author = { id: 9, username: 'mert' };
 
@@ -162,5 +171,21 @@ describe('Go to the latest message', () => {
     fireEvent.click(jump);
     expect(log.scrollTop).toBe(1000);
     expect(screen.queryByRole('button', { name: /latest/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Links in the chat', () => {
+  it("link the author's name and a requested song", () => {
+    const request = {
+      ...message(2),
+      kind: 'request',
+      text: '',
+      song: { id: 4, title: 'Midnight' },
+      request_status: 'pending',
+    } as ChatMessage;
+    render(chat([message(1), request]));
+
+    expect(screen.getAllByRole('link', { name: 'mert' })[0]).toHaveAttribute('href', '/users/9');
+    expect(screen.getByRole('link', { name: 'Midnight' })).toHaveAttribute('href', '/tracks/4');
   });
 });

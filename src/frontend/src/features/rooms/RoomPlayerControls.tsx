@@ -2,6 +2,7 @@
 // progress, read only; volume and mute are the listener's own.
 
 import { Icon } from '../../components/Icon';
+import { RoomSongLink } from './RoomLinks';
 import { formatPlaybackTime } from './roomMediaConnection';
 import { roomPlayback, useRoomVolume } from './roomPlayback';
 import type { RoomPlayback } from './roomPlayback';
@@ -26,7 +27,7 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
         </span>
 
         <div className="player-message">
-          <strong>{song?.title ?? 'Nothing playing in the room'}</strong>
+          <strong>{song ? <RoomSongLink song={song} /> : 'Nothing playing in the room'}</strong>
           <span>Playing in {room.roomName}</span>
         </div>
       </div>

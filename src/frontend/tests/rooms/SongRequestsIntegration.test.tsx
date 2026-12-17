@@ -247,8 +247,9 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 
     const reopened = await openPanel();
 
-    expect(within(reopened).getByText('Requested by listener'))
-      .toBeInTheDocument();
+    expect(reopened).toHaveTextContent('Requested by listener');
+    expect(within(reopened).getByRole('link', { name: 'listener' }))
+      .toHaveAttribute('href', '/users/7');
 
     expect(within(reopened).queryByRole('button', { name: 'Approve' }))
       .not.toBeInTheDocument();
@@ -275,8 +276,7 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 
     expect(await within(panel).findByText('Queued')).toBeInTheDocument();
 
-    expect(within(queuePanel()).getByText('1. Test Song'))
-      .toBeInTheDocument();
+    expect(within(queuePanel()).getByRole('link', { name: 'Test Song' })).toBeInTheDocument();
 
     expect(within(panel).queryByRole('button', { name: 'Approve' }))
       .not.toBeInTheDocument();
@@ -336,7 +336,12 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
     socket.emit('queue.changed', {
       queue: [{ ...queueItem, requested_by: hostRoom.host }],
     });
-    expect(await within(queuePanel()).findByText('1. Test Song')).toBeInTheDocument();
+    const queued = await within(queuePanel()).findByRole('listitem');
+    expect(queued).toHaveTextContent('Test Song');
+    expect(queued).toHaveTextContent('added by listener');
+    expect(queued).toHaveTextContent('Up next');
+    expect(within(queuePanel()).getByRole('link', { name: 'Test Song' }))
+      .toHaveAttribute('href', `/tracks/${song.id}`);
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'Song requests' })).not.toBeInTheDocument();
     });
@@ -542,8 +547,7 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
   it('restores the authoritative queue after reconnecting', async () => {
     const socket = await inRoom(room, [], [queueItem]);
 
-    expect(within(queuePanel()).getByText('1. Test Song'))
-      .toBeInTheDocument();
+    expect(within(queuePanel()).getByRole('link', { name: 'Test Song' })).toBeInTheDocument();
 
     socket.serverClose(1006);
 
@@ -567,8 +571,7 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
     expect(within(queuePanel()).getByText('No songs queued yet.'))
       .toBeInTheDocument();
 
-    expect(within(queuePanel()).queryByText('1. Test Song'))
-      .not.toBeInTheDocument();
+    expect(within(queuePanel()).queryByRole('link', { name: 'Test Song' })).not.toBeInTheDocument();
   });
 
   it('restores pending requests outside recent chat without duplicates', async () => {
