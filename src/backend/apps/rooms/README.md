@@ -269,6 +269,11 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
   message says "mert was removed by the host" or "mert was banned by the host".
 - Their sockets get `room.removed {"banned": false|true}` and close with 4403.
   Everyone else gets `participant.left {user, reason: "kicked"|"banned"}`.
+- They lose the room audio too: Django sends `{"action": "remove", "user": "<id>"}`
+  to the media server, which closes their WebRTC connections and refuses media
+  tokens issued to them before that moment. They cannot get a new one
+  (`/media-token/` is for participants). If the media server is down the
+  removal still happens and is logged; an old token expires within 2 minutes.
 - A kicked user may join again. A banned one is stored in `RoomBan` and every
   join is refused with **403 `room_banned`**, even with the invite and even in
   rooms where the host approves joiners (no join request is made). The ban is

@@ -47,7 +47,10 @@ screen. `RoomDetailPage` owns the socket and the chat state:
   the message box until you press × (or Escape), and messages are sent as
   `chat.whisper {to, text, client_id}`. Whispers are dashed, italic bubbles
   ("You whisper to X" / "X whispers to you", with Reply). If that person
-  leaves, whispering stops; on `not_found` the text goes back into the box.
+  leaves, the bar turns into "X left the room" and nothing is sent (the draft
+  stays) until you press × yourself, so a private draft never goes to everyone;
+  if they come back you can whisper again. On `not_found` the text goes back
+  into the box.
 - Kick sends `participant.kick`; Ban asks first, then sends `participant.ban`.
   The list updates from `participant.left`.
 - If you are removed, `room.removed` then close 4403 shows "The host removed
