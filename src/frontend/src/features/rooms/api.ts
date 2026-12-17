@@ -15,6 +15,8 @@ export interface RoomSong {
 export interface RoomParticipant {
   user: RoomUser;
   joined_at: string;
+  /** The host made them a co-host: they control the music too. */
+  is_cohost?: boolean;
 }
 
 export interface Room {
@@ -106,16 +108,24 @@ export const roomsApi = {
   leave: (id: string | number) =>
     api.post<void>(`rooms/${id}/leave/`),
 
+  /** A fresh media server token for the room's audio (participants only). */
+  mediaToken: (id: string | number) =>
+    api.post<MediaAccess>(`rooms/${id}/media-token/`),
+
   /** Older chat messages, newest first (WBS-10.2). */
   messages: (id: string | number, before?: number) =>
     api.get<ChatHistory>(`rooms/${id}/messages/`, { query: { before } }),
 };
 
-/** A chat message (WBS-10.2). `author` is null for system lines. */
+/**
+ * A chat message (WBS-10.2). `author` is null for system lines; whispers
+ * (WBS-10.5) have a `recipient` and only reach their two parties.
+ */
 export interface ChatMessage {
   id: number;
-  kind: 'text' | 'system' | 'request';
+  kind: 'text' | 'system' | 'request' | 'whisper';
   author: RoomUser | null;
+  recipient?: RoomUser | null;
   text: string;
   song: RoomSong | null;
   request_status: 'pending' | 'queued' | 'rejected' | null;
@@ -138,7 +148,16 @@ export interface JoinRequest {
   created_at: string;
 }
 
+export interface QueuedSong {
+  id: number;
+  song: RoomSong;
+  requested_by: RoomUser | null;
+  added_at: string;
+}
+
 export interface RoomSnapshot extends RoomDetail {
+  queue?: QueuedSong[];
   pending_requests?: JoinRequest[];
+  pending_song_requests?: ChatMessage[];
   recent_messages?: ChatMessage[];
 }

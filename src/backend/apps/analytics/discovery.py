@@ -14,7 +14,7 @@ from django.db.models import Count, IntegerField, Max, OuterRef, Q, QuerySet, Su
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from apps.catalogue.models import Album, Song, SongLike
+from apps.catalogue.models import Album, Genre, Song, SongLike
 from apps.rooms.models import Room
 
 from .models import ListeningEvent
@@ -25,6 +25,8 @@ TRENDING_LIMIT = 10  # Project Plan v4, WBS-7.3: "top 10"
 TRENDING_WINDOW = timedelta(days=7)  # FR-56: "the last 7 days"
 BROWSE_ROOMS_LIMIT = 10  # Efe's decision (6 Dec); Plan v4 WBS-7.3 leaves it open
 NEW_RELEASES_LIMIT = 10  # Efe's decision (6 Dec); FR-22 leaves it open
+POPULAR_GENRES_LIMIT = 12  # fills the search page's genre grid (4 x 3)
+POPULAR_GENRES_WINDOW = timedelta(days=30)  # longer than trending: genres need more plays
 
 
 def recently_played(user: AbstractBaseUser, limit: int = RECENTLY_PLAYED_LIMIT) -> list[Song]:
@@ -65,6 +67,31 @@ def trending(limit: int = TRENDING_LIMIT) -> list[Song]:
         )
         .filter(weekly_plays__gt=0)
         .order_by("-weekly_plays", "-like_total", "id")[:limit]
+    )
+
+
+def popular_genres(limit: int = POPULAR_GENRES_LIMIT) -> list[Genre]:
+    """
+    Genres with published songs, most played first: counted plays (FR-36 rule) of
+    their published songs in the last 30 days, then how many published songs they
+    have, then by name. Genres with no published song are left out, so every one
+    leads somewhere. Each genre carries `plays` and `song_count`.
+    """
+    since = timezone.now() - POPULAR_GENRES_WINDOW
+    published = Q(songs__is_published=True)
+    return list(
+        Genre.objects.filter(published)
+        .annotate(
+            plays=Count(
+                "songs__listening_events",
+                filter=published
+                & Q(songs__listening_events__created_at__gte=since)
+                & counted_play("songs__listening_events__"),
+                distinct=True,
+            ),
+            song_count=Count("songs", filter=published, distinct=True),
+        )
+        .order_by("-plays", "-song_count", "name")[:limit]
     )
 
 

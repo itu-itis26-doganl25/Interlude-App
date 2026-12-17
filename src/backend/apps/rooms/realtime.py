@@ -16,6 +16,7 @@ from .serializers import (
     JoinRequestSerializer,
     RoomUserSerializer,
     playback_state,
+    queue_state,
 )
 
 
@@ -51,12 +52,23 @@ def participant_joined(room_id: int, participant) -> None:
     })
 
 
-def participant_left(room_id: int, user, *, new_host=None, closed=False) -> None:
+def participant_left(room_id: int, user, *, new_host=None, closed=False, reason=None) -> None:
+    """reason: None when they left, "kicked" or "banned" when the host removed them."""
     _send(group_name(room_id), {
         "type": "room.left",
         "user": user_ref(user),
         "new_host": user_ref(new_host) if new_host else None,
         "closed": closed,
+        "reason": reason,
+    })
+
+
+def cohost_changed(room_id: int, user, is_cohost: bool) -> None:
+    """The host made someone a co-host, or took it back."""
+    _send(group_name(room_id), {
+        "type": "room.cohost",
+        "user": user_ref(user),
+        "is_cohost": is_cohost,
     })
 
 
@@ -101,3 +113,28 @@ def chat_message(room_id: int, message, *, client_id=None, sender=None) -> None:
         "client_id": client_id,
         "sender": sender,
     })
+
+
+def whisper(room_id: int, message, *, client_id=None, sender=None) -> None:
+    """A whisper (WBS-10.5): only its author's and recipient's sockets get it."""
+    event = {
+        "type": "room.chat",
+        "message": dict(ChatMessageSerializer(message).data),
+        "client_id": client_id,
+        "sender": sender,
+    }
+    for user_id in (message.author_id, message.recipient_id):
+        _send(user_group_name(room_id, user_id), event)
+
+
+def song_request_updated(room_id: int, request) -> None:
+    """The host approved or rejected a song request (WBS-9.6)."""
+    _send(group_name(room_id), {
+        "type": "room.song_request",
+        "message": dict(ChatMessageSerializer(request).data),
+    })
+
+
+def queue_changed(room_id: int) -> None:
+    """The room queue changed (WBS-9.6); everyone gets the whole queue."""
+    _send(group_name(room_id), {"type": "room.queue", "queue": queue_state(room_id)})

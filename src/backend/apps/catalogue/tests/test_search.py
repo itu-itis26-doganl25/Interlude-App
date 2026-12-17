@@ -115,6 +115,25 @@ class TestSongFilters:
 # Sorting and pagination
 # --------------------------------------------------------------------------
 class TestOrderingAndPagination:
+    def test_search_lists_titles_starting_with_it_first(self, api_client, musician, other_musician):
+        song(musician, "Bored")              # contains "re"
+        song(musician, "Remedy")             # starts with "re"
+        rebirth = Album.objects.create(title="Rebirth", artist=other_musician)
+        song(other_musician, "Alone", album=rebirth)  # only the album matches
+        song(musician, "Red Lights")         # starts with "re"
+        song(musician, "Free")               # contains "re"
+        # Starts with, then contains, then other matches (album); A-Z within each.
+        assert titles(api_client.get(SONGS, {"search": "re", "ordering": "title"})) == [
+            "Red Lights", "Remedy", "Bored", "Free", "Alone",
+        ]
+
+    def test_search_ranking_keeps_the_chosen_order_within_each_group(self, api_client, musician):
+        song(musician, "Rest")
+        song(musician, "Restless")
+        song(musician, "Fresh")
+        # Default newest first, still after the ranking.
+        assert titles(api_client.get(SONGS, {"search": "re"})) == ["Restless", "Rest", "Fresh"]
+
     def test_default_order_is_newest_first(self, api_client, catalogue):
         assert titles(api_client.get(SONGS)) == ["Sunrise", "Red Lights", "Blue Hour"]
 
@@ -124,6 +143,27 @@ class TestOrderingAndPagination:
         ]
         assert titles(api_client.get(SONGS, {"ordering": "-title"})) == [
             "Sunrise", "Red Lights", "Blue Hour",
+        ]
+
+    def test_order_by_popularity_counts_plays_like_trending(self, api_client, catalogue, listener):
+        from apps.analytics.models import ListeningEvent
+
+        kind = ListeningEvent.EventType
+
+        def plays(song, *events):
+            for event_type, seconds in events:
+                ListeningEvent.objects.create(
+                    user=listener, song=song, event_type=event_type, position_seconds=seconds
+                )
+
+        plays(catalogue["blue"], (kind.COMPLETE, 200), (kind.COMPLETE, 200))
+        # A skip after 30 s counts; a quick skip and a bare "play" start do not.
+        plays(catalogue["sun"], (kind.SKIP, 45), (kind.SKIP, 5), (kind.PLAY, 0), (kind.PLAY, 0))
+        plays(catalogue["draft"], *[(kind.COMPLETE, 200)] * 5)  # unpublished: never listed
+
+        # Red Lights has no plays; equal counts fall back to newest first.
+        assert titles(api_client.get(SONGS, {"ordering": "-play_count"})) == [
+            "Blue Hour", "Sunrise", "Red Lights",
         ]
 
     def test_unknown_ordering_field_is_ignored(self, api_client, catalogue):

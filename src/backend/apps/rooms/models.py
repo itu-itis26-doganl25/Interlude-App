@@ -26,9 +26,14 @@ class Room(models.Model):
     invite_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
     # Private rooms only: off means the host approves each joiner (FR-65).
     auto_approve = models.BooleanField(default=True)
-    # The host's song and whether it is playing (WBS-11.2). The position lives
-    # on the media server, which streams the audio.
+    # The host's song and whether it is playing (WBS-11.2). The exact position
+    # lives on the media server, which streams the audio. Django keeps where the
+    # song was (position_seconds) and since when it plays from there
+    # (playing_since), so it can pick the song up again if the media server
+    # restarts and forgets it.
     is_playing = models.BooleanField(default=False)
+    position_seconds = models.FloatField(default=0)
+    playing_since = models.DateTimeField(null=True, blank=True)
     # Closed rooms are kept (not deleted) so listening events can still point at them.
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -49,6 +54,10 @@ class RoomParticipant(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_memberships"
     )
     joined_at = models.DateTimeField(auto_now_add=True)
+    is_cohost = models.BooleanField(
+        default=False,
+        help_text="The host made them a co-host: they control the music too.",
+    )
 
     class Meta:
         # Join order decides who becomes host when the host leaves (FR-28).
@@ -113,6 +122,7 @@ class ChatMessage(models.Model):
         TEXT = "text"
         SYSTEM = "system"
         REQUEST = "request"
+        WHISPER = "whisper"  # WBS-10.5: seen only by author and recipient
 
     MAX_LENGTH = 500
 
@@ -127,11 +137,64 @@ class ChatMessage(models.Model):
         "catalogue.Song", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )  # requests only (WBS-9.6)
     request_status = models.CharField(max_length=10, blank=True, default="")  # WBS-9.6
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="room_whispers",
+    )  # whispers only (WBS-10.5)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["id"]
         indexes = [models.Index(fields=["room", "-id"], name="rooms_chat_room_recent")]
+        constraints = [
+            # One pending request per user and song in a room (WBS-9.6).
+            models.UniqueConstraint(
+                fields=["room", "author", "song"],
+                condition=models.Q(kind="request", request_status="pending"),
+                name="rooms_one_pending_request",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.kind} in {self.room}: {self.text[:40]}"
+
+
+class RoomBan(models.Model):
+    """A user the host banned from a room (WBS-10.5, FR-62); they cannot join it again."""
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="bans")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_bans"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["room", "user"], name="rooms_unique_ban"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} banned from {self.room}"
+
+
+class QueuedSong(models.Model):
+    """
+    A song waiting to be played in a room (WBS-9.6, FR-58). Approving a song request adds
+    it at the end; playback takes songs from the front (song_requests.next_in_queue).
+    The host can reorder the queue (song_requests.move_in_queue); `position` keeps it.
+    """
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="queue")
+    song = models.ForeignKey("catalogue.Song", on_delete=models.CASCADE, related_name="+")
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+    position = models.PositiveIntegerField(default=0, help_text="Order in the queue, front first.")
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.song} queued in {self.room}"

@@ -112,6 +112,17 @@ class TestSections:
         # listener1@example.com: "example" is only in the email
         assert search(api_client, "example")["users"]["count"] == 0
 
+    def test_users_and_artists_are_found_by_display_name(self, api_client, listener, musician):
+        User.objects.filter(pk=listener.pk).update(display_name="Ada Lovelace")
+        User.objects.filter(pk=musician.pk).update(display_name="The Blue Band")
+        assert names(search(api_client, "lovelace")["users"], "username") == ["listener1"]
+        assert names(search(api_client, "blue band")["artists"], "username") == ["artist1"]
+
+    def test_every_word_can_match_a_different_field(self, api_client, listener):
+        # "ada" is in the display name, "listener" in the username
+        User.objects.filter(pk=listener.pk).update(display_name="Ada")
+        assert search(api_client, "ada listener")["users"]["count"] == 1
+
     def test_deactivated_accounts_are_hidden(self, api_client, catalogue, listener, musician):
         User.objects.filter(pk__in=[listener.pk, musician.pk]).update(is_active=False)
         assert search(api_client, "listener1")["users"]["count"] == 0

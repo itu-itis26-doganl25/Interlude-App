@@ -13,6 +13,8 @@ export type IconName =
   | 'headphones'
   | 'disc'
   | 'play'
+  | 'pause'
+  | 'skip-next'
   | 'queue'
   | 'playlist-add'
   | 'bookmark'
@@ -38,6 +40,8 @@ const shapes: Record<IconName, ReactNode> = {
   headphones: <><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13h3v7H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 1-2Zm16 0h-3v7h2a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-2Z" /></>,
   disc: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" /><path d="M6 6c1-1 3-2 5-2" /></>,
   play: <><path d="M8 5v14l11-7z" /></>,
+  pause: <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></>,
+  'skip-next': <><path d="M5 5v14l10-7z" /><path d="M19 5v14" /></>,
   queue: <><path d="M4 6h12M4 11h12M4 16h7" /><path d="m15 14 5 3-5 3z" /></>,
   'playlist-add': <><path d="M4 6h11M4 11h11M4 16h7" /><path d="M18 13v7m-3.5-3.5h7" /></>,
   bookmark: <><path d="M6 3h12v18l-6-4-6 4z" /></>,

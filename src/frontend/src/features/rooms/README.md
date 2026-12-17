@@ -36,8 +36,27 @@ screen. `RoomDetailPage` owns the socket and the chat state:
   the text goes back into the box with a notice.
 - The host's join requests are cards in the chat (Approve / Decline), in time
   order with the messages.
-- Not yet: whispers (WBS-10.5) and approving song requests (WBS-9.6); requests
-  only show their status.
+- Song requests show their status in the chat; the host approves them in
+  `SongRequestsPanel`.
+
+## Whispers, kick and ban (WBS-10.5)
+
+- Each participant row (except yours) has a "⋯" button that opens Whisper,
+  and for the host Kick and Ban.
+- Whisper sets who the next messages go to: a "Whispering to X" bar sits above
+  the message box until you press × (or Escape), and messages are sent as
+  `chat.whisper {to, text, client_id}`. Whispers are dashed, italic bubbles
+  ("You whisper to X" / "X whispers to you", with Reply). If that person
+  leaves, the bar turns into "X left the room" and nothing is sent (the draft
+  stays) until you press × yourself, so a private draft never goes to everyone;
+  if they come back you can whisper again. On `not_found` the text goes back
+  into the box.
+- Kick sends `participant.kick`; Ban asks first, then sends `participant.ban`.
+  The list updates from `participant.left`.
+- If you are removed, `room.removed` then close 4403 shows "The host removed
+  you from this room." / "The host banned you from this room." A refused join
+  (`room_banned`) shows "The host has banned you from this room."
+- Tests: `tests/rooms/RoomModeration.test.tsx`.
 
 ## Buttons
 
@@ -60,23 +79,44 @@ description). Run with `npm test` in `src/frontend`.
 
 ## Song Requests UI (WBS-9.7)
 
-The SongRequestsPanel provides:
+The SongRequestsPanel supports:
 
 - Catalogue-backed song search and selection.
-- Song request submission interface.
-- Request status display from loaded room chat messages.
-- Host-only approval and rejection controls.
+- Song request submission by room participants.
+- Host-only approval and rejection.
+- Real-time pending, queued and rejected statuses.
+- Live room queue updates.
 - Loading, empty, error and disconnected states.
-- Callback-based integration with the song request workflow.
 
-### Backend dependency
+### WebSocket integration
 
-WBS-9.6 is required for request submission, host decisions,
-real-time request status updates and room queue integration.
+| Event | Purpose |
+|---|---|
+| `song_request.create` | Submit a song request |
+| `song_request.approve` | Approve a pending request |
+| `song_request.reject` | Reject a pending request |
+| `chat.message` | Receive a new song request |
+| `song_request.updated` | Update the request status |
+| `queue.changed` | Update the room queue |
+| `room.snapshot` | Restore room, queue and all `pending_song_requests`, including requests outside recent chat |
 
-Until the backend contract is available, catalogue browsing remains
-functional, while unsupported request actions are disabled.
-No mock requests are submitted in the deployed application.
+Submission and moderation actions wait for server confirmation.
+Backend errors, connection failures and confirmation timeouts are handled.
 
-The current panel displays requests from loaded chat messages;
-it does not represent a complete server-side pending request list.
+### Testing
+
+- `SongRequestsPanel.test.tsx`: UI behavior and interaction.
+- `SongRequestsIntegration.test.tsx`: WebSocket integration, authorization
+  controls, status updates, queue synchronization, errors and reconnection.
+
+### Remaining validation
+
+Manual end-to-end host and listener testing is required before closing WBS-9.7.
+
+### Song request picker
+
+The room shows a compact request summary and opens a responsive modal for catalogue
+search, liked songs, owned playlists and saved playlists. Library sources are
+paginated and unpublished/unplayable songs are not offered for requests.
+Pending requests and decision history are displayed separately. Participants and
+the room queue scroll independently without compressing the request controls.

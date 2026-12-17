@@ -66,13 +66,39 @@ afterEach(() => {
 });
 
 describe('Search page (WBS-7.2)', () => {
-  it('asks for a search when there is no query, without calling the API', () => {
-    const mock = mockSearch(() => json(overview({})));
+  it('shows popular genres when there is no query, without searching', async () => {
+    const mock = mockSearch(() => json([
+      { name: 'Rock', song_count: 4 },
+      { name: 'Jazz', song_count: 1 },
+    ]));
     openAt('/search');
 
     expect(screen.getByRole('heading', { name: 'Search music', level: 1 })).toBeInTheDocument();
-    expect(screen.getByText(/Use the search bar above to find songs/)).toBeInTheDocument();
-    expect(mock).not.toHaveBeenCalled();
+    const grid = await screen.findByRole('region', { name: 'Popular genres' });
+    const tiles = within(grid).getAllByRole('link');
+    expect(tiles.map((tile) => tile.textContent)).toEqual(['Rock4 songs', 'Jazz1 song']);
+    expect(screen.queryByText(/Use the search bar above to find songs/)).not.toBeInTheDocument();
+    expect(calls(mock).map((url) => url.pathname)).toEqual(['/api/analytics/popular-genres/']);
+  });
+
+  it('opens the catalogue filtered by a genre', async () => {
+    mockSearch(() => json([{ name: 'Hip-Hop & Rap', song_count: 2 }]));
+    openAt('/search');
+
+    fireEvent.click(await screen.findByRole('link', { name: /Hip-Hop & Rap/ }));
+
+    expect(location()).toBe('/catalogue?genre=Hip-Hop+%26+Rap');
+  });
+
+  it.each([
+    ['there are no genres yet', () => json([])],
+    ['the genres fail to load', () => json({ detail: 'boom' }, 500)],
+  ])('only shows the hint when %s', async (_case, respond) => {
+    mockSearch(respond);
+    openAt('/search');
+
+    expect(await screen.findByText(/Use the search bar above to find songs/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Popular genres' })).not.toBeInTheDocument();
   });
 
   it('shows every section with results, in page order, with links', async () => {
@@ -117,6 +143,31 @@ describe('Search page (WBS-7.2)', () => {
     expect(call.searchParams.get('q')).toBe('rad');
     expect(call.searchParams.get('limit')).toBe('5');
     expect(call.searchParams.has('type')).toBe(false);
+  });
+
+  it('shows people with their display name, @username and picture', async () => {
+    mockSearch(() => json(overview({
+      artists: { count: 1, results: [{
+        id: 5, username: 'radiohead', display_name: 'Radiohead', avatar_url: 'https://cdn.test/r.jpg',
+        role: 'musician', is_following: false, song_count: 1,
+      }] },
+      users: { count: 1, results: [{
+        id: 12, username: 'radfan', display_name: 'Rad Fan', avatar_url: null,
+        role: 'listener', is_following: true,
+      }] },
+    })));
+    const { container } = openAt('/search?q=rad');
+
+    const artists = await screen.findByRole('region', { name: 'Artists' });
+    expect(within(artists).getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/musicians/5');
+    expect(artists).toHaveTextContent('@radiohead · Artist · 1 song');
+    expect(artists.querySelector('img.avatar')).toHaveAttribute('src', 'https://cdn.test/r.jpg');
+
+    const people = screen.getByRole('region', { name: 'People' });
+    expect(within(people).getByRole('link', { name: 'Rad Fan' })).toHaveAttribute('href', '/users/12');
+    expect(people).toHaveTextContent('@radfan · Listener');
+    expect(people.querySelector('.avatar-initials')).toHaveTextContent('RF'); // no picture
+    expect(container.querySelector('.cat-person .cat-avatar')).toBeNull(); // no generic icons for people
   });
 
   it('leaves out empty sections', async () => {

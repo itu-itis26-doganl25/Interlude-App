@@ -182,9 +182,11 @@ describe('Follow button in search results', () => {
   it('keeps the name links and the details of the rows', async () => {
     openSearch();
 
-    expect(await screen.findByRole('link', { name: 'radfan' })).toHaveAttribute('href', '/users/12');
+    // The display name is the link; without one, the username (WBS-4.7)
+    expect(await screen.findByRole('link', { name: 'Rad Fan' })).toHaveAttribute('href', '/users/12');
     expect(screen.getByRole('link', { name: 'radiohead' })).toHaveAttribute('href', '/musicians/5');
-    expect(screen.getByText('Artist · 4 songs')).toBeInTheDocument();
+    expect(screen.getByText('@radfan · Listener')).toBeInTheDocument();
+    expect(screen.getByText('@radiohead · Artist · 4 songs')).toBeInTheDocument();
   });
 
   it('follows a person from the results', async () => {

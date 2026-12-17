@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.catalogue.models import Song
 
-from .models import ChatMessage, JoinRequest, Room, RoomParticipant
+from .models import ChatMessage, JoinRequest, QueuedSong, Room, RoomParticipant
 
 
 class RoomUserSerializer(serializers.ModelSerializer):
@@ -27,7 +27,7 @@ class ParticipantSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RoomParticipant
-        fields = ["user", "joined_at"]
+        fields = ["user", "joined_at", "is_cohost"]
         read_only_fields = fields
 
 
@@ -128,10 +128,13 @@ class ChatMessageSerializer(serializers.ModelSerializer):
     author = RoomUserSerializer(read_only=True, allow_null=True)
     song = RoomSongSerializer(read_only=True, allow_null=True)
     request_status = serializers.SerializerMethodField()
+    recipient = RoomUserSerializer(read_only=True, allow_null=True)  # whispers only (WBS-10.5)
 
     class Meta:
         model = ChatMessage
-        fields = ["id", "kind", "author", "text", "song", "request_status", "created_at"]
+        fields = [
+            "id", "kind", "author", "recipient", "text", "song", "request_status", "created_at",
+        ]
         read_only_fields = fields
 
     def get_request_status(self, message) -> str | None:
@@ -143,3 +146,24 @@ class ChatHistorySerializer(serializers.Serializer):
 
     results = ChatMessageSerializer(many=True)
     next_before = serializers.IntegerField(allow_null=True)
+
+
+class QueuedSongSerializer(serializers.ModelSerializer):
+    """A song waiting in a room's queue (WBS-9.6)."""
+
+    song = RoomSongSerializer(read_only=True)
+    requested_by = RoomUserSerializer(read_only=True, allow_null=True)
+
+    class Meta:
+        model = QueuedSong
+        fields = ["id", "song", "requested_by", "added_at"]
+        read_only_fields = fields
+
+
+def queue_state(room_id: int) -> list[dict]:
+    """The room's queue as clients see it; songs unpublished meanwhile are left out."""
+    items = (
+        QueuedSong.objects.filter(room_id=room_id, song__is_published=True)
+        .select_related("song", "requested_by")
+    )
+    return [dict(item) for item in QueuedSongSerializer(items, many=True).data]

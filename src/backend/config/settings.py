@@ -187,6 +187,9 @@ MEDIA_TOKEN_TTL_SECONDS = env("MEDIA_TOKEN_TTL_SECONDS")
 # (e.g. inside the Azure network); otherwise MEDIA_SERVER_URL is used.
 MEDIA_SERVER_INTERNAL_URL = env("MEDIA_SERVER_INTERNAL_URL")
 MEDIA_CONTROL_TIMEOUT_SECONDS = env("MEDIA_CONTROL_TIMEOUT_SECONDS")
+# Kick / ban (WBS-10.5): waits between retries when telling the media server to
+# drop a removed user's audio (first try is immediate). ~15 s in all.
+MEDIA_REMOVE_RETRY_SECONDS = (1, 2, 4, 8)
 # Where the media server can download audio stored on this server's disk (local
 # development). With Azure Blob Storage, stream URLs are absolute already.
 BACKEND_BASE_URL = env("BACKEND_BASE_URL")

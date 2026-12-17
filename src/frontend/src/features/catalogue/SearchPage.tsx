@@ -7,10 +7,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/Icon';
+import { Avatar } from '../profiles/Avatar';
 import { FollowButton } from '../profiles/FollowButton';
+import { PopularGenres } from './PopularGenres';
 import { catalogueApi, PAGE_SIZE } from './api';
 import type {
-  AlbumResult, ArtistResult, RoomResult, SearchResponse, SearchType, SongResult, UserResult,
+  AlbumResult, ArtistResult, PersonFields, RoomResult, SearchResponse, SearchType, SongResult,
+  UserResult,
 } from './api';
 import {
   AlbumCard, EmptyState, ErrorState, LoadingState, Pager, SongList, SongRow,
@@ -58,7 +61,7 @@ export function SearchPage() {
       <h1 className="cat-visually-hidden">Search music</h1>
 
       {!query ? (
-        <EmptyState>Use the search bar above to find songs, albums, artists, live rooms and people.</EmptyState>
+        <PopularGenres />
       ) : section ? (
         <OneSection query={query} section={section} page={page}
           onPage={(n) => setParams((current) => {
@@ -168,8 +171,9 @@ function Results({ type, results }: { type: SearchType; results: unknown[] }) {
       return (
         <PersonList label="Artists">
           {(results as ArtistResult[]).map((artist) => (
-            <Person key={artist.id} icon="music" to={links.musician(String(artist.id))} name={artist.username}
-              detail={`Artist · ${artist.song_count} ${artist.song_count === 1 ? 'song' : 'songs'}`}
+            <Person key={artist.id} person={artist} to={links.musician(String(artist.id))}
+              name={artist.display_name || artist.username}
+              detail={`@${artist.username} · Artist · ${artist.song_count} ${artist.song_count === 1 ? 'song' : 'songs'}`}
               action={<FollowButton userId={artist.id} name={artist.display_name || artist.username}
                 following={artist.is_following ?? false} />} />
           ))}
@@ -179,7 +183,8 @@ function Results({ type, results }: { type: SearchType; results: unknown[] }) {
       return (
         <PersonList label="People">
           {(results as UserResult[]).map((user) => (
-            <Person key={user.id} icon="user" to={links.user(String(user.id))} name={user.username} detail="Listener"
+            <Person key={user.id} person={user} to={links.user(String(user.id))}
+              name={user.display_name || user.username} detail={`@${user.username} · Listener`}
               action={<FollowButton userId={user.id} name={user.display_name || user.username}
                 following={user.is_following ?? false} />} />
           ))}
@@ -205,8 +210,10 @@ function PersonList({ label, children }: { label: string; children: ReactNode })
   return <ul className="cat-person-list" aria-label={label}>{children}</ul>;
 }
 
-function Person({ icon, to, name, detail, action }: {
-  icon: IconName;
+/** People show their picture (or initials, as on profiles, WBS-4.7); rooms show an icon. */
+function Person({ icon, person, to, name, detail, action }: {
+  icon?: IconName;
+  person?: PersonFields & { username: string };
   to: string;
   name: string;
   detail: string;
@@ -214,7 +221,15 @@ function Person({ icon, to, name, detail, action }: {
 }) {
   return (
     <li className="cat-person">
-      <span className="cat-avatar" aria-hidden="true"><Icon name={icon} width="18" height="18" /></span>
+      {person ? (
+        <Avatar person={{
+          username: person.username,
+          display_name: person.display_name ?? '',
+          avatar_url: person.avatar_url ?? null,
+        }} />
+      ) : (
+        <span className="cat-avatar" aria-hidden="true"><Icon name={icon ?? 'user'} width="18" height="18" /></span>
+      )}
       <span className="cat-person-main">
         <Link className="cat-song-title" to={to}>{name}</Link>
         <span className="cat-muted">{detail}</span>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { Person } from './api';
+import './profiles.css'; // the .avatar styles, also when used outside the profile pages
 
 type AvatarProps = {
   person: Pick<Person, 'display_name' | 'username' | 'avatar_url'>;

@@ -1,0 +1,55 @@
+/* Copyright reports (WBS-3.3): the report form and the admin report list. */
+
+.report-form { display: flex; flex-direction: column; gap: 18px; max-width: 620px; }
+.report-form .auth-field label {
+  color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase;
+}
+.report-form select,
+.report-form textarea {
+  min-width: 0; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid rgba(226, 212, 255, .12); background: #1a1828; color: #eee9fb; font: inherit; font-size: 13px;
+}
+.report-form select { height: 42px; }
+.report-form textarea { line-height: 1.6; resize: vertical; }
+.report-form select:focus,
+.report-form textarea:focus { border-color: #9b87d8; outline: none; }
+.report-form [aria-invalid='true'] { border-color: #f2afbe; }
+.report-count { align-self: flex-end; color: var(--muted); font-size: 11px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.report-sent { max-width: 620px; padding: 22px; border: 1px solid var(--border); border-radius: 14px; }
+.report-sent h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -.02em; }
+.report-sent p { margin: 0 0 18px; color: #aaa5bd; font-size: 14px; line-height: 1.7; }
+
+.report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+.report-tab {
+  padding: 8px 16px; border-radius: 999px; border: 1px solid #837098;
+  background: transparent; color: #ede5f8; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.report-tab:hover { background: rgba(255, 255, 255, .08); }
+.report-tab[aria-pressed='true'] { border-color: #c2a8ff; background: #c2a8ff; color: #24163a; }
+
+.report-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.report-item {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
+  padding: 16px 8px; border-bottom: 1px solid var(--border);
+}
+.report-item-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.report-item-title { margin: 0; font-size: 14px; }
+.report-item-title a,
+.report-item-meta a { color: #f1ebff; font-weight: 650; }
+.report-item-title a:hover,
+.report-item-meta a:hover { color: #d9caff; text-decoration: underline; }
+.report-item-meta { margin: 0; color: var(--muted); font-size: 12px; }
+.report-item-description {
+  margin: 4px 0 0; padding: 10px 12px; border-left: 3px solid #5a4a7a; border-radius: 4px;
+  background: rgba(255, 255, 255, .03); color: #ddd6ee; font-size: 13px; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.report-item-actions { display: flex; flex: none; gap: 8px; }
+.report-danger { background: #f2afbe; color: #3a1622; }
+.report-danger:hover { background: #f8c7d1; }
+
+@media (max-width: 640px) {
+  .report-item { flex-direction: column; }
+}

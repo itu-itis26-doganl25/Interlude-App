@@ -1,7 +1,17 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SongRequestsPanel } from '../../src/features/rooms/SongRequestsPanel';
 import type { ChatMessage } from '../../src/features/rooms/api';
+
+// People and songs are links now, so everything renders inside a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 const song = { id: 10, title: 'Test Song' };
 
@@ -302,10 +312,16 @@ describe('Compact Song Requests layout', () => {
 
     expect(screen.getByRole('searchbox')).toBeTruthy();
 
-    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.getByRole('dialog', { name: 'Song requests' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.getByText('Browse songs')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Browse songs'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('supports catalogue search in compact mode', async () => {

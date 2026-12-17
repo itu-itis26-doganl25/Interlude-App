@@ -17,6 +17,8 @@ type Rooms struct {
 
 	mu    sync.Mutex
 	rooms map[int]*roomEntry
+
+	revoked *Revocations // kept here, so a removal outlives a room that closes
 }
 
 type roomEntry struct {
@@ -28,13 +30,16 @@ type roomEntry struct {
 // room's song, WBS-11.2), or with trackPath already loaded (-dev mode).
 func NewRooms(trackPath string) (*Rooms, error) {
 	if trackPath == "" {
-		return &Rooms{rooms: map[int]*roomEntry{}}, nil
+		return &Rooms{rooms: map[int]*roomEntry{}, revoked: newRevocations()}, nil
 	}
 	duration, err := probeDuration(trackPath)
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", trackPath, err)
 	}
-	return &Rooms{trackPath: trackPath, duration: duration, rooms: map[int]*roomEntry{}}, nil
+	return &Rooms{
+		trackPath: trackPath, duration: duration,
+		rooms: map[int]*roomEntry{}, revoked: newRevocations(),
+	}, nil
 }
 
 // Get returns the room with this id, opening it if needed.
@@ -47,6 +52,10 @@ func (rs *Rooms) Get(id int) (*Room, error) {
 		if err != nil {
 			return nil, err
 		}
+		if rs.revoked == nil {
+			rs.revoked = newRevocations()
+		}
+		room.id, room.revoked = id, rs.revoked
 		e = &roomEntry{room: room}
 		rs.rooms[id] = e
 		log.Printf("room %d: opened", id)
@@ -72,8 +81,15 @@ func (rs *Rooms) Run(ctx context.Context, every, idle time.Duration) {
 	}
 }
 
-// reap closes rooms that have had no listeners and no requests for `idle`.
+// reap closes rooms that have had no listeners and no requests for `idle`,
+// and forgets removals whose tokens have all expired.
 func (rs *Rooms) reap(now time.Time, idle time.Duration) {
+	rs.mu.Lock()
+	revoked := rs.revoked
+	rs.mu.Unlock()
+	if revoked != nil {
+		revoked.prune(now)
+	}
 	var closing []*Room
 	rs.mu.Lock()
 	for id, e := range rs.rooms {

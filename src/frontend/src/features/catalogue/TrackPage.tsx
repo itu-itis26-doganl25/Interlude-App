@@ -8,7 +8,7 @@ import type { Song } from './api';
 import { formatDuration } from './format';
 import { LikeButton } from './LikeButton';
 import {
-  ArtistLink, Cover, ErrorState, LoadingState, SongList, SongRow,
+  ArtistLink, Cover, ErrorState, GenreLinks, LoadingState, SongList, SongRow,
 } from './shared';
 import { useLoad } from './useLoad';
 import './catalogue.css';
@@ -83,7 +83,7 @@ function Track({ song }: { song: Song }) {
             {song.genres.length > 0 && (
               <div>
                 <dt>{song.genres.length === 1 ? 'Genre' : 'Genres'}</dt>
-                <dd>{song.genres.join(', ')}</dd>
+                <dd><GenreLinks genres={song.genres} /></dd>
               </div>
             )}
             <div><dt>Length</dt><dd>{formatDuration(song.duration_seconds)}</dd></div>

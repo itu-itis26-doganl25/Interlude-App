@@ -24,13 +24,14 @@ from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Count
 
-from . import media, playback, realtime, services
-from .models import ChatMessage, JoinRequest, Room, RoomConnection, RoomParticipant
+from . import media, playback, realtime, services, song_requests
+from .models import ChatMessage, JoinRequest, QueuedSong, Room, RoomConnection, RoomParticipant
 from .serializers import (
     ChatMessageSerializer,
     JoinRequestSerializer,
     RoomDetailSerializer,
     playback_state,
+    queue_state,
 )
 
 RECENT_MESSAGES = 50  # chat history sent with every snapshot (WBS-10.2)
@@ -125,7 +126,11 @@ class RoomConsumer(AsyncWebsocketConsumer):
         handler = self.client_messages.get(frame["type"])
         if handler is None:
             return await self._error("unknown_type", f"Unknown message type: {frame['type']}.")
-        await handler(self, frame.get("payload") or {})
+        self._active_client_action = frame["type"]
+        try:
+            await handler(self, frame.get("payload") or {})
+        finally:
+            self._active_client_action = None
 
     async def on_ping(self, payload):
         await self._send("pong")
@@ -169,21 +174,126 @@ class RoomConsumer(AsyncWebsocketConsumer):
     async def on_seek(self, payload):
         await self._playback(playback.seek, position=_field(payload, "position"))
 
-    async def _playback(self, command, **fields):
+    async def on_next(self, payload):
+        after = _field(payload, "after")
+        if after is None:
+            return await self._playback(playback.play_next)
+        if not _is_id(after):
+            return await self._error("message_invalid", "`after` is the id of the song that ended.")
+        # Sent by apps when a song ends: another client may have moved on first.
         try:
-            await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
+            await self._playback(playback.play_next, after=after, quiet=True)
+        except playback.AlreadyMovedOn:
+            pass
+
+    async def _playback(self, command, *, quiet=False, **fields):
+        """quiet: an automatic command (a song ended); an empty queue is no error."""
+        try:
+            room = await database_sync_to_async(command)(
+                room_id=self.room_id, user=self.user, **fields
+            )
+            if room is not None and room.current_song_id is None:
+                # play or seek dropped a song that can no longer be played.
+                await self._error(
+                    "song_unavailable", "This song can't be played any more. Choose another."
+                )
         except services.NotHost:
-            await self._error("not_host", "Only the host controls playback.")
+            await self._error("not_host", "Only the host and co-hosts control playback.")
         except playback.SongUnavailable:
             await self._error("song_unavailable", "This song can't be played in a room.")
         except playback.NothingLoaded:
             await self._error("nothing_loaded", "Choose a song first.")
         except playback.InvalidPosition:
             await self._error("message_invalid", "Seek to a position within the song.")
+        except playback.QueueEmpty:
+            if quiet:
+                return
+            await self._error("queue_empty", "No songs are waiting in the queue.")
         except media.MediaServerError:
             await self._error("media_unavailable", "Room audio is not available right now.")
         except (Room.DoesNotExist, services.RoomClosed):
             await self._error("not_found", "This room is no longer available.")
+
+        # Song requests (WBS-9.6): see song_requests.py.
+    async def on_song_request(self, payload):
+        if not self.group:
+            return await self._error("not_a_participant", "Join the room to request songs.")
+        if self._flooding():
+            return await self._error("slow_down", "You are sending messages too fast.")
+        try:
+            await database_sync_to_async(song_requests.request_song)(
+                room_id=self.room_id, user=self.user, song_id=_field(payload, "song_id")
+            )
+        except song_requests.SongUnavailable:
+            await self._error("song_unavailable", "This song can't be requested.")
+        except song_requests.AlreadyRequested:
+            await self._error("already_requested", "You already requested this song.")
+        except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
+            await self._error("not_a_participant", "Join the room to request songs.")
+
+    async def on_queue_add(self, payload):
+        try:
+            await database_sync_to_async(song_requests.add_to_queue)(
+                room_id=self.room_id, host=self.user, song_id=_field(payload, "song_id")
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host and co-hosts can add songs to the queue.")
+        except song_requests.SongUnavailable:
+            await self._error("song_unavailable", "This song can't be added to the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
+    async def on_queue_move(self, payload):
+        try:
+            await database_sync_to_async(song_requests.move_in_queue)(
+                room_id=self.room_id, host=self.user,
+                item_id=_field(payload, "item_id"), to=_field(payload, "to"),
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host and co-hosts can reorder the queue.")
+        except song_requests.InvalidPosition:
+            await self._error("message_invalid", "Give the new position as a number.")
+        except QueuedSong.DoesNotExist:
+            await self._error("not_found", "That song is no longer in the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
+    async def on_queue_remove(self, payload):
+        try:
+            await database_sync_to_async(song_requests.remove_from_queue)(
+                room_id=self.room_id, host=self.user, item_id=_field(payload, "item_id"),
+            )
+        except services.NotHost:
+            await self._error(
+                "not_host", "Only the host and co-hosts can remove songs from the queue."
+            )
+        except QueuedSong.DoesNotExist:
+            await self._error("not_found", "That song is no longer in the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
+    async def on_song_request_approve(self, payload):
+        await self._decide_song(payload, approve=True)
+
+    async def on_song_request_reject(self, payload):
+        await self._decide_song(payload, approve=False)
+
+    async def _decide_song(self, payload, *, approve):
+        request_id = _field(payload, "request_id")
+        if not isinstance(request_id, int) or isinstance(request_id, bool):
+            return await self._error("not_found", "No such song request.")
+        try:
+            await database_sync_to_async(song_requests.decide_song_request)(
+                room_id=self.room_id, request_id=request_id, host=self.user, approve=approve
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host and co-hosts can answer song requests.")
+        except song_requests.AlreadyDecided:
+            await self._error("already_decided", "This request was already answered.")
+        except song_requests.SongUnavailable:
+            await self._error("song_unavailable", "This song is no longer available.")
+        except (ChatMessage.DoesNotExist, Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "No such song request.")
 
     async def on_chat_send(self, payload):
         if not isinstance(payload, dict):
@@ -209,6 +319,83 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
             await self._error("not_a_participant", "Join the room to chat.")
 
+    # Whispers (WBS-10.5, FR-61): only the two parties get them.
+    async def on_whisper(self, payload):
+        if not isinstance(payload, dict):
+            payload = {}
+        if not self.group:
+            return await self._error("not_a_participant", "Join the room to chat.")
+        to = payload.get("to")
+        try:
+            text = services.clean_message_text(payload.get("text"))
+        except services.MessageInvalid:
+            return await self._error(
+                "message_invalid", "Messages are 1 to 500 characters of text."
+            )
+        if not _is_id(to):
+            return await self._error("not_found", "That person is not in the room.")
+        if self._flooding():
+            return await self._error("slow_down", "You are sending messages too fast.")
+        client_id = payload.get("client_id")
+        if not isinstance(client_id, str) or len(client_id) > 64:
+            client_id = None
+        try:
+            await database_sync_to_async(services.post_whisper)(
+                room_id=self.room_id, user=self.user, to=to, text=text,
+                client_id=client_id, sender=self.channel_name,
+            )
+        except services.CannotWhisperSelf:
+            await self._error("message_invalid", "You can't whisper to yourself.")
+        except services.NotParticipant:
+            await self._error("not_found", "That person is not in the room.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_a_participant", "Join the room to chat.")
+
+    # Kick and ban (WBS-10.5, FR-62): host only.
+    async def on_kick(self, payload):
+        await self._remove(payload, ban=False)
+
+    async def on_ban(self, payload):
+        await self._remove(payload, ban=True)
+
+    async def _remove(self, payload, *, ban):
+        user_id = _field(payload, "user_id")
+        if not _is_id(user_id):
+            return await self._error("not_found", "That person is not in the room.")
+        try:
+            await database_sync_to_async(services.remove_participant)(
+                room_id=self.room_id, host=self.user, user_id=user_id, ban=ban
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can do this.")
+        except services.CannotRemoveSelf:
+            await self._error("message_invalid", "You can't remove yourself; leave instead.")
+        except services.NotParticipant:
+            await self._error("not_found", "That person is not in the room.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
+    # Co-hosts (host only): they control the music too.
+    async def on_cohost(self, payload):
+        user_id = _field(payload, "user_id")
+        cohost = _field(payload, "cohost")
+        if not _is_id(user_id):
+            return await self._error("not_found", "That person is not in the room.")
+        if not isinstance(cohost, bool):
+            return await self._error("message_invalid", "Say whether they are a co-host.")
+        try:
+            await database_sync_to_async(services.set_cohost)(
+                room_id=self.room_id, host=self.user, user_id=user_id, cohost=cohost
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can choose co-hosts.")
+        except services.CannotRemoveSelf:
+            await self._error("message_invalid", "You are the host already.")
+        except services.NotParticipant:
+            await self._error("not_found", "That person is not in the room.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     def _flooding(self) -> bool:
         """True if this message would go over the limit; otherwise count it."""
         now = time.monotonic()
@@ -222,13 +409,24 @@ class RoomConsumer(AsyncWebsocketConsumer):
     client_messages = {
         "ping": on_ping,
         "chat.send": on_chat_send,
+        "chat.whisper": on_whisper,
+        "participant.kick": on_kick,
+        "participant.ban": on_ban,
+        "participant.cohost": on_cohost,
         "room.leave": on_leave,
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
         "playback.load": on_load,
+        "playback.next": on_next,
         "playback.play": on_play,
         "playback.pause": on_pause,
         "playback.seek": on_seek,
+        "song_request.create": on_song_request,
+        "song_request.approve": on_song_request_approve,
+        "song_request.reject": on_song_request_reject,
+        "queue.add": on_queue_add,
+        "queue.move": on_queue_move,
+        "queue.remove": on_queue_remove,
     }
 
     # ----------------------------------------------------------------------
@@ -250,16 +448,28 @@ class RoomConsumer(AsyncWebsocketConsumer):
             self.finished = True
             await self._send("room.closed")
             return await self.close(code=ROOM_GONE)
+        reason = event.get("reason")
         if event["user"]["id"] == self.user.id:
-            # You left (maybe on another device): this socket has no room any more.
+            # You left (maybe on another device) or the host removed you
+            # (WBS-10.5): this socket has no room any more.
             self.finished = True
+            if reason:
+                await self._send("room.removed", {"banned": reason == "banned"})
             return await self.close(code=NOT_A_PARTICIPANT)
-        await self._send("participant.left", {"user": event["user"]})
+        left = {"user": event["user"]}
+        if reason:
+            left["reason"] = reason
+        await self._send("participant.left", left)
         if event["new_host"]:
             await self._send("host.changed", {"host": event["new_host"]})
             if event["new_host"]["id"] == self.user.id:
                 # You are the host now: a fresh snapshot brings the pending requests.
                 await self._send("room.snapshot", await self._snapshot())
+
+    async def room_cohost(self, event):
+        await self._send("participant.cohost", {
+            "user": event["user"], "is_cohost": event["is_cohost"],
+        })
 
     async def room_playback(self, event):
         await self._send("playback.changed", {"song": event["song"], "playing": event["playing"]})
@@ -269,6 +479,12 @@ class RoomConsumer(AsyncWebsocketConsumer):
         if event.get("client_id") and event.get("sender") == self.channel_name:
             message["client_id"] = event["client_id"]
         await self._send("chat.message", {"message": message})
+
+    async def room_song_request(self, event):
+        await self._send("song_request.updated", {"message": event["message"]})
+
+    async def room_queue(self, event):
+        await self._send("queue.changed", {"queue": event["queue"]})
 
     async def room_request_created(self, event):
         if event["host_id"] == self.user.id:
@@ -302,7 +518,11 @@ class RoomConsumer(AsyncWebsocketConsumer):
         await self.send(text_data=text)
 
     async def _error(self, code, text):
-        await self._send("error", {"code": code, "message": text})
+        payload = {"code": code, "message": text}
+        action = getattr(self, "_active_client_action", None)
+        if action is not None:
+            payload["action"] = action
+        await self._send("error", payload)
 
     async def _tell_room(self, type_, **fields):
         await self.channel_layer.group_send(
@@ -351,7 +571,17 @@ class RoomConsumer(AsyncWebsocketConsumer):
         for participant in data["participants"]:
             participant["online"] = participant["user"]["id"] in online
         data["playback"] = playback_state(room.current_song, room.is_playing)
-        recent = ChatMessage.objects.filter(room=room).select_related("author", "song")
+        data["queue"] = queue_state(room.id)
+        # All pending song requests, also those older than the recent chat (WBS-9.6).
+        data["pending_song_requests"] = ChatMessageSerializer(
+            ChatMessage.objects.filter(
+                room=room, kind=ChatMessage.Kind.REQUEST, request_status=song_requests.PENDING
+            ).select_related("author", "song"),
+            many=True,
+        ).data
+        recent = services.visible_messages(room, self.user).select_related(
+            "author", "recipient", "song"
+        )
         data["recent_messages"] = ChatMessageSerializer(
             reversed(recent.order_by("-id")[:RECENT_MESSAGES]), many=True
         ).data
@@ -373,3 +603,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
 
 def _field(payload, name):
     return payload.get(name) if isinstance(payload, dict) else None
+
+
+def _is_id(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)

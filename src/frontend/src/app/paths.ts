@@ -24,6 +24,7 @@ export const paths = {
   user: '/users/:userId',
   musician: '/musicians/:musicianId',
   reportMusician: '/musicians/:musicianId/report',
+  stats: '/stats',
   dashboard: '/dashboard',
   studio: '/studio',
   studioUpload: '/studio/upload',
@@ -42,5 +43,7 @@ export const links = {
   userFollowing: (id: string) => `/users/${encodeURIComponent(id)}/following`,
   reportMusician: (id: string) => `/musicians/${encodeURIComponent(id)}/report`,
   search: (query: string) => `/search?q=${encodeURIComponent(query)}`,
+  /** The catalogue's song list filtered by one genre. */
+  genre: (name: string) => `/catalogue?${new URLSearchParams({ genre: name })}`,
   studioEditSong: (id: string) => `/studio/songs/${encodeURIComponent(id)}/edit`,
 };

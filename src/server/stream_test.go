@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/golang-jwt/jwt/v5"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -23,6 +24,17 @@ type testListener struct {
 
 // joinRoom joins room `room` on the server with a valid media token.
 func joinRoom(t *testing.T, serverURL string, room int) *testListener {
+	t.Helper()
+	l, status := joinWith(t, serverURL, room, claimsFor(room))
+	if status != http.StatusOK {
+		t.Fatalf("POST offer: status %d", status)
+	}
+	return l
+}
+
+// joinWith joins with a token carrying these claims; it returns the HTTP
+// status of the offer (the listener is only connected on 200).
+func joinWith(t *testing.T, serverURL string, room int, claims jwt.MapClaims) (*testListener, int) {
 	t.Helper()
 	pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -72,14 +84,14 @@ func joinRoom(t *testing.T, serverURL string, room int) *testListener {
 
 	body, _ := json.Marshal(pc.LocalDescription())
 	req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/rooms/%d/offer", serverURL, room), bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer "+sign(t, testSecret, claimsFor(room)))
+	req.Header.Set("Authorization", "Bearer "+sign(t, testSecret, claims))
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		t.Fatalf("POST offer: status %d", res.StatusCode)
+		return nil, res.StatusCode
 	}
 	var answer webrtc.SessionDescription
 	if err := json.NewDecoder(res.Body).Decode(&answer); err != nil {
@@ -88,7 +100,7 @@ func joinRoom(t *testing.T, serverURL string, room int) *testListener {
 	if err := pc.SetRemoteDescription(answer); err != nil {
 		t.Fatal(err)
 	}
-	return l
+	return l, http.StatusOK
 }
 
 // waitForPackets waits until the listener has received at least n audio packets.

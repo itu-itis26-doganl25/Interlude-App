@@ -19,6 +19,7 @@ const FILTER_DELAY_MS = 300;
 
 const SONG_SORTS: { value: SongOrdering; label: string }[] = [
   { value: '-created_at', label: 'Newest' },
+  { value: '-play_count', label: 'Most popular' },
   { value: 'title', label: 'Title A–Z' },
 ];
 

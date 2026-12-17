@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.analytics.models import ListeningEvent
 from apps.catalogue.models import SongLike
+from apps.profiles.models import Follow
 from apps.rooms.models import Room
 
 pytestmark = pytest.mark.django_db
@@ -247,6 +248,43 @@ def test_likes_given_in_each_period(
     assert listener.username not in str(data)
 
 
+def follow_on(follower, followee, day) -> Follow:
+    created = Follow.objects.create(follower=follower, followee=followee)
+    when = datetime.combine(day, time(12), tzinfo=timezone.get_current_timezone())
+    Follow.objects.filter(pk=created.pk).update(created_at=when)
+    return created
+
+
+def test_new_followers_in_each_period(
+    api_client, musician, other_musician, listener, second_listener
+):
+    follow_on(listener, musician, days_ago(0))
+    follow_on(second_listener, musician, days_ago(6))  # first day of the range
+    follow_on(other_musician, musician, days_ago(7))  # last day of the previous range
+    follow_on(listener, other_musician, days_ago(1))  # someone else's follower
+    follow_on(musician, listener, days_ago(1))  # following is not being followed
+    api_client.force_authenticate(musician)
+
+    data = api_client.get(STUDIO, {"range": "7d"}).json()
+
+    assert data["new_followers"] == {"value": 2, "previous": 1}
+    assert listener.username not in str(data)
+
+
+def test_new_followers_skip_unfollows_and_inactive_accounts(
+    api_client, musician, listener, second_listener
+):
+    follow_on(listener, musician, days_ago(1)).delete()
+    follow_on(second_listener, musician, days_ago(1))
+    second_listener.is_active = False
+    second_listener.save(update_fields=["is_active"])
+    api_client.force_authenticate(musician)
+
+    data = api_client.get(STUDIO, {"range": "7d"}).json()
+
+    assert data["new_followers"] == {"value": 0, "previous": 0}
+
+
 def test_query_count_does_not_grow_with_the_data(
     api_client, musician, listener, dataset, make_song, django_assert_max_num_queries
 ):
@@ -254,5 +292,5 @@ def test_query_count_does_not_grow_with_the_data(
         like_on(make_song(musician, f"S{i}"), listener, days_ago(1))
     api_client.force_authenticate(musician)
 
-    with django_assert_max_num_queries(4):  # events + likes, per period (NFR-06)
+    with django_assert_max_num_queries(6):  # events, likes and follows, per period
         assert api_client.get(STUDIO, {"range": "7d"}).status_code == 200

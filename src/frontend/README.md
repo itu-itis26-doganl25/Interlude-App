@@ -41,6 +41,7 @@ The dependency lockfile (`package-lock.json`) is tracked in version control. Use
 | `/profile`, `/profile/edit`, `/musicians/:musicianId` | Profiles team |
 | `/profile/followers`, `/profile/following`, `/users/:userId` | Follow/followers (profiles team; FR-45/46) |
 | `/musicians/:musicianId/report` | Copyright-report form (profiles team; FR-52) |
+| `/stats` | The user's own listening statistics, every role (analytics team) |
 | `/dashboard` | Musician-only analytics (analytics team) |
 | `/admin/reports` | Admin reports (auth/profiles team; FR-52) |
 | Any unknown path | `NotFoundPage` |

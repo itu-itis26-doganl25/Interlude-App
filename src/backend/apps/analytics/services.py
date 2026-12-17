@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from enum import Enum
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import (
     Case,
     Count,
@@ -34,6 +35,7 @@ from django.db.models.functions import Coalesce, Trunc
 from django.utils import timezone
 
 from apps.catalogue.models import Song, SongLike
+from apps.profiles.models import Follow
 
 from .models import ListeningEvent
 
@@ -171,6 +173,21 @@ def plays_over_time(
     return series
 
 
+def new_followers(musician: AbstractBaseUser, start: date, end: date) -> int:
+    """
+    Follows the musician gained between two inclusive local dates (WBS-13.1). Like the
+    profile's follower count, only follows that still stand, from active accounts: an
+    unfollow deletes the row, so it also lowers the period it was given in.
+    """
+    lower, upper = _bounds(start, end)
+    return Follow.objects.filter(
+        followee=musician,
+        follower__is_active=True,
+        created_at__gte=lower,
+        created_at__lt=upper,
+    ).count()
+
+
 @dataclass(frozen=True)
 class StudioMetrics:
     """Studio figures for one period (Project Plan v4, WBS-12.2); all aggregates."""
@@ -196,6 +213,27 @@ def _percent(part: int, whole: int) -> float | None:
     return round(min(100.0, 100 * part / whole), 1)
 
 
+def listening_seconds() -> Coalesce:
+    """
+    Aggregate over events: the track length for a complete (the reached position if
+    the length is unknown), the reached position for a skip. Seeking moves the
+    position, so this is an estimate.
+    """
+    return Coalesce(
+        Sum(
+            Case(
+                When(
+                    event_type=EventType.COMPLETE,
+                    then=Coalesce(F("song__duration_seconds"), F("position_seconds")),
+                ),
+                When(event_type=EventType.SKIP, then=F("position_seconds")),
+                default=0,
+            )
+        ),
+        0,
+    )
+
+
 def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetrics:
     """
     Studio figures for the given songs between two inclusive local dates, in two
@@ -204,8 +242,7 @@ def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetri
     - unique listeners: distinct users with a counted play. Events of deleted
       accounts (user = NULL) count as plays but not as listeners.
     - completion / skip rate: complete / skip events per listen started (play event).
-    - listening time: the track length for a complete (the reached position if the
-      length is unknown), the reached position for a skip.
+    - listening time: see `listening_seconds`.
     - likes: likes given to the songs in the period that still stand (mobile Studio
       contract, `totalLikes`).
     """
@@ -220,19 +257,7 @@ def studio_metrics(songs: QuerySet[Song], start: date, end: date) -> StudioMetri
             starts=Count("id", filter=Q(event_type=EventType.PLAY)),
             completions=Count("id", filter=Q(event_type=EventType.COMPLETE)),
             skips=Count("id", filter=Q(event_type=EventType.SKIP)),
-            listening_seconds=Coalesce(
-                Sum(
-                    Case(
-                        When(
-                            event_type=EventType.COMPLETE,
-                            then=Coalesce(F("song__duration_seconds"), F("position_seconds")),
-                        ),
-                        When(event_type=EventType.SKIP, then=F("position_seconds")),
-                        default=0,
-                    )
-                ),
-                0,
-            ),
+            listening_seconds=listening_seconds(),
         )
     )
     return StudioMetrics(

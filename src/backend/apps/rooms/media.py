@@ -52,6 +52,10 @@ class MediaServerError(Exception):
     """The media server is not configured, not reachable, or refused a command."""
 
 
+class NothingLoaded(MediaServerError):
+    """The media server has no song for the room: it restarted and forgot it."""
+
+
 def control_token(room_id: int) -> str:
     now = timezone.now()
     return jwt.encode(
@@ -90,5 +94,9 @@ def send_control(room_id: int, command: dict) -> dict:
             request, timeout=settings.MEDIA_CONTROL_TIMEOUT_SECONDS
         ) as response:
             return json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 409:
+            raise NothingLoaded(str(exc)) from exc
+        raise MediaServerError(str(exc)) from exc
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
         raise MediaServerError(str(exc)) from exc

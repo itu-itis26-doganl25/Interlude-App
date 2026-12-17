@@ -5,7 +5,7 @@ import { FriendsPage } from './FriendsPage';
 import './profiles.css';
 import { Route } from 'react-router-dom';
 import { paths } from '../../app/paths';
-import { FeaturePlaceholder } from '../../components/FeaturePlaceholder';
+import { ReportPage } from '../moderation/ReportPage';
 
 // Ownership: auth and profiles developer. Layout and authorization guards are shared.
 export const profileRoutes = [
@@ -18,9 +18,5 @@ export const profileRoutes = [
   <Route key="friends" path={paths.friends} element={<FriendsPage />} />,
   <Route key="user" path={paths.user} element={<ProfilePage />} />,
   <Route key="musician" path={paths.musician} element={<ProfilePage />} />,
-  <Route key="report-musician" path={paths.reportMusician} element={
-    <FeaturePlaceholder label="SAFETY" title="Report copyright concern" icon="user"
-      description="Describe the song and concern for an admin to review."
-      detail="The profiles owner will add the report form and backend integration (FR-52)." />
-  } />,
+  <Route key="report-musician" path={paths.reportMusician} element={<ReportPage />} />,
 ];
