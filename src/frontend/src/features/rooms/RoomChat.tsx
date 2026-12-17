@@ -4,6 +4,7 @@
 // Whispers (WBS-10.5, FR-61) are private lines between two participants.
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../../components/Icon';
 import { CHAT_MAX_LENGTH } from './api';
 import type { ChatMessage, JoinRequest, RoomUser } from './api';
 
@@ -97,6 +98,11 @@ export function RoomChat({
   const sentCountRef = useRef(pending.length);
   const filledRef = useRef(false);
   const lastTopRef = useRef(0);
+  // Scrolled up away from the newest message: offer a way back down, and
+  // count what arrived meanwhile.
+  const [away, setAway] = useState(false);
+  const [unseen, setUnseen] = useState(0);
+  const seenNewestRef = useRef('');
 
   const items: Item[] = [
     ...messages.map((message) => ({ key: `m${message.id}`, at: message.created_at, message })),
@@ -133,7 +139,13 @@ export function RoomChat({
     const log = logRef.current;
     const sent = pending.length > sentCountRef.current;
     sentCountRef.current = pending.length;
-    if (!log || !(atBottomRef.current || sent)) return;
+    const arrived = newest !== seenNewestRef.current;
+    seenNewestRef.current = newest;
+    if (!log) return;
+    if (!(atBottomRef.current || sent)) {
+      if (arrived) setUnseen((count) => count + 1);
+      return;
+    }
     // Jump straight to the end when the chat first fills; glide after that.
     const first = !filledRef.current;
     if (first) log.style.scrollBehavior = 'auto';
@@ -141,7 +153,18 @@ export function RoomChat({
     if (first) log.style.scrollBehavior = '';
     if (newest) filledRef.current = true;
     atBottomRef.current = true;
+    setAway(false);
+    setUnseen(0);
   }, [newest, pending.length]);
+
+  function jumpToLatest() {
+    const log = logRef.current;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    atBottomRef.current = true;
+    setAway(false);
+    setUnseen(0);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -175,8 +198,11 @@ export function RoomChat({
           const log = event.currentTarget;
           if (log.scrollHeight - log.scrollTop - log.clientHeight < 40) {
             atBottomRef.current = true;
+            setAway(false);
+            setUnseen(0);
           } else if (log.scrollTop < lastTopRef.current) {
             atBottomRef.current = false;
+            setAway(true);
           }
           lastTopRef.current = log.scrollTop;
         }}
@@ -236,6 +262,20 @@ export function RoomChat({
               </li>
             ))}
           </ol>
+        )}
+
+        {away && (
+          <div className="room-chat-jump">
+            <button
+              type="button"
+              className={`room-chat-jump-button${unseen > 0 ? ' room-chat-jump-unseen' : ''}`}
+              aria-label={unseen > 0 ? `${unseen} new ${unseen === 1 ? 'message' : 'messages'}, go to the latest` : 'Go to the latest message'}
+              onClick={jumpToLatest}
+            >
+              {unseen > 0 && <span>{unseen === 1 ? '1 new message' : `${unseen} new messages`}</span>}
+              <Icon name="arrow" className="room-chat-jump-arrow" />
+            </button>
+          </div>
         )}
       </div>
 

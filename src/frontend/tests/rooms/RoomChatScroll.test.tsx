@@ -132,3 +132,35 @@ describe('Arriving messages', () => {
     expect(screen.getByText('hi there').closest('li')).not.toHaveClass('room-chat-new');
   });
 });
+
+describe('Go to the latest message', () => {
+  it('appears only after you scroll up', () => {
+    render(chat([message(1), message(2)]));
+    const log = sized(screen.getByRole('log', { name: 'Room chat' }));
+    expect(screen.queryByRole('button', { name: /latest/ })).not.toBeInTheDocument();
+
+    scrollTo(log, 800);
+    scrollTo(log, 100);
+    expect(screen.getByRole('button', { name: 'Go to the latest message' })).toBeInTheDocument();
+
+    scrollTo(log, 790); // back at the bottom yourself
+    expect(screen.queryByRole('button', { name: /latest/ })).not.toBeInTheDocument();
+  });
+
+  it('counts messages that arrive while you are up, and takes you down', () => {
+    const { rerender } = render(chat([message(1)]));
+    const log = sized(screen.getByRole('log', { name: 'Room chat' }));
+    scrollTo(log, 800);
+    scrollTo(log, 100);
+
+    rerender(chat([message(1), message(2)]));
+    rerender(chat([message(1), message(2), message(3)]));
+    const jump = screen.getByRole('button', { name: '2 new messages, go to the latest' });
+    expect(jump).toHaveTextContent('2 new messages');
+    expect(log.scrollTop).toBe(100);
+
+    fireEvent.click(jump);
+    expect(log.scrollTop).toBe(1000);
+    expect(screen.queryByRole('button', { name: /latest/ })).not.toBeInTheDocument();
+  });
+});

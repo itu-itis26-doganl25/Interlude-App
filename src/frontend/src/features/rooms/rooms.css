@@ -1415,3 +1415,64 @@ body:has(.song-requests-popup) {
     animation: none;
   }
 }
+
+/* "Go to the latest" button, shown when you scrolled up in the chat. It sits in
+   a zero-height row stuck to the bottom of the list, so it takes no space. */
+.room-chat-jump {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.room-chat-jump-button {
+  position: absolute;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid #837098;
+  border-radius: 999px;
+  background: #241e35;
+  color: #ede5f8;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  cursor: pointer;
+  pointer-events: auto;
+  animation: room-chat-enter .2s ease-out both;
+}
+
+.room-chat-jump-button:hover {
+  border-color: #c2a8ff;
+  background: #2d2542;
+}
+
+.room-chat-jump-unseen {
+  padding: 0 12px;
+  border-color: #c2a8ff;
+  background: #c2a8ff;
+  color: #24163a;
+}
+
+.room-chat-jump-unseen:hover {
+  background: #d0b5ff;
+}
+
+.room-chat-jump-arrow {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg); /* the arrow icon points right */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-chat-jump-button {
+    animation: none;
+  }
+}

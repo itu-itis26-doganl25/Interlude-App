@@ -187,10 +187,10 @@ async function inRoom(
 }
 
 async function openPanel() {
-  // Participants see "Request a song"; the host sees "Add to queue".
+  // Participants see "Request a song"; the host sees "Requests".
   fireEvent.click(
     await screen.findByRole('button', {
-      name: /Request a song|Add to queue/,
+      name: /^(Request a song|Requests)( \(\d+\))?$/,
     }),
   );
 
