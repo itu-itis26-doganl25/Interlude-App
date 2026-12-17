@@ -14,7 +14,7 @@ Account deletion (WBS-4.5, FR-63). The rule:
 """
 
 from django.db import transaction
-from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+from .tokens import blacklist_refresh_tokens
 
 from apps.catalogue.models import Album, Song
 from apps.playlists.models import Playlist
@@ -33,9 +33,7 @@ def _stored_files(user) -> list:
 @transaction.atomic
 def delete_account(user) -> None:
     files = _stored_files(user)
-    for token in OutstandingToken.objects.filter(user=user):
-        BlacklistedToken.objects.get_or_create(token=token)
-
+    blacklist_refresh_tokens(user)
     user.delete()
 
     def remove_files():
