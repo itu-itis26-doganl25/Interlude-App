@@ -165,16 +165,9 @@ describe('RoomHostControls', () => {
     act(() => {
       rerender(controls({ state: { ...nearEnd, playing: false, position: 0 }, queueLength: 1 }));
     });
-    expect(onCommand).toHaveBeenCalledWith('playback.next');
-  });
-
-  it('leaves moving on to the host when it is a co-host\'s page', () => {
-    const nearEnd = { ...playing, position: 199.5 };
-    const { rerender } = render(controls({ state: nearEnd, queueLength: 1, autoAdvance: false }));
-    rerender(controls({
-      state: { ...nearEnd, playing: false, position: 0 }, queueLength: 1, autoAdvance: false,
-    }));
-    expect(onCommand).not.toHaveBeenCalled();
+    // `after` names the song that ended, so Django moves on only once even if
+    // several pages of the host and co-hosts say so.
+    expect(onCommand).toHaveBeenCalledWith('playback.next', { after: song.id });
   });
 
   it('does not move on when the queue is empty or the host paused', () => {

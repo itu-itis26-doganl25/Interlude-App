@@ -4,8 +4,9 @@
 //
 // Away from the room page it also keeps a room socket open, so you stay in
 // the room (a closed socket means leaving after ROOM_RECONNECT_GRACE_SECONDS),
-// hears when you are removed or the room closes, and, for the host, moves on
-// to the next queued song when one ends (the room page does that while open).
+// hears when you are removed or the room closes, and, for the host and
+// co-hosts, moves on to the next queued song when one ends (the room page
+// does that while open).
 // Playing your own music away from the room page leaves the room.
 
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -80,9 +81,11 @@ export function RoomListening() {
 
   // Away from the room page: stay in the room and follow what matters.
   const [isHost, setIsHost] = useState(false);
+  const [isCohost, setIsCohost] = useState(false);
   const [queueLength, setQueueLength] = useState(0);
   useEffect(() => {
     setIsHost(false);
+    setIsCohost(false);
     setQueueLength(0);
   }, [roomId]);
 
@@ -91,12 +94,24 @@ export function RoomListening() {
       case 'room.snapshot': {
         const host = payload.host as { id?: number } | undefined;
         setIsHost(host !== undefined && String(host.id) === userId);
+        const participants = Array.isArray(payload.participants) ? payload.participants : [];
+        setIsCohost(participants.some((item: { user?: { id?: number }; is_cohost?: boolean }) =>
+          String(item.user?.id) === userId && item.is_cohost === true));
         setQueueLength(Array.isArray(payload.queue) ? payload.queue.length : 0);
+        break;
+      }
+      case 'participant.cohost': {
+        const user = payload.user as { id?: number } | undefined;
+        if (user !== undefined && String(user.id) === userId) {
+          setIsCohost(payload.is_cohost === true);
+        }
         break;
       }
       case 'host.changed': {
         const host = payload.host as { id?: number } | undefined;
-        setIsHost(host !== undefined && String(host.id) === userId);
+        const mine = host !== undefined && String(host.id) === userId;
+        setIsHost(mine);
+        if (mine) setIsCohost(false);
         break;
       }
       case 'queue.changed':
@@ -130,13 +145,17 @@ export function RoomListening() {
     onClose: handleClose,
   });
 
-  // The host's page moves on when a song ends; away from it, this does.
+  // The host's and co-hosts' room pages move on when a song ends; away from
+  // the page, this does. `after` makes Django move on once, whoever says it.
+  const controlsMusic = isHost || isCohost;
   const previous = useRef<RoomMediaState | null>(null);
   useEffect(() => {
     const prev = previous.current;
     previous.current = state;
-    if (away && isHost && queueLength > 0 && songEnded(prev, state)) send('playback.next');
-  }, [away, isHost, queueLength, state, send]);
+    if (away && controlsMusic && queueLength > 0 && prev?.song && songEnded(prev, state)) {
+      send('playback.next', { after: prev.song.id });
+    }
+  }, [away, controlsMusic, queueLength, state, send]);
 
   return null;
 }

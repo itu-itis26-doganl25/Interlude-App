@@ -175,9 +175,19 @@ class RoomConsumer(AsyncWebsocketConsumer):
         await self._playback(playback.seek, position=_field(payload, "position"))
 
     async def on_next(self, payload):
-        await self._playback(playback.play_next)
+        after = _field(payload, "after")
+        if after is None:
+            return await self._playback(playback.play_next)
+        if not _is_id(after):
+            return await self._error("message_invalid", "`after` is the id of the song that ended.")
+        # Sent by apps when a song ends: another client may have moved on first.
+        try:
+            await self._playback(playback.play_next, after=after, quiet=True)
+        except playback.AlreadyMovedOn:
+            pass
 
-    async def _playback(self, command, **fields):
+    async def _playback(self, command, *, quiet=False, **fields):
+        """quiet: an automatic command (a song ended); an empty queue is no error."""
         try:
             room = await database_sync_to_async(command)(
                 room_id=self.room_id, user=self.user, **fields
@@ -196,6 +206,8 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except playback.InvalidPosition:
             await self._error("message_invalid", "Seek to a position within the song.")
         except playback.QueueEmpty:
+            if quiet:
+                return
             await self._error("queue_empty", "No songs are waiting in the queue.")
         except media.MediaServerError:
             await self._error("media_unavailable", "Room audio is not available right now.")

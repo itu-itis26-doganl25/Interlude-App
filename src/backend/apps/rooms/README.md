@@ -102,7 +102,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `song_request.create` | `{song_id}` | Participants: request a published song; see [Song requests](#song-requests-wbs-96-fr-58) |
 | `song_request.approve` | `{request_id}` | Host and co-hosts: add the requested song to the room queue |
 | `song_request.reject` | `{request_id}` | Host and co-hosts: turn the request down |
-| `playback.next` | `{}` | Host and co-hosts: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
+| `playback.next` | `{after?}` | Host and co-hosts: start the first song in the queue. Apps send `after` (the id of the song that ended) when a song ends; see [Song requests](#song-requests-wbs-96-fr-58) |
 | `queue.add` | `{song_id}` | Host and co-hosts: add a published song to the end of the queue, without a request |
 | `queue.move` | `{item_id, to}` | Host and co-hosts: move a queued song to index `to` (0 = plays next) |
 | `queue.remove` | `{item_id}` | Host and co-hosts: take a song out of the queue |
@@ -220,8 +220,9 @@ media server.
 | `MEDIA_CONTROL_TIMEOUT_SECONDS` | `3` | How long to wait for the media server |
 | `BACKEND_BASE_URL` | `http://localhost:8000` | Where the media server downloads locally stored audio |
 
-Moving on to the next song: the host's app sends `playback.next` when the current song
-ends (or the host presses "Play next"); Django loads the first song in the queue.
+Moving on to the next song: every app of the host and co-hosts sends
+`playback.next {after: <song id>}` when the current song ends (and "Play next" sends
+`playback.next {}`); Django loads the first song in the queue, once (see below).
 
 
 **When the media server restarts.** It keeps each room's song in memory only, so
@@ -364,11 +365,20 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
 | `not_host` | Someone other than the host tried to answer |
 | `not_found` | No such request in this room |
 
-**Playing the next song:** `playback.next` (host only) takes the first song off the queue
-and loads it like `playback.load`, so everyone gets `playback.changed` and `queue.changed`.
-The host's app sends it when a song ends. With an empty queue it fails with `queue_empty`;
-if the media server fails, the song stays in the queue. If the host's app is closed when a
-song ends, the room stops until the host plays the next song.
+**Playing the next song:** `playback.next` (host and co-hosts) takes the first song off the
+queue and loads it like `playback.load`, so everyone gets `playback.changed` and
+`queue.changed`. With an empty queue it fails with `queue_empty`; if the media server fails,
+the song stays in the queue.
+
+- **"Play next" button:** send `playback.next {}`. It always moves on.
+- **A song ended:** send `playback.next {after: <id of the song that ended>}`. Every client
+  of the host and co-hosts (web, phone, several tabs) sends this when it sees the end, and
+  Django moves on **once**: later messages are ignored without an error, because the room's
+  song is no longer `after`, or (the same song queued twice in a row) it started again less
+  than 10 seconds ago. An empty queue is not an error here either. `after` that is not a
+  whole number fails with `message_invalid`.
+- If no host or co-host has the room open when a song ends, the room stops until one of
+  them plays the next song.
 
 ## How it fits together
 

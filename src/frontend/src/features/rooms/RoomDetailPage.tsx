@@ -1129,7 +1129,6 @@ function RoomDetailContent({
                 queueLength: queue.length,
                 connected: socketStatus === 'connected',
                 onCommand: send,
-                autoAdvance: isHost,
               } : undefined}
             />
 

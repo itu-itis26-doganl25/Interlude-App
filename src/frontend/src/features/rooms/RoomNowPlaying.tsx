@@ -27,8 +27,6 @@ interface RoomNowPlayingProps {
     queueLength: number;
     connected: boolean;
     onCommand: RoomCommand;
-    /** Play the next song when one ends: only one page may do it (the host's). */
-    autoAdvance?: boolean;
   };
 }
 

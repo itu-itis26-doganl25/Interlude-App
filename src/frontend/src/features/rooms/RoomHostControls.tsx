@@ -21,11 +21,6 @@ interface RoomHostControlsProps {
   queueLength: number;
   connected: boolean;
   onCommand: RoomCommand;
-  /**
-   * Play the next queued song when one ends. Only the host's page does it:
-   * if every co-host's page did, each would skip a song.
-   */
-  autoAdvance?: boolean;
 }
 
 export function RoomHostControls({
@@ -34,7 +29,6 @@ export function RoomHostControls({
   queueLength,
   connected,
   onCommand,
-  autoAdvance = true,
 }: RoomHostControlsProps) {
   const [seekDraft, setSeekDraft] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
@@ -46,13 +40,17 @@ export function RoomHostControls({
     triggerRef.current?.focus();
   }
 
-  // Play the next queued song when the current one ends (the host's page does this).
+  // Play the next queued song when the current one ends. Every page of the
+  // host and co-hosts says so; `after` names the song that ended, so Django
+  // moves on only once however many of them do.
   const previous = useRef<RoomMediaState | null>(null);
   useEffect(() => {
     const prev = previous.current;
     previous.current = state;
-    if (autoAdvance && queueLength > 0 && songEnded(prev, state)) onCommand('playback.next');
-  }, [state, queueLength, onCommand, autoAdvance]);
+    if (queueLength > 0 && prev?.song && songEnded(prev, state)) {
+      onCommand('playback.next', { after: prev.song.id });
+    }
+  }, [state, queueLength, onCommand]);
 
   const hasSong = song !== null;
   const playing = state?.playing ?? false;

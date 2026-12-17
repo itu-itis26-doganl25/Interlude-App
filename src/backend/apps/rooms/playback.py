@@ -237,14 +237,45 @@ def _reported_position(reply, fallback: float) -> float:
     return fallback
 
 
-def play_next(*, room_id: int, user) -> Room:
+# A song that started less than this long ago (by Django's clock) cannot be the
+# one that just ended: it is the next one, started by another client's message.
+JUST_STARTED_SECONDS = 10
+
+
+class AlreadyMovedOn(Exception):
+    """`after` named a song that is not the room's song any more, or has not ended."""
+
+
+def _has_ended(room: Room, song_id: int) -> bool:
     """
-    Start the first song in the room queue (WBS-9.6). The host's app sends this when the
-    current song ends, or the host presses "Play next". It loads the song exactly like
-    `load`; if that fails (e.g. the media server is down), the song stays in the queue.
+    May the queue move on after `song_id` ended? Every client of the host and
+    co-hosts says "the song ended" (playback.next with `after`); only the first
+    one may. Later ones find another song playing, or, if the same song was
+    queued twice in a row, the same song only just started again.
     """
+    if room.current_song_id != song_id:
+        return False
+    duration = room.current_song.duration_seconds or 0
+    just_started = min(JUST_STARTED_SECONDS, duration / 2) if duration else JUST_STARTED_SECONDS
+    return resume_position(room) >= just_started
+
+
+def play_next(*, room_id: int, user, after=None) -> Room:
+    """
+    Start the first song in the room queue (WBS-9.6). The host or a co-host presses
+    "Play next" (no `after`), or their apps send it when the current song ends, with
+    `after` = the id of the song that ended: then it only moves on if that song is
+    still the room's song and has ended, so several clients (web and phone, host and
+    co-hosts) seeing the same end skip only one song. Raises AlreadyMovedOn if not.
+    It loads the song exactly like `load`; if that fails (e.g. the media server is
+    down), the song stays in the queue.
+    """
+    if after is not None and (not isinstance(after, int) or isinstance(after, bool)):
+        raise InvalidPosition
     with transaction.atomic():
         room = _host_room(room_id, user)
+        if after is not None and not _has_ended(room, after):
+            raise AlreadyMovedOn
         song = song_requests.next_in_queue(room)
         if song is not None:
             return load(room_id=room_id, user=user, song_id=song.id)

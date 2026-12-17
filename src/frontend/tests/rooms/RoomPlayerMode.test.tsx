@@ -232,10 +232,31 @@ describe('Listening to a room', () => {
 
     media({ ...nearEnd, playing: false, position: 0 });
     rerender(<App onPage={false} />);
-    expect(socket.sent('playback.next')).toHaveLength(1);
+    expect(socket.sent('playback.next')).toEqual([
+      { type: 'playback.next', payload: { after: 4 } },
+    ]);
   });
 
-  it('leaves that to the host when you are not the host', () => {
+  it('a co-host away from the page says the song ended too', () => {
+    const nearEnd = { ...midnight, position: 199.5 };
+    media(nearEnd);
+    const { rerender } = render(<App onPage />);
+    rerender(<App onPage={false} />);
+    const socket = open()[0];
+    socket.emit('room.snapshot', {
+      host: { id: 1 },
+      participants: [{ user: { id: 7 }, is_cohost: true }],
+      queue: [{ id: 1 }],
+    });
+
+    media({ ...nearEnd, playing: false, position: 0 });
+    rerender(<App onPage={false} />);
+    expect(socket.sent('playback.next')).toEqual([
+      { type: 'playback.next', payload: { after: 4 } },
+    ]);
+  });
+
+  it('listeners never move the queue on', () => {
     const nearEnd = { ...midnight, position: 199.5 };
     media(nearEnd);
     const { rerender } = render(<App onPage />);
