@@ -14,7 +14,7 @@ export interface PlayerService {
   stop(): void;
   /**
    * The songs likely to play next, nearest first; each call replaces the list.
-   * A real engine buffers the first ~10 s of each. This never counts as a listen.
+   * A real engine downloads the audio of the nearest ones. This never counts as a listen.
    */
   prefetch(songs: Song[]): void;
   onProgress(callback: (positionMs: number) => void): () => void;

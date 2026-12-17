@@ -1,4 +1,9 @@
-import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import {
+  clearPreloadedSource,
+  createAudioPlayer,
+  preload,
+  setAudioModeAsync,
+} from 'expo-audio';
 import { createExpoPlayerService } from '@/services/expoPlayerService';
 import { deferred } from '../helpers/deferred';
 import { makeSong } from '../helpers/fixtures';
@@ -7,6 +12,8 @@ jest.mock('expo-audio', () => ({
   createAudioPlayer: jest.fn(),
   setAudioModeAsync: jest.fn(async () => {}),
   requestNotificationPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  preload: jest.fn(async () => {}),
+  clearPreloadedSource: jest.fn(async () => {}),
 }));
 
 type Status = Record<string, unknown>;
@@ -240,5 +247,80 @@ describe('stop and prefetch', () => {
     const { urls, service } = setup();
     service.prefetch([song, makeSong({ id: '12' })]);
     expect(urls.prefetch).toHaveBeenCalledWith(['11', '12']);
+  });
+});
+
+describe('preloading audio', () => {
+  const next = (id: string) => makeSong({ id });
+  const address = (id: string) => ({ uri: `https://cdn/${id}` });
+  const preloaded = () => jest.mocked(preload).mock.calls.map(([source]) => source);
+  const cleared = () => jest.mocked(clearPreloadedSource).mock.calls.map(([source]) => source);
+
+  function byId() {
+    const t = setup();
+    t.urls.get.mockImplementation((async (id: string) => `https://cdn/${id}`) as never);
+    jest.mocked(preload).mockClear().mockResolvedValue(undefined);
+    jest.mocked(clearPreloadedSource).mockClear();
+    const ahead = async (...ids: string[]) => {
+      t.service.prefetch(ids.map(next));
+      await flush();
+    };
+    return { ...t, ahead };
+  }
+
+  it('downloads the audio of the next two songs only', async () => {
+    const t = byId();
+    await t.ahead('12', '13', '14');
+    expect(preloaded()).toEqual([address('12'), address('13')]);
+  });
+
+  it('does not download a song twice', async () => {
+    const t = byId();
+    await t.ahead('12', '13');
+    await t.ahead('12', '13');
+    expect(preload).toHaveBeenCalledTimes(2);
+  });
+
+  it('frees a song that is no longer coming', async () => {
+    const t = byId();
+    await t.ahead('12', '13');
+    await t.ahead('13', '14');
+    expect(cleared()).toEqual([address('12')]);
+  });
+
+  it('keeps the song that has just become current', async () => {
+    const t = byId();
+    await t.ahead('12', '13');
+    t.service.load(next('12'));
+    await t.ahead('13');
+    expect(cleared()).toEqual([]);
+  });
+
+  it('frees everything when playback stops', async () => {
+    const t = byId();
+    await t.ahead('12', '13');
+    t.service.stop();
+    expect(cleared()).toEqual([address('12'), address('13')]);
+  });
+
+  it('frees a download that finishes after it stopped being wanted', async () => {
+    const t = byId();
+    const download = deferred<void>();
+    jest.mocked(preload).mockReturnValueOnce(download.promise);
+    await t.ahead('12');
+    t.service.stop();
+    jest.mocked(clearPreloadedSource).mockClear();
+    download.resolve();
+    await flush();
+    expect(cleared()).toEqual([address('12')]);
+  });
+
+  it('tries again after a failed download', async () => {
+    const t = byId();
+    jest.mocked(preload).mockRejectedValueOnce(new Error('offline'));
+    await t.ahead('12');
+    await t.ahead('12');
+    expect(preload).toHaveBeenCalledTimes(2);
+    expect(t.events.error).not.toHaveBeenCalled();
   });
 });
