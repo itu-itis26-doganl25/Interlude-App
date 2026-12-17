@@ -7,20 +7,18 @@ import { connectivityService, listeningOutbox, type ConnectivityService } from '
 export function useListeningSync({
   connectivity = connectivityService,
 }: { connectivity?: ConnectivityService } = {}) {
-  const { status, user } = useAuth();
+  const { status, user, signedOut } = useAuth();
   const userId = user?.id;
-  const previousStatus = useRef(status);
 
   useEffect(() => {
-    const before = previousStatus.current;
-    previousStatus.current = status;
-    if (status === 'authenticated') {
-      void listeningOutbox.start(userId);
-    } else if (status === 'unauthenticated' && before === 'authenticated') {
-      // Only a real sign-out; starting without a session keeps the reports.
-      void listeningOutbox.reset();
-    }
+    if (status === 'authenticated') void listeningOutbox.start(userId);
   }, [status, userId]);
+
+  // Only a chosen sign-out deletes. After an expiry the reports wait, and start()
+  // drops them if somebody else signs in.
+  useEffect(() => {
+    if (signedOut) void listeningOutbox.reset();
+  }, [signedOut]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;

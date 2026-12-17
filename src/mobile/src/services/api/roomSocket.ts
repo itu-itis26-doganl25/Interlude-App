@@ -93,6 +93,7 @@ export function createSocketRoomConnection({
     statusListeners.forEach((listener) => listener(status));
 
   let roomId = '';
+  let invite: string | undefined;
   let socket: Socket | null = null;
   let isOpen = false;
   /** Grows on every connect and disconnect; older work is dropped. */
@@ -119,6 +120,8 @@ export function createSocketRoomConnection({
   let heard: RoomAudioState | null = null;
   /** False until the media server speaks, and again when its connection drops. */
   let audible = false;
+  /** The loaded song has played to its end; the server still calls it playing. */
+  let songOver = false;
   let queueLength = 0;
   /** Songs the host picked while something was playing: requested, then approved at once. */
   const ownPicks = new Set<string>();
@@ -151,6 +154,7 @@ export function createSocketRoomConnection({
 
   const toPlayback = async (dto: SongDto | null, isPlaying: boolean): Promise<RoomPlayback> => {
     const [detailed] = dto ? await withDetails([dto]) : [];
+    if (!detailed || detailed.id !== song?.id) songOver = false;
     song = detailed
       ? { ...detailed, durationMs: detailed.durationMs || toBareSong(dto!).durationMs }
       : null;
@@ -162,6 +166,11 @@ export function createSocketRoomConnection({
   /** Within this much of the end, a stop means the song is over. */
   const END_MS = 2000;
 
+  /** Names the finished song, so that several devices move on only once. */
+  const moveOn = () => {
+    if (song) frame('playback.next', { after: Number(song.id) });
+  };
+
   const hearAudio = (state: RoomAudioState | null) => {
     audible = !!state;
     if (!state) {
@@ -171,17 +180,21 @@ export function createSocketRoomConnection({
     // The socket announces the song; until then this is about another one.
     if (!song || state.songId !== song.id) return;
     const previous = heard?.songId === song.id ? heard : null;
+    // Stopped at the start after playing near the end; or, on the first word about a
+    // song announced as playing, already stopped.
+    const stopped = !state.playing && state.positionMs === 0;
+    const ended =
+      stopped &&
+      (previous
+        ? previous.playing && previous.durationMs - previous.positionMs <= END_MS
+        : playing);
+    if (ended) songOver = true;
+    else if (!stopped) songOver = false;
     heard = state;
     playing = state.playing;
     if (!song.durationMs) song = { ...song, durationMs: state.durationMs };
     emit({ type: 'play_state', playback: playbackNow(state.positionMs) });
-
-    const ended =
-      previous?.playing &&
-      !state.playing &&
-      state.positionMs === 0 &&
-      previous.durationMs - previous.positionMs <= END_MS;
-    if (ended && isHost && queueLength > 0) frame('playback.next');
+    if (ended && isHost && queueLength > 0) moveOn();
   };
 
   /** Turns one server message into events. `emitLive` drops them after a disconnect. */
@@ -240,8 +253,10 @@ export function createSocketRoomConnection({
         return;
       case 'queue.changed': {
         const queue = await withDetails(payload.queue.map((item: { song: SongDto }) => item.song));
+        const wasEmpty = queueLength === 0;
         queueLength = queue.length;
         emitLive({ type: 'queue_updated', queue });
+        if (wasEmpty && queueLength > 0 && songOver && isHost) moveOn();
         return;
       }
       case 'playback.changed': {
@@ -313,6 +328,31 @@ export function createSocketRoomConnection({
     retryTimer = setTimeout(() => void open(current), delay);
   };
 
+  const rejoin = async (current: number) => {
+    try {
+      const answer = await http.request<{ status?: string } | undefined>(`rooms/${roomId}/join/`, {
+        method: 'POST',
+        body: invite ? { invite } : {},
+      });
+      if (current !== generation) return;
+      if (answer?.status === 'pending') emit({ type: 'join_pending' });
+      retryLater(current);
+    } catch (error) {
+      if (current !== generation) return;
+      const code = error instanceof ApiError ? error.code : null;
+      if (code === 'room_banned') emit({ type: 'banned' });
+      else if (code === 'room_private' || code === 'room_full') {
+        emit({ type: 'join_failed', code });
+      } else if (error instanceof ApiError && error.status === 404) {
+        emit({ type: 'room_ended' });
+      } else {
+        // The server was not reached: the next refusal tries again.
+        rejoined = false;
+        retryLater(current);
+      }
+    }
+  };
+
   const handleClose = async (current: number, code: number | undefined, wasInRoom: boolean) => {
     if (current !== generation) return;
     // A dropped socket keeps the sound; a room we are out of does not.
@@ -323,7 +363,9 @@ export function createSocketRoomConnection({
     }
     if (code === NOT_LOGGED_IN) {
       token = await http.accessToken(token ?? undefined).catch(() => token);
-      if (current === generation && token) retryLater(current);
+      if (current !== generation) return;
+      if (token) retryLater(current);
+      else emit({ type: 'join_failed', code: 'network' });
       return;
     }
     if (code === NOT_A_PARTICIPANT) {
@@ -332,14 +374,7 @@ export function createSocketRoomConnection({
       // Away for too long: join again, once.
       else if (hasBeenInRoom && !rejoined) {
         rejoined = true;
-        try {
-          await http.request(`rooms/${roomId}/join/`, { method: 'POST', body: {} });
-          if (current === generation) retryLater(current);
-        } catch (error) {
-          if (current !== generation) return;
-          const banned = error instanceof ApiError && error.code === 'room_banned';
-          emit({ type: banned ? 'banned' : 'room_ended' });
-        }
+        await rejoin(current);
       }
       return;
     }
@@ -348,7 +383,11 @@ export function createSocketRoomConnection({
 
   async function open(current: number) {
     token = await http.accessToken().catch(() => null);
-    if (current !== generation || !token || !baseUrl) return;
+    if (current !== generation) return;
+    if (!token || !baseUrl) {
+      emit({ type: 'join_failed', code: 'network' });
+      return;
+    }
     const address = baseUrl.replace(/\/+$/, '').replace(/^http/, 'ws');
     const next = openSocket(`${address}/ws/rooms/${roomId}/?token=${encodeURIComponent(token)}`);
     socket = next;
@@ -400,7 +439,7 @@ export function createSocketRoomConnection({
         frame('song_request.create', { song_id: Number(command.songId) });
         return;
       case 'add_song':
-        if (!hasSong && queueLength === 0) {
+        if ((!hasSong || songOver) && queueLength === 0) {
           frame('playback.load', { song_id: Number(command.songId) });
         } else {
           ownPicks.add(command.songId);
@@ -424,6 +463,7 @@ export function createSocketRoomConnection({
         frame('playback.pause');
         return;
       case 'skip':
+        // No `after`: the host means it, whether or not the song is over.
         frame('playback.next');
         return;
       case 'leave':
@@ -436,10 +476,14 @@ export function createSocketRoomConnection({
   return {
     features: { whisper: true, moderation: true, position: !!audio },
 
-    connect(id) {
-      if (!isServerId(id)) return;
+    connect(id, inviteToken) {
+      if (!isServerId(id)) {
+        emit({ type: 'join_failed', code: 'room_not_found' });
+        return;
+      }
       generation += 1;
       roomId = id;
+      invite = inviteToken;
       retries = 0;
       hasBeenInRoom = false;
       report('connecting');
@@ -461,6 +505,7 @@ export function createSocketRoomConnection({
       audio?.disconnect();
       heard = null;
       audible = false;
+      songOver = false;
       song = null;
       socket = null;
       report('closed');

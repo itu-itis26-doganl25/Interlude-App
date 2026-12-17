@@ -38,6 +38,10 @@ export type RoomEvent =
   | { type: 'join_requested'; request: JoinRequest }
   | { type: 'join_request_removed'; requestId: string }
   | { type: 'join_approved' }
+  /** Getting back in needs the host's approval again. */
+  | { type: 'join_pending' }
+  /** The connection could not get into the room and has given up. */
+  | { type: 'join_failed'; code: 'room_private' | 'room_full' | 'room_not_found' | 'network' }
   | { type: 'join_declined' }
   | { type: 'kicked'; reason?: string }
   | { type: 'banned'; reason?: string }
@@ -65,7 +69,8 @@ export const ALL_ROOM_FEATURES: RoomFeatures = {
 export interface RoomConnection {
   /** Everything when absent. */
   features?: RoomFeatures;
-  connect(roomId: string): void;
+  /** The invite is kept, to get back into a private room after a long drop. */
+  connect(roomId: string, inviteToken?: string): void;
   send(command: RoomCommand): void;
   onEvent(listener: (event: RoomEvent) => void): () => void;
   onStatus(listener: (status: ConnectionStatus) => void): () => void;

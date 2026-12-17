@@ -334,6 +334,13 @@ export function useRoom(
         case 'join_approved':
           if (current.status === 'pending_approval') apply({ status: 'connecting' });
           return;
+        case 'join_pending':
+          apply({ status: 'pending_approval' });
+          return;
+        case 'join_failed':
+          apply({ errorCode: event.code });
+          end('error');
+          return;
         case 'join_declined':
           end('declined');
           return;
@@ -374,7 +381,8 @@ export function useRoom(
       (result) => {
         if (finished) return;
         if (result.status === 'pending') apply({ status: 'pending_approval' });
-        connection.connect(roomId);
+        if (inviteToken) connection.connect(roomId, inviteToken);
+        else connection.connect(roomId);
       },
       (error: unknown) => {
         if (finished) return;

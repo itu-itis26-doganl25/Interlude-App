@@ -32,8 +32,8 @@ async function mount(status = 'authenticated') {
   mockUseAuth({ status });
   const connectivity = createFakeConnectivity();
   const hook = await renderHook(() => useListeningSync({ connectivity }));
-  const become = async (next: string) => {
-    mockUseAuth({ status: next });
+  const become = async (next: string, extra: object = {}) => {
+    mockUseAuth({ status: next, ...extra });
     await hook.rerender(undefined);
   };
   return { ...hook, connectivity, become };
@@ -54,8 +54,14 @@ describe('useListeningSync', () => {
 
   it('deletes waiting events on sign-out', async () => {
     const hook = await mount();
-    await hook.become('unauthenticated');
+    await hook.become('unauthenticated', { signedOut: true });
     expect(outbox.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps them when the session expires', async () => {
+    const hook = await mount();
+    await hook.become('unauthenticated');
+    expect(outbox.reset).not.toHaveBeenCalled();
   });
 
   it('keeps them when the app merely starts without a session', async () => {

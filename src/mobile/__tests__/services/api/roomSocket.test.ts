@@ -1,4 +1,5 @@
 import { createSocketRoomConnection, type Socket } from '@/services/api/roomSocket';
+import { ApiError } from '@/services/api/errors';
 import type { RoomEvent } from '@/services/roomConnection';
 import { makeSong } from '../../helpers/fixtures';
 
@@ -153,6 +154,89 @@ describe('room socket', () => {
     ]);
   });
 
+  const loaded = {
+    playback: { song: { id: 11, title: 'x' }, playing: true },
+    pending_requests: [],
+  };
+  const finishSong = (t: ReturnType<typeof setup>) => {
+    t.sound({ playing: true, positionMs: 199_500, durationMs: 200_000, songId: '11' });
+    t.sound({ playing: false, positionMs: 0, durationMs: 200_000, songId: '11' });
+  };
+
+  it('starts a song added after the last one ended', async () => {
+    const t = setup({ withAudio: true });
+    await t.connect(loaded);
+    finishSong(t);
+    t.connection.send({ type: 'add_song', songId: '12' });
+
+    expect(t.sent()).toEqual([{ type: 'playback.load', payload: { song_id: 12 } }]);
+  });
+
+  it('moves on when a song is queued after the last one ended', async () => {
+    const t = setup({ withAudio: true });
+    await t.connect(loaded);
+    finishSong(t);
+    await t.receive('queue.changed', { queue: [{ song: { id: 12, title: 'y' } }] });
+
+    expect(t.sent()).toEqual([{ type: 'playback.next', payload: { after: 11 } }]);
+  });
+
+  it('joins a private room again with its invite', async () => {
+    const t = setup();
+    t.connection.connect('4', 'tok');
+    await t.flush();
+    t.sockets[0].onopen!();
+    await t.receive('room.snapshot', snapshot());
+    await t.close(1006);
+    await jest.advanceTimersByTimeAsync(1000);
+    await t.close(4403);
+
+    expect(t.http.request).toHaveBeenCalledWith('rooms/4/join/', {
+      method: 'POST',
+      body: { invite: 'tok' },
+    });
+  });
+
+  it.each([
+    ['room_private', 404],
+    ['room_full', 409],
+  ])('says why it could not get back in (%s)', async (code, status) => {
+    const t = setup();
+    await t.connect();
+    await t.close(1006);
+    await jest.advanceTimersByTimeAsync(1000);
+    t.http.request.mockRejectedValueOnce(new ApiError(status, code, code));
+    await t.close(4403);
+
+    expect(t.events.at(-1)).toEqual({ type: 'join_failed', code });
+  });
+
+  it('waits for the host again when rejoining needs approval', async () => {
+    const t = setup();
+    await t.connect();
+    await t.close(1006);
+    await jest.advanceTimersByTimeAsync(1000);
+    t.http.request.mockResolvedValueOnce({ status: 'pending', request_id: 9 } as never);
+    await t.close(4403);
+
+    expect(t.events.at(-1)).toEqual({ type: 'join_pending' });
+  });
+
+  it('reports failure instead of staying silent without a session', async () => {
+    const t = setup();
+    t.http.accessToken.mockResolvedValue(null as never);
+    t.connection.connect('4');
+    await t.flush();
+
+    expect(t.events).toEqual([{ type: 'join_failed', code: 'network' }]);
+  });
+
+  it('reports an id no room can have', () => {
+    const t = setup();
+    t.connection.connect('r1');
+    expect(t.events).toEqual([{ type: 'join_failed', code: 'room_not_found' }]);
+  });
+
   it('queues the song the host picks while another one is loaded', async () => {
     const t = setup();
     await t.connect({ playback: { song: { id: 11, title: 'x' }, playing: true } });
@@ -254,7 +338,7 @@ describe('room socket', () => {
     t.sound({ playing: true, positionMs: 199_500, durationMs: 200_000, songId: '11' });
     t.sound({ playing: false, positionMs: 0, durationMs: 200_000, songId: '11' });
 
-    expect(t.sent()).toContainEqual({ type: 'playback.next', payload: {} });
+    expect(t.sent()).toContainEqual({ type: 'playback.next', payload: { after: 11 } });
   });
 
   it('reads a whisper with its recipient', async () => {

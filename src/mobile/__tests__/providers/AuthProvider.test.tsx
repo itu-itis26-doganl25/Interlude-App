@@ -167,6 +167,23 @@ describe('AuthProvider – expired session', () => {
     expect(result.current.user).toBeNull();
   });
 
+  it('tells an expiry apart from signing out', async () => {
+    let expire = () => {};
+    svc.onSessionExpired.mockImplementation((listener) => {
+      expire = listener;
+      return () => {};
+    });
+    svc.restoreSession.mockResolvedValue(session);
+    const { result } = await renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    await act(async () => {
+      expire();
+    });
+    expect(result.current.signedOut).toBe(false);
+    await act(() => result.current.logout());
+    expect(result.current.signedOut).toBe(true);
+  });
+
   it('stops listening when it unmounts', async () => {
     const unsubscribe = jest.fn();
     svc.onSessionExpired.mockReturnValue(unsubscribe);

@@ -103,8 +103,21 @@ describe('useRoom: joining', () => {
     await act(async () => {
       d.resolve({ status: 'joined' });
     });
-    expect(connection.connect).toHaveBeenCalledWith('r1');
+    expect(connection.connect).toHaveBeenCalledWith('r1', 'tok');
     expect(result.current.status).toBe('connecting');
+  });
+
+  it('waits for approval again when the connection asks for it', async () => {
+    const hook = await goLive();
+    await emit(hook.connection, { type: 'join_pending' });
+    expect(hook.result.current.status).toBe('pending_approval');
+  });
+
+  it('shows why the connection could not get in', async () => {
+    const hook = await goLive();
+    await emit(hook.connection, { type: 'join_failed', code: 'room_full' });
+    expect(hook.result.current.status).toBe('error');
+    expect(hook.result.current.errorCode).toBe('room_full');
   });
 
   it('goes live with the snapshot', async () => {
@@ -152,7 +165,7 @@ describe('useRoom: joining', () => {
     svc.join.mockResolvedValue({ status: 'pending', requestId: 'j1' });
     const { result, connection } = await mount('tok');
     await waitFor(() => expect(result.current.status).toBe('pending_approval'));
-    expect(connection.connect).toHaveBeenCalledWith('r1');
+    expect(connection.connect).toHaveBeenCalledWith('r1', 'tok');
     await setStatus(connection, 'open');
     expect(result.current.status).toBe('pending_approval');
     await emit(connection, { type: 'join_approved' });
