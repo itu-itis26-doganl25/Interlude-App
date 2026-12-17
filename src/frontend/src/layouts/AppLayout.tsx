@@ -10,6 +10,7 @@ import { useSearchBox } from '../features/catalogue/useSearchBox';
 
 import { useSession } from '../auth/SessionContext';
 import { PlayerProvider } from '../features/player/PlayerProvider';
+import { RoomListening } from '../features/rooms/RoomListening';
 import { resolveStream } from '../features/player/streaming';
 import { createEventQueue } from '../lib/analytics/eventQueue';
 
@@ -101,6 +102,8 @@ function AppLayoutContent() {
         </main>
         <footer className="app-footer">Interlude <span aria-hidden="true">·</span> Built for listening together</footer>
         <PlayerBar />
+        {/* Room audio carries on while you browse (WBS-11.2). */}
+        <RoomListening />
       </div>
     </div>
   );

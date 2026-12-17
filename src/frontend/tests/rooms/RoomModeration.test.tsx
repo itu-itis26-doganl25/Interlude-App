@@ -412,3 +412,151 @@ describe('Kick and ban', () => {
     );
   });
 });
+
+// Room audio has its own tests (useRoomMedia.test.ts); keep it off the network here.
+vi.mock('../../src/features/rooms/useRoomMedia', () => ({
+  useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
+}));
+
+// --------------------------------------------------------------------------
+// Room playback (WBS-11.2, FR-34): host controls on the room page
+// --------------------------------------------------------------------------
+const nowPlaying = () => screen.getByRole('region', { name: 'Now playing' });
+
+describe('Room playback', () => {
+  it('shows the song the host loaded and lets the host control it', async () => {
+    const socket = await inRoom(myRoom);
+    expect(screen.getByText('No track playing')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+
+    socket.emit('playback.changed', {
+      song: { id: 4, title: 'Midnight', duration_seconds: 200 },
+      playing: false,
+    });
+    expect(within(nowPlaying()).getByText('Midnight')).toBeInTheDocument();
+    // The player bar follows the room too (room mode).
+    const bar = screen.getByRole('region', { name: 'Music player' });
+    expect(within(bar).getByText('Midnight')).toBeInTheDocument();
+    expect(within(bar).getByText(`Playing in ${myRoom.name}`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(socket.sent('playback.play')).toEqual([{ type: 'playback.play', payload: {} }]);
+  });
+
+  it('hides the controls from other participants', async () => {
+    const socket = await inRoom(room);
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    expect(within(nowPlaying()).getByText('Midnight')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play a song' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Play|Pause)$/ })).not.toBeInTheDocument();
+  });
+
+  it('clears the song when the room stops playing', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    socket.emit('playback.changed', { song: null, playing: false });
+    expect(within(nowPlaying()).getByText('No track playing')).toBeInTheDocument();
+  });
+
+  it('clears a room audio error once playback works again', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('error', {
+      code: 'media_unavailable',
+      message: 'Room audio is not available right now.',
+      action: 'playback.play',
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Room audio is not available right now.');
+
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    expect(screen.queryByText('Room audio is not available right now.')).not.toBeInTheDocument();
+  });
+
+  it('keeps other errors when playback changes', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('error', {
+      code: 'not_found', message: 'That person is not in the room.', action: 'participant.kick',
+    });
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    expect(screen.getByText('That person is not in the room.')).toBeInTheDocument();
+  });
+
+  it('tells the host why a song cannot be played', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('error', {
+      code: 'song_unavailable',
+      message: "This song can't be played in a room.",
+      action: 'playback.load',
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent("This song can't be played in a room.");
+  });
+});
+
+// --------------------------------------------------------------------------
+// Co-hosts: the host lets others control the music too
+// --------------------------------------------------------------------------
+describe('Co-hosts', () => {
+  /** The room with me (listener) as a co-host. */
+  const cohostRoom: RoomDetail = {
+    ...room,
+    participants: room.participants.map((participant) =>
+      participant.user.id === me.id ? { ...participant, is_cohost: true } : participant,
+    ),
+  };
+
+  it('the host makes someone a co-host and takes it back', async () => {
+    const socket = await inRoom(myRoom);
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Make mert a co-host' }));
+    expect(socket.sent('participant.cohost')).toEqual([
+      { type: 'participant.cohost', payload: { user_id: 9, cohost: true } },
+    ]);
+
+    socket.emit('participant.cohost', { user: guest, is_cohost: true });
+    expect(within(participants()).getByText('Co-host')).toBeInTheDocument();
+
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove mert as co-host' }));
+    expect(socket.sent('participant.cohost')[1]).toEqual(
+      { type: 'participant.cohost', payload: { user_id: 9, cohost: false } },
+    );
+    socket.emit('participant.cohost', { user: guest, is_cohost: false });
+    expect(within(participants()).queryByText('Co-host')).not.toBeInTheDocument();
+  });
+
+  it('only the host can choose co-hosts', async () => {
+    await inRoom(cohostRoom);
+    optionsFor('mert');
+    expect(screen.queryByRole('button', { name: /co-host/ })).not.toBeInTheDocument();
+  });
+
+  it('a co-host gets the music controls, but not kick or ban', async () => {
+    const socket = await inRoom(cohostRoom);
+    expect(within(participants()).getByText('Co-host')).toBeInTheDocument();
+    socket.emit('playback.changed', {
+      song: { id: 4, title: 'Midnight', duration_seconds: 200 },
+      playing: false,
+    });
+    fireEvent.click(within(nowPlaying()).getByRole('button', { name: 'Play' }));
+    expect(socket.sent('playback.play')).toEqual([{ type: 'playback.play', payload: {} }]);
+    expect(within(nowPlaying()).getByRole('button', { name: 'Play a song' })).toBeInTheDocument();
+    // They add songs to the queue instead of requesting them.
+    expect(screen.getByRole('button', { name: /^Requests/ })).toBeInTheDocument();
+
+    optionsFor('mert');
+    expect(screen.queryByRole('button', { name: /^Kick / })).not.toBeInTheDocument();
+  });
+
+  it('a participant who becomes a co-host gets the controls straight away', async () => {
+    const socket = await inRoom(room);
+    expect(within(nowPlaying()).queryByRole('button', { name: 'Play a song' }))
+      .not.toBeInTheDocument();
+    socket.emit('participant.cohost', { user: me, is_cohost: true });
+    expect(await within(nowPlaying()).findByRole('button', { name: 'Play a song' }))
+      .toBeInTheDocument();
+    socket.emit('participant.cohost', { user: me, is_cohost: false });
+    await waitFor(() => {
+      expect(within(nowPlaying()).queryByRole('button', { name: 'Play a song' }))
+        .not.toBeInTheDocument();
+    });
+  });
+});

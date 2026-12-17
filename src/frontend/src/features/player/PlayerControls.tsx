@@ -2,6 +2,8 @@
 
 import { Icon } from '../../components/Icon';
 import { AddToPlaylist } from '../playlists/AddToPlaylist';
+import { RoomPlayerControls } from '../rooms/RoomPlayerControls';
+import { useRoomPlayback } from '../rooms/roomPlayback';
 import { usePlayer } from './PlayerContext';
 import { ResumePlayback } from './ResumePlayback';
 import './player.css';
@@ -16,6 +18,8 @@ function formatTime(seconds: number): string {
 
 export function PlayerControls() {
   const player = usePlayer();
+  // In a listening room the bar follows the room instead (WBS-8.2 room mode).
+  const room = useRoomPlayback();
   const {
     track,
     queue,
@@ -26,6 +30,8 @@ export function PlayerControls() {
     muted,
     error,
   } = player;
+
+  if (room) return <RoomPlayerControls room={room} />;
 
   if (!track) {
     return (

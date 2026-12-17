@@ -22,9 +22,12 @@ const sources: { id: Source; label: string }[] = [
 export function SongRequestLibrary({
   disabled,
   onRequest,
+  addsToQueue = false,
 }: {
   disabled: boolean;
   onRequest: (song: RoomSong) => void;
+  /** The host adds songs to the queue instead of requesting them. */
+  addsToQueue?: boolean;
 }) {
   const [source, setSource] = useState<Source>('liked');
   const [page, setPage] = useState(1);
@@ -156,10 +159,10 @@ export function SongRequestLibrary({
                   type="button"
                   className="playlist-button"
                   disabled={disabled}
-                  aria-label={`Request ${song.title}`}
+                  aria-label={addsToQueue ? `Add ${song.title} to queue` : `Request ${song.title}`}
                   onClick={() => onRequest(song)}
                 >
-                  Request
+                  {addsToQueue ? 'Add' : 'Request'}
                 </button>
               </li>
             ))}

@@ -7,9 +7,10 @@ Examples:
     /api/catalogue/songs/?artist=3&album=7
     /api/catalogue/albums/?search=live&ordering=-release_date
 """
-from django.db.models import Exists, OuterRef
+from django.db.models import Case, Exists, IntegerField, OuterRef, Value, When
 from django_filters import rest_framework as filters
 from rest_framework.filters import OrderingFilter
+from rest_framework.settings import api_settings
 
 from .models import Album, Song
 
@@ -45,11 +46,34 @@ class AlbumFilter(filters.FilterSet):
         fields = ["artist"]
 
 
+def search_rank(field: str, query: str) -> Case:
+    """0 if `field` starts with the query, 1 if it contains it, 2 otherwise (any case)."""
+    return Case(
+        When(**{f"{field}__istartswith": query}, then=Value(0)),
+        When(**{f"{field}__icontains": query}, then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+
+
 class StableOrderingFilter(OrderingFilter):
     """
     Adds the id as a tie-breaker, so items with the same title or date keep a
     fixed order and never appear twice or go missing across pages.
+
+    With ?search= on a view that sets `search_rank_field`, the best matches come
+    first: names starting with the search, then names containing it, then the
+    rest (found by artist, album or genre). The chosen ordering sorts each group.
     """
+
+    def filter_queryset(self, request, queryset, view):
+        ordering = self.get_ordering(request, queryset, view)
+        field = getattr(view, "search_rank_field", None)
+        query = request.query_params.get(api_settings.SEARCH_PARAM, "").strip()
+        if field and query:
+            queryset = queryset.annotate(search_rank=search_rank(field, query))
+            ordering = ["search_rank", *ordering]
+        return queryset.order_by(*ordering) if ordering else queryset
 
     def get_ordering(self, request, queryset, view):
         ordering = list(super().get_ordering(request, queryset, view) or [])

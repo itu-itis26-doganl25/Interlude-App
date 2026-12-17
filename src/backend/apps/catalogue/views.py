@@ -75,6 +75,8 @@ class SongViewSet(OwnedMediaViewSet):
     file_fields = ("audio_file", "cover")
     filterset_class = SongFilter
     search_fields = ["title", "artist__username", "album__title", "genres__name"]
+    # ?search=: titles starting with it first, then titles containing it (StableOrderingFilter).
+    search_rank_field = "title"
     # play_count: most played first with ?ordering=-play_count ("Most popular").
     ordering_fields = ["created_at", "title", "play_count"]
 
