@@ -272,8 +272,10 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
 - They lose the room audio too: Django sends `{"action": "remove", "user": "<id>"}`
   to the media server, which closes their WebRTC connections and refuses media
   tokens issued to them before that moment. They cannot get a new one
-  (`/media-token/` is for participants). If the media server is down the
-  removal still happens and is logged; an old token expires within 2 minutes.
+  (`/media-token/` is for participants). The command is sent from a background
+  thread and retried with back-off (`MEDIA_REMOVE_RETRY_SECONDS`, 1/2/4/8 s), so
+  the host is never held up; if every try fails the user is still out of the
+  room and an error is logged.
 - A kicked user may join again. A banned one is stored in `RoomBan` and every
   join is refused with **403 `room_banned`**, even with the invite and even in
   rooms where the host approves joiners (no join request is made). The ban is
