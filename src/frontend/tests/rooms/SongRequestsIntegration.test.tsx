@@ -436,6 +436,69 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
       .toHaveLength(1);
   });
 
+  it('requests a liked song from the library', async () => {
+    const socket = await inRoom();
+    const panel = await openPanel();
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      count: 1, next: null, previous: null,
+      results: [{ ...song, is_published: true }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Your library' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Request Test Song' }));
+
+    expect(socket.sent('song_request.create')).toEqual([{
+      type: 'song_request.create',
+      payload: { song_id: song.id },
+    }]);
+    socket.emit('chat.message', {
+      message: { ...request, id: 102, author: me },
+    });
+    await screen.findByRole('button', { name: 'Request a song (1)' });
+  });
+
+  it('selects playable songs from a playlist in the library', async () => {
+    const socket = await inRoom();
+    const panel = await openPanel();
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      count: 0, next: null, previous: null, results: [],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Your library' }));
+    await within(panel).findByText('No playable songs here.');
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      count: 1, next: null, previous: null,
+      results: [{ id: 3, name: 'My Test Playlist', item_count: 2 }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'My playlists' }));
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      id: 3, name: 'My Test Playlist',
+      items: [
+        { id: 1, position: 1, is_playable: true, song },
+        { id: 2, position: 2, is_playable: false, song: { id: 11, title: 'Unavailable Song' } },
+      ],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Open My Test Playlist' }));
+
+    expect(await within(panel).findByRole('button', { name: 'Request Test Song' }))
+      .toBeEnabled();
+    expect(within(panel).queryByRole('button', { name: 'Request Unavailable Song' }))
+      .not.toBeInTheDocument();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Request Test Song' }));
+    expect(socket.sent('song_request.create')).toEqual([{
+      type: 'song_request.create',
+      payload: { song_id: song.id },
+    }]);
+    socket.emit('chat.message', {
+      message: { ...request, id: 102, author: me },
+    });
+    await screen.findByRole('button', { name: 'Request a song (1)' });
+  });
+
   it('handles a disconnect while waiting for song request confirmation', async () => {
     const socket = await inRoom();
     const panel = await submitSong();

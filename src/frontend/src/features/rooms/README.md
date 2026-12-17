@@ -95,3 +95,11 @@ Backend errors, connection failures and confirmation timeouts are handled.
 Final integration with WBS-9.6 requires synchronization with the
 completed backend API, including restoration of older pending requests.
 Manual host and listener testing is required before closing WBS-9.7.
+
+### Song request picker
+
+The room shows a compact request summary and opens a responsive modal for catalogue
+search, liked songs, owned playlists and saved playlists. Library sources are
+paginated and unpublished/unplayable songs are not offered for requests.
+Pending requests and decision history are displayed separately. Participants and
+the room queue scroll independently without compressing the request controls.

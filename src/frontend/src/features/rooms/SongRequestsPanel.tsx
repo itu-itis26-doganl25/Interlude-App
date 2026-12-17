@@ -1,8 +1,10 @@
 // Owner: B (Lara Doğan). Song Requests UI (WBS-9.7).
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { ChatMessage, RoomSong } from './api';
+import { SongRequestLibrary } from './SongRequestLibrary';
 
 interface SongRequestsPanelProps {
   compact?: boolean;
@@ -27,28 +29,55 @@ export function SongRequestsPanel({
   compact = false,
 }: SongRequestsPanelProps) {
   const [expanded, setExpanded] = useState(false);
+  const [source, setSource] = useState<'search' | 'library'>('search');
   const [query, setQuery] = useState('');
   const [songs, setSongs] = useState<RoomSong[]>([]);
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const headingId = useId();
 
-  const requests = messages.filter(
-    (message) => message.kind === 'request',
-  );
+  const requests = messages.filter((message) => message.kind === 'request');
+  const pending = requests.filter((message) => message.request_status === 'pending');
+  const history = requests.filter((message) => message.request_status !== 'pending');
+  const pendingCount = pending.length;
+  const requestLabel = searchSongs && !onRequest ? 'Browse songs' : 'Request a song';
 
-  const pendingCount = requests.filter(
-    (message) => message.request_status === 'pending',
-  ).length;
+  useEffect(() => {
+    if (!compact || !expanded) return;
+
+    const dialog = dialogRef.current;
+    const trigger = triggerRef.current;
+    if (!dialog) return;
+
+    // Native modal provides keyboard focus containment and an inert background.
+    // The open-attribute fallback also supports DOM test environments.
+    const native = typeof dialog.showModal === 'function'
+      && typeof dialog.close === 'function';
+    if (native) dialog.showModal();
+    else dialog.setAttribute('open', '');
+
+    return () => {
+      if (native && dialog.open) dialog.close();
+      else dialog.removeAttribute('open');
+      trigger?.focus();
+    };
+  }, [compact, expanded]);
+
+  function openPicker() {
+    setSource('search');
+    setError('');
+    setExpanded(true);
+  }
 
   async function search(event: FormEvent) {
     event.preventDefault();
-
     if (!connected || !searchSongs || !query.trim() || busy) return;
 
     setBusy(true);
     setError('');
-
     try {
       setSongs(await searchSongs(query.trim()));
       setSearched(true);
@@ -66,10 +95,10 @@ export function SongRequestsPanel({
 
     setBusy(true);
     setError('');
-
     try {
       await onRequest(song);
       setExpanded(false);
+      setSource('search');
       setQuery('');
       setSongs([]);
       setSearched(false);
@@ -80,15 +109,11 @@ export function SongRequestsPanel({
     }
   }
 
-  async function decide(
-    requestId: number,
-    decision: 'approve' | 'reject',
-  ) {
+  async function decide(requestId: number, decision: 'approve' | 'reject') {
     if (!isHost || !connected || !onDecision || busy) return;
 
     setBusy(true);
     setError('');
-
     try {
       await onDecision(requestId, decision);
     } catch (err: unknown) {
@@ -98,164 +123,207 @@ export function SongRequestsPanel({
     }
   }
 
-  if (compact && !expanded) {
+  function requestList(items: ChatMessage[]) {
     return (
-      <button
-        type="button"
-        className="playlist-button playlist-button-primary room-song-request-toggle"
-        aria-expanded={false}
-        disabled={busy}
-        onClick={() => setExpanded(true)}
-      >
-        {searchSongs && !onRequest ? 'Browse songs' : 'Request a song'}
-        {pendingCount > 0 ? ` (${pendingCount})` : ''}
-      </button>
+      <ul className="room-participants song-requests-list">
+        {items.map((request) => (
+          <li key={request.id}>
+            <div className="song-request-info">
+              <strong>{request.song?.title ?? 'Unavailable song'}</strong>
+              <p>Requested by {request.author?.username ?? 'Unknown user'}</p>
+              <span className="room-label">
+                {request.request_status === 'queued'
+                  ? 'Queued'
+                  : request.request_status === 'rejected'
+                    ? 'Rejected'
+                    : request.request_status === 'pending'
+                      ? 'Pending'
+                      : 'Unknown status'}
+              </span>
+            </div>
+
+            {isHost && request.request_status === 'pending' && (
+              <div className="room-actions song-request-actions">
+                <button
+                  type="button"
+                  className="playlist-button playlist-button-primary"
+                  disabled={busy || !connected || !onDecision}
+                  onClick={() => void decide(request.id, 'approve')}
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  className="playlist-button"
+                  disabled={busy || !connected || !onDecision}
+                  onClick={() => void decide(request.id, 'reject')}
+                >
+                  Reject
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
     );
   }
 
-  return (
-    <section className="room-panel" aria-label="Song requests">
+  const content = (
+    <section className="room-panel song-requests-content" aria-label="Song requests">
       <div className="song-requests-header">
-<h2>Song requests</h2>
-<button
-        type="button"
-        className="playlist-button playlist-button-primary"
-        disabled={compact ? busy : !connected || !searchSongs || busy}
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
-      >
-        {expanded
-          ? 'Cancel'
-          : searchSongs && !onRequest
-            ? 'Browse songs'
-            : 'Request a song'}
-      </button>
-</div>
-{(!compact || pendingCount > 0) && (
-<p>{pendingCount} pending in loaded messages</p>
-)}
+        <h2 id={headingId}>Song requests</h2>
+        <button
+          type="button"
+          className="playlist-button playlist-button-primary"
+          disabled={compact ? busy : !connected || !searchSongs || busy}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? 'Cancel' : requestLabel}
+        </button>
+      </div>
+
+      {!compact && <p>{pendingCount} pending in loaded messages</p>}
 
       {(!searchSongs || !onRequest) && (
         <p role="status">
           {compact ? 'Browsing only · Requests unavailable' : 'Song request submission is currently unavailable.'}
         </p>
       )}
+      {!connected && <p role="status">Room connection is unavailable.</p>}
 
-      {!connected && (
-        <p role="status">Room connection is unavailable.</p>
-      )}
-
-      {expanded && (
-        <form className="song-requests-search" onSubmit={search}>
-          <label>
-            Search songs
-            <input
-              type="search"
-              value={query}
-              disabled={busy}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setSongs([]);
-                setSearched(false);
-                setError('');
-              }}
-              placeholder="Search songs..."
-            />
-          </label>
-
-          <button
-            type="submit"
-            className="playlist-button"
-            disabled={busy || !connected || !searchSongs || !query.trim()}
-          >
-            Search
-          </button>
-
-          {searched && songs.length === 0 && (
-            <p>No songs found.</p>
-          )}
-
-          <ul className="room-participants">
-            {songs.map((song) => (
-              <li key={song.id}>
-                <span>{song.title}</span>
-
+      <div className={compact ? 'song-requests-body' : undefined}>
+        {expanded && (
+          <div className="song-requests-picker">
+            {compact && (
+              <div className="song-request-tabs" aria-label="Choose songs from">
                 <button
                   type="button"
-                  className="playlist-button"
-                  disabled={busy || !connected || !onRequest}
-                  aria-label={`Request ${song.title}`}
-                  onClick={() => void requestSong(song)}
+                  aria-pressed={source === 'search'}
+                  disabled={busy}
+                  onClick={() => { setSource('search'); setError(''); }}
                 >
-                  Request
+                  Search songs
                 </button>
-              </li>
-            ))}
-          </ul>
-        </form>
-      )}
-
-      {error && (
-        <p className="room-error" role="alert">{error}</p>
-      )}
-
-      {busy && <p role="status">Processing...</p>}
-
-      {requests.length === 0 ? (
-        <p className="song-requests-empty">
-          {compact
-            ? 'No requests yet.'
-            : 'No song requests in loaded messages.'}
-        </p>
-      ) : (
-        <ul className="room-participants">
-          {requests.map((request) => (
-            <li key={request.id}>
-              <div>
-                <strong>
-                  {request.song?.title ?? 'Unavailable song'}
-                </strong>
-
-                <p>
-                  Requested by {request.author?.username ?? 'Unknown user'}
-                </p>
-
-                <span className="room-label">
-                  {request.request_status === 'queued'
-                    ? 'Queued'
-                    : request.request_status === 'rejected'
-                      ? 'Rejected'
-                      : request.request_status === 'pending'
-                        ? 'Pending'
-                        : 'Unknown status'}
-                </span>
+                <button
+                  type="button"
+                  aria-pressed={source === 'library'}
+                  disabled={busy}
+                  onClick={() => { setSource('library'); setError(''); }}
+                >
+                  Your library
+                </button>
               </div>
+            )}
 
-              {isHost && request.request_status === 'pending' && (
-                <div className="room-actions">
-                  <button
-                    type="button"
-                    className="playlist-button playlist-button-primary"
-                    disabled={busy || !connected || !onDecision}
-                    onClick={() => void decide(request.id, 'approve')}
-                  >
-                    Approve
-                  </button>
+            {compact && source === 'library' ? (
+              <SongRequestLibrary
+                disabled={!connected || !onRequest || busy}
+                onRequest={(song) => void requestSong(song)}
+              />
+            ) : (
+              <form className="song-requests-search" onSubmit={search}>
+                <label>
+                  Search songs
+                  <input
+                    type="search"
+                    value={query}
+                    disabled={busy}
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                      setSongs([]);
+                      setSearched(false);
+                      setError('');
+                    }}
+                    placeholder="Search songs..."
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="playlist-button"
+                  disabled={busy || !connected || !searchSongs || !query.trim()}
+                >
+                  Search
+                </button>
+                {searched && songs.length === 0 && <p>No songs found.</p>}
+                <ul className="room-participants song-picker-results">
+                  {songs.map((song) => (
+                    <li key={song.id}>
+                      <span>{song.title}</span>
+                      <button
+                        type="button"
+                        className="playlist-button"
+                        disabled={busy || !connected || !onRequest}
+                        aria-label={`Request ${song.title}`}
+                        onClick={() => void requestSong(song)}
+                      >
+                        Request
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </form>
+            )}
+          </div>
+        )}
 
-                  <button
-                    type="button"
-                    className="playlist-button"
-                    disabled={busy || !connected || !onDecision}
-                    onClick={() => void decide(request.id, 'reject')}
-                  >
-                    Reject
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+        <div className="song-request-activity">
+          {compact && <h3>Requests &amp; history</h3>}
+          {requests.length === 0 ? (
+            <p className="song-requests-empty">
+              {compact ? 'No requests yet.' : 'No song requests in loaded messages.'}
+            </p>
+          ) : compact ? (
+            <>
+              <h4>Pending requests ({pendingCount})</h4>
+              {pending.length ? requestList(pending) : <p>No pending requests.</p>}
+              <h4>History ({history.length})</h4>
+              {history.length ? requestList([...history].reverse()) : <p>No decisions yet.</p>}
+            </>
+          ) : requestList(requests)}
+        </div>
+      </div>
+
+      {error && <p className="room-error" role="alert">{error}</p>}
+      {busy && <p role="status">Processing...</p>}
     </section>
+  );
+
+  if (!compact) return content;
+
+  return (
+    <>
+      <section className="room-panel room-song-requests-card" aria-label="Song request controls">
+        <h2>Requests</h2>
+        <p>{pendingCount} pending · {history.length} decided</p>
+        <button
+          ref={triggerRef}
+          type="button"
+          className="playlist-button playlist-button-primary room-song-request-toggle"
+          aria-haspopup="dialog"
+          aria-hidden={expanded}
+          aria-expanded={expanded}
+          disabled={busy || expanded}
+          onClick={openPicker}
+        >
+          {requestLabel}{pendingCount > 0 ? ` (${pendingCount})` : ''}
+        </button>
+      </section>
+      {expanded && createPortal(
+        <dialog
+          ref={dialogRef}
+          className="room-song-dialog"
+          aria-modal="true"
+          aria-labelledby={headingId}
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!busy) setExpanded(false);
+          }}
+        >
+          {content}
+        </dialog>,
+        document.body,
+      )}
+    </>
   );
 }
