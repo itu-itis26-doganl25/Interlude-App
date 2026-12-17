@@ -222,6 +222,17 @@ media server.
 Moving on to the next song: the host's app sends `playback.next` when the current song
 ends (or the host presses "Play next"); Django loads the first song in the queue.
 
+
+**When the media server restarts.** It keeps each room's song in memory only, so
+after a restart it answers `play` and `seek` with 409 "nothing loaded". Django
+remembers where the song was (`Room.position_seconds`, plus `playing_since`
+while it plays), so instead of failing it loads the song again at that place
+and carries on: a paused song resumes where it was paused, a playing one about
+where it had got to, and a song that had already finished starts over. If the
+song can no longer be played (unpublished, or its audio is gone), Django drops
+it: everyone gets `playback.changed {song: null, playing: false}` and the host
+gets `error {code: "song_unavailable"}` so they can choose another.
+
 ### Chat (WBS-10.2)
 
 A message (in `chat.message`, `recent_messages` and the history endpoint):

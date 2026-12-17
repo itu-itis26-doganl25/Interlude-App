@@ -179,7 +179,14 @@ class RoomConsumer(AsyncWebsocketConsumer):
 
     async def _playback(self, command, **fields):
         try:
-            await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
+            room = await database_sync_to_async(command)(
+                room_id=self.room_id, user=self.user, **fields
+            )
+            if room is not None and room.current_song_id is None:
+                # play or seek dropped a song that can no longer be played.
+                await self._error(
+                    "song_unavailable", "This song can't be played any more. Choose another."
+                )
         except services.NotHost:
             await self._error("not_host", "Only the host and co-hosts control playback.")
         except playback.SongUnavailable:
