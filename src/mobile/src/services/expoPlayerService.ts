@@ -1,6 +1,8 @@
 /** The audio engine on a device (expo-audio). */
 import {
+  clearPreloadedSource,
   createAudioPlayer,
+  preload,
   requestNotificationPermissionsAsync,
   setAudioModeAsync,
   type AudioPlayer,
@@ -11,6 +13,8 @@ import type { StreamUrls } from './api/streamUrls';
 import type { PlayerService } from './playerService';
 
 const UPDATE_INTERVAL_MS = 500;
+/** How many coming songs are downloaded; Android keeps each whole file in memory. */
+const PRELOAD_COUNT = 2;
 
 const NOT_PLAYABLE = 'Could not play this song.';
 
@@ -61,6 +65,49 @@ export function createExpoPlayerService(
   let pendingSeekMs: number | null = null;
   let retried = false;
   let finished = false;
+
+  /** Downloaded or downloading audio: song id to the address it was asked with. */
+  const preloaded = new Map<string, string>();
+  /** Grows with every new list of coming songs, so that older work stops. */
+  let preloadRound = 0;
+
+  const drop = (uri: string) => {
+    clearPreloadedSource({ uri }).catch(() => {});
+  };
+
+  const release = (songId: string) => {
+    const uri = preloaded.get(songId);
+    if (uri === undefined) return;
+    preloaded.delete(songId);
+    drop(uri);
+  };
+
+  const download = async (songId: string, round: number) => {
+    const uri = await urls.get(songId);
+    if (round !== preloadRound || preloaded.get(songId) === uri) return;
+    release(songId);
+    preloaded.set(songId, uri);
+    try {
+      await preload({ uri });
+    } catch {
+      // It loads when it is played; the next list tries again.
+      if (preloaded.get(songId) === uri) preloaded.delete(songId);
+      return;
+    }
+    // Released while downloading: the bytes arrived after the clear.
+    if (preloaded.get(songId) !== uri) drop(uri);
+  };
+
+  const preloadAudio = async (songIds: string[]) => {
+    const round = ++preloadRound;
+    await urls.prefetch(songIds);
+    if (round !== preloadRound) return;
+    const next = songIds.slice(0, PRELOAD_COUNT);
+    // The current song stays: the player may only now be reading it.
+    const keep = new Set([...next, ...(song ? [song.id] : [])]);
+    [...preloaded.keys()].filter((id) => !keep.has(id)).forEach(release);
+    await Promise.all(next.map((id) => download(id, round).catch(() => {})));
+  };
 
   const seekNative = (ms: number) => {
     player?.seekTo(ms / 1000).catch(() => {});
@@ -228,6 +275,8 @@ export function createExpoPlayerService(
 
     stop() {
       request += 1;
+      preloadRound += 1;
+      [...preloaded.keys()].forEach(release);
       song = null;
       sourceSet = false;
       loaded = false;
@@ -236,7 +285,7 @@ export function createExpoPlayerService(
     },
 
     prefetch(songs) {
-      void urls.prefetch(songs.map((item) => item.id));
+      void preloadAudio(songs.map((item) => item.id)).catch(() => {});
     },
 
     onProgress: progress.add,
