@@ -28,6 +28,7 @@ from .serializers import (
 )
 from .tokens import blacklist_refresh_tokens
 
+
 class RegisterView(generics.CreateAPIView):
     """Create a listener or musician account (FR-03, FR-04)."""
 
@@ -100,7 +101,8 @@ class ChangePasswordView(generics.GenericAPIView):
     @extend_schema(
         responses={
             204: OpenApiResponse(description="Web: changed; this session stays signed in."),
-            200: OpenApiResponse(NewTokensSerializer, description="Mobile: new tokens for this device."),
+            200: OpenApiResponse(NewTokensSerializer, 
+                                 description="Mobile: new tokens for this device."),
         }
     )
     def post(self, request):
@@ -117,7 +119,8 @@ class ChangePasswordView(generics.GenericAPIView):
         if request.auth is not None:  # JWT: issue new tokens after the blacklisting
             refresh = RefreshToken.for_user(user)
             return Response(
-                NewTokensSerializer({"access": str(refresh.access_token), "refresh": str(refresh)}).data
+                NewTokensSerializer({"access": str(refresh.access_token), 
+                                     "refresh": str(refresh)}).data
             )
         update_session_auth_hash(request, user)  # keeps *this* browser signed in
         return Response(status=status.HTTP_204_NO_CONTENT)

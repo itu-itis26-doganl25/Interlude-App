@@ -14,10 +14,11 @@ Account deletion (WBS-4.5, FR-63). The rule:
 """
 
 from django.db import transaction
-from .tokens import blacklist_refresh_tokens
 
 from apps.catalogue.models import Album, Song
 from apps.playlists.models import Playlist
+
+from .tokens import blacklist_refresh_tokens
 
 
 def _stored_files(user) -> list:

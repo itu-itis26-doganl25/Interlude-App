@@ -154,7 +154,8 @@ class ProfileSerializer(serializers.Serializer):
             # An empty list, not a missing key, so the response keeps the same shape.
             shows_history = user == viewer or user.show_recently_played
             data["recently_played"] = (
-                SongCardSerializer(services.recently_played_songs(user), many=True, context=ctx).data
+                SongCardSerializer(services.recently_played_songs(user),
+                                    many=True, context=ctx).data
                 if shows_history
                 else []
             )
