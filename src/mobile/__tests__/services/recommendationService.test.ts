@@ -32,7 +32,7 @@ describe('mockRecommendationService.getUpNext', () => {
 
   it('orders by play count, descending', async () => {
     const result = await up({});
-    const counts = result.map((s) => s.playCount);
+    const counts = result.map((s) => s.playCount ?? 0);
     expect(counts).toEqual([...counts].sort((a, b) => b - a));
   });
 });

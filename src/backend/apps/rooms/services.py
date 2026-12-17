@@ -70,6 +70,48 @@ class CannotWhisperSelf(Exception):
     """A whisper addressed to its own sender."""
 
 
+def controls_music(room: Room, user) -> bool:
+    """
+    The host and their co-hosts control the music: playback, the queue and song
+    requests. Everything else (kick, ban, join requests, the invite link,
+    choosing co-hosts) stays with the host.
+    """
+    if room.host_id == user.id:
+        return True
+    return RoomParticipant.objects.filter(room=room, user=user, is_cohost=True).exists()
+
+
+@transaction.atomic
+def set_cohost(*, room_id: int, host, user_id: int, cohost: bool) -> None:
+    """
+    The host makes a participant a co-host, or takes it back. Raises
+    Room.DoesNotExist, RoomClosed, NotHost, CannotRemoveSelf (the host already
+    has every power) or NotParticipant.
+    """
+    room = Room.objects.select_for_update().get(pk=room_id)
+    if not room.is_active:
+        raise RoomClosed
+    if room.host_id != host.id:
+        raise NotHost
+    if user_id == host.id:
+        raise CannotRemoveSelf
+    participant = (
+        RoomParticipant.objects.select_related("user").filter(room=room, user_id=user_id).first()
+    )
+    if participant is None:
+        raise NotParticipant
+    if participant.is_cohost == cohost:
+        return
+    participant.is_cohost = cohost
+    participant.save(update_fields=["is_cohost"])
+    user = participant.user
+    transaction.on_commit(lambda: realtime.cohost_changed(room.id, user, cohost))
+    if cohost:
+        _post_system(room, f"{user.username} is now a co-host")
+    else:
+        _post_system(room, f"{user.username} is no longer a co-host")
+
+
 @transaction.atomic
 def regenerate_invite_token(*, room_id: int, host) -> str:
     """Rotate the private room invitation token (WBS-9.5, FR-57)."""
@@ -186,9 +228,10 @@ def decide_join_request(*, room_id: int, request_id, host, approve: bool) -> Joi
 @transaction.atomic
 def leave_room(*, room_id: int, user) -> Room:
     """
-    Remove `user` from the room (FR-28). If the host leaves, the participant
-    who joined earliest becomes host; when nobody is left, the room closes and
-    its pending join requests are dropped. Leaving a room you are not in
+    Remove `user` from the room (FR-28). If the host leaves, the co-host who
+    joined earliest becomes host (or the earliest participant if there is no
+    co-host); when nobody is left, the room closes and its pending join
+    requests are dropped. Leaving a room you are not in
     changes nothing.
     """
     room = Room.objects.select_for_update().get(pk=room_id)
@@ -196,7 +239,11 @@ def leave_room(*, room_id: int, user) -> Room:
 
     new_host = None
     closed = False
-    remaining = room.participants.select_related("user").first()
+    remaining = (
+        room.participants.select_related("user")
+        .order_by("-is_cohost", "joined_at", "id")
+        .first()
+    )
     if remaining is None:
         if room.is_active:
             _close(room)
@@ -204,6 +251,9 @@ def leave_room(*, room_id: int, user) -> Room:
     elif room.host_id == user.id:
         room.host = new_host = remaining.user
         room.save(update_fields=["host"])
+        if remaining.is_cohost:
+            remaining.is_cohost = False  # the host already has every power
+            remaining.save(update_fields=["is_cohost"])
 
     if deleted:
         transaction.on_commit(

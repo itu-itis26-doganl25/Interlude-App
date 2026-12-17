@@ -19,6 +19,7 @@ const primary: NavItem[] = [
 const personal: NavItem[] = [
   { to: paths.profile, label: 'My profile', icon: 'user' },
   { to: paths.settings, label: 'Settings', icon: 'settings' },
+  { to: paths.stats, label: 'Your stats', icon: 'play' },
 ];
 const musician: NavItem[] = [
   { to: paths.studio, label: 'Studio', icon: 'upload' },

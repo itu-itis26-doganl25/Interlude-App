@@ -187,9 +187,10 @@ async function inRoom(
 }
 
 async function openPanel() {
+  // Participants see "Request a song"; the host sees "Requests".
   fireEvent.click(
     await screen.findByRole('button', {
-      name: /Request a song/,
+      name: /^(Request a song|Requests)( \(\d+\))?$/,
     }),
   );
 
@@ -246,8 +247,9 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 
     const reopened = await openPanel();
 
-    expect(within(reopened).getByText('Requested by listener'))
-      .toBeInTheDocument();
+    expect(reopened).toHaveTextContent('Requested by listener');
+    expect(within(reopened).getByRole('link', { name: 'listener' }))
+      .toHaveAttribute('href', '/users/7');
 
     expect(within(reopened).queryByRole('button', { name: 'Approve' }))
       .not.toBeInTheDocument();
@@ -274,11 +276,93 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 
     expect(await within(panel).findByText('Queued')).toBeInTheDocument();
 
-    expect(within(queuePanel()).getByText('1. Test Song'))
-      .toBeInTheDocument();
+    expect(within(queuePanel()).getByRole('link', { name: 'Test Song' })).toBeInTheDocument();
 
     expect(within(panel).queryByRole('button', { name: 'Approve' }))
       .not.toBeInTheDocument();
+  });
+
+  it('lets the host approve a request from its chat card', async () => {
+    const socket = await inRoom(hostRoom, [request]);
+    const chat = screen.getByRole('log', { name: 'Room chat' });
+
+    fireEvent.click(within(chat).getByRole('button', { name: 'Approve Test Song' }));
+    expect(socket.sent('song_request.approve')).toEqual([
+      { type: 'song_request.approve', payload: { request_id: request.id } },
+    ]);
+    expect(within(chat).getByText('Updating...')).toBeInTheDocument();
+
+    socket.emit('song_request.updated', {
+      message: { ...request, request_status: 'queued' },
+    });
+    expect(await within(chat).findByText('Added to queue')).toBeInTheDocument();
+    expect(within(chat).queryByRole('button', { name: 'Approve Test Song' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('lets the host reject a request from its chat card', async () => {
+    const socket = await inRoom(hostRoom, [request]);
+    const chat = screen.getByRole('log', { name: 'Room chat' });
+
+    fireEvent.click(within(chat).getByRole('button', { name: 'Reject Test Song' }));
+    expect(socket.sent('song_request.reject')).toEqual([
+      { type: 'song_request.reject', payload: { request_id: request.id } },
+    ]);
+  });
+
+  it('shows no approve buttons in the chat to other participants', async () => {
+    await inRoom(undefined, [request]);
+    const chat = screen.getByRole('log', { name: 'Room chat' });
+
+    expect(within(chat).getByText('Waiting for host')).toBeInTheDocument();
+    expect(within(chat).queryByRole('button', { name: /^(Approve|Reject) / }))
+      .not.toBeInTheDocument();
+  });
+
+  it('lets the host add a song straight to the queue instead of requesting it', async () => {
+    const socket = await inRoom(hostRoom);
+    expect(screen.queryByRole('button', { name: /Request a song/ })).not.toBeInTheDocument();
+    const panel = await openPanel();
+
+    fireEvent.change(within(panel).getByRole('searchbox'), { target: { value: 'Test' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Search' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Add Test Song to queue' }));
+
+    expect(socket.sent('queue.add')).toEqual([
+      { type: 'queue.add', payload: { song_id: song.id } },
+    ]);
+    expect(socket.sent('song_request.create')).toEqual([]);
+
+    socket.emit('queue.changed', {
+      queue: [{ ...queueItem, requested_by: hostRoom.host }],
+    });
+    const queued = await within(queuePanel()).findByRole('listitem');
+    expect(queued).toHaveTextContent('Test Song');
+    expect(queued).toHaveTextContent('added by listener');
+    expect(within(queuePanel()).getByRole('link', { name: 'Test Song' }))
+      .toHaveAttribute('href', `/tracks/${song.id}`);
+    // The popup stays open on the same results, ready for the next song.
+    expect(await within(panel).findByText('Added Test Song to the queue.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Song requests' })).toBeInTheDocument();
+    expect(within(panel).getByRole('searchbox')).toHaveValue('Test');
+    expect(within(panel).getByRole('button', { name: 'Add Test Song to queue' })).toBeEnabled();
+  });
+
+  it('tells the host why a song could not be added to the queue', async () => {
+    const socket = await inRoom(hostRoom);
+    const panel = await openPanel();
+
+    fireEvent.change(within(panel).getByRole('searchbox'), { target: { value: 'Test' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Search' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Add Test Song to queue' }));
+
+    socket.emit('error', {
+      code: 'song_unavailable',
+      message: "This song can't be added to the queue.",
+      action: 'queue.add',
+    });
+    expect(await within(panel).findByText("This song can't be added to the queue."))
+      .toBeInTheDocument();
   });
 
   it('allows the host to reject a request without adding it to the queue', async () => {
@@ -464,8 +548,7 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
   it('restores the authoritative queue after reconnecting', async () => {
     const socket = await inRoom(room, [], [queueItem]);
 
-    expect(within(queuePanel()).getByText('1. Test Song'))
-      .toBeInTheDocument();
+    expect(within(queuePanel()).getByRole('link', { name: 'Test Song' })).toBeInTheDocument();
 
     socket.serverClose(1006);
 
@@ -489,8 +572,7 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
     expect(within(queuePanel()).getByText('No songs queued yet.'))
       .toBeInTheDocument();
 
-    expect(within(queuePanel()).queryByText('1. Test Song'))
-      .not.toBeInTheDocument();
+    expect(within(queuePanel()).queryByRole('link', { name: 'Test Song' })).not.toBeInTheDocument();
   });
 
   it('restores pending requests outside recent chat without duplicates', async () => {
@@ -635,5 +717,67 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 
     expect(within(panel).getByRole('button', { name: 'Request Test Song' }))
       .toBeDisabled();
+  });
+});
+
+// Room audio has its own tests (useRoomMedia.test.ts); keep it off the network here.
+vi.mock('../../src/features/rooms/useRoomMedia', () => ({
+  useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
+}));
+
+describe('Reordering the room queue (host)', () => {
+  const second: QueuedSong = {
+    id: 2,
+    song: { id: 11, title: 'Other Song' },
+    requested_by: guest,
+    added_at: '2026-12-16T12:03:00Z',
+  };
+
+  it('lets the host move songs up and down', async () => {
+    const socket = await inRoom(hostRoom, [], [queueItem, second]);
+    const queue = queuePanel();
+
+    expect(within(queue).getByRole('button', { name: 'Move Test Song up' })).toBeDisabled();
+    expect(within(queue).getByRole('button', { name: 'Move Other Song down' })).toBeDisabled();
+
+    fireEvent.click(within(queue).getByRole('button', { name: 'Move Other Song up' }));
+    expect(socket.sent('queue.move')).toEqual([
+      { type: 'queue.move', payload: { item_id: 2, to: 0 } },
+    ]);
+
+    socket.emit('queue.changed', { queue: [second, queueItem] });
+    const rows = within(queuePanel()).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Other Song');
+    expect(rows[1]).toHaveTextContent('Test Song');
+
+    fireEvent.click(within(queuePanel()).getByRole('button', { name: 'Move Other Song down' }));
+    expect(socket.sent('queue.move')[1]).toEqual(
+      { type: 'queue.move', payload: { item_id: 2, to: 1 } },
+    );
+  });
+
+  it('shows no move or remove buttons to other participants', async () => {
+    await inRoom(room, [], [queueItem, second]);
+    expect(within(queuePanel()).queryByRole('button', { name: /^(Move|Remove) / }))
+      .not.toBeInTheDocument();
+  });
+
+  it('lets the host take a song out of the queue', async () => {
+    const socket = await inRoom(hostRoom, [], [queueItem, second]);
+    fireEvent.click(
+      within(queuePanel()).getByRole('button', { name: 'Remove Test Song from the queue' }),
+    );
+    expect(socket.sent('queue.remove')).toEqual([
+      { type: 'queue.remove', payload: { item_id: queueItem.id } },
+    ]);
+
+    socket.emit('queue.changed', { queue: [second] });
+    const rows = within(queuePanel()).getAllByRole('listitem');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Other Song');
+    // One song left: no reordering, but it can still be removed.
+    expect(within(queuePanel()).queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
+    expect(within(queuePanel()).getByRole('button', { name: 'Remove Other Song from the queue' }))
+      .toBeEnabled();
   });
 });

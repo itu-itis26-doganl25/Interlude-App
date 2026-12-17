@@ -10,6 +10,7 @@ export function mockUseRoom(overrides: Record<string, unknown> = {}) {
     commandError: null,
     historyError: false,
     room: state.room,
+    features: { whisper: true, moderation: true, position: true },
     members: state.members,
     queue: [],
     playback: state.playback,

@@ -1,4 +1,4 @@
-// Owner: E (Efe). Display helpers for the analytics pages (WBS-13.1).
+// Owner: E (Efe). Display helpers for the analytics pages (WBS-13.1, WBS-12.2).
 
 export function formatCount(value: number): string {
   return value.toLocaleString('en-US');
@@ -18,4 +18,12 @@ export function axisTicks(max: number): number[] {
   const step = [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough) ?? 10 * power;
   const intervals = Math.max(1, Math.ceil(max / step));
   return Array.from({ length: intervals + 1 }, (_, i) => i * step);
+}
+
+/** "0 min", "42 min" or "1,204 h 5 min"; anything played at all is at least 1 min. */
+export function formatListeningTime(seconds: number): string {
+  if (seconds <= 0) return '0 min';
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} min`;
+  return `${formatCount(Math.floor(minutes / 60))} h ${minutes % 60} min`;
 }

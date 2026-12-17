@@ -11,7 +11,7 @@ jest.mock('@/providers/AuthProvider');
 jest.mock('@/services', () => ({
   ...jest.requireActual('@/services'),
   recommendationService: { getUpNext: jest.fn() },
-  listeningService: { report: jest.fn() },
+  listeningService: { report: jest.fn(), reportStart: jest.fn() },
 }));
 
 const rec = recommendationService as jest.Mocked<typeof recommendationService>;
@@ -459,5 +459,55 @@ describe('listening events', () => {
     await run(() => result.current.next());
     expect(result.current.currentSong?.id).toBe('s2');
     expect(result.current.isPlaying).toBe(true);
+  });
+});
+describe('real playback', () => {
+  it('reports that a listen started', async () => {
+    const { result, run } = await setup();
+    await run(() => result.current.play(songs[0], songs));
+    expect(listening.reportStart).toHaveBeenCalledWith({
+      songId: 's1',
+      roomId: null,
+      startedAt: expect.any(String),
+    });
+  });
+
+  it('shows a playback error and loads the song again on the next toggle', async () => {
+    const { result, service, run } = await setup();
+    await run(() => result.current.play(songs[0], songs));
+    await run(() => service.emitProgress(5000));
+    await run(() => service.emitError('Could not play this song.'));
+    expect(result.current).toMatchObject({ isPlaying: false, error: 'Could not play this song.' });
+
+    service.load.mockClear();
+    await run(() => result.current.toggle());
+
+    expect(service.load).toHaveBeenCalledWith(songs[0]);
+    expect(service.seek).toHaveBeenLastCalledWith(5000);
+    expect(result.current).toMatchObject({ isPlaying: true, error: null });
+  });
+
+  it('clears the error when another song starts', async () => {
+    const { result, service, run } = await setup();
+    await run(() => result.current.play(songs[0], songs));
+    await run(() => service.emitError('x'));
+    await run(() => result.current.next());
+    expect(result.current.error).toBeNull();
+  });
+
+  it('follows a pause and resume made outside the app', async () => {
+    const { result, service, run } = await setup();
+    await run(() => result.current.play(songs[0], songs));
+    await run(() => service.emitPlayingChange(false));
+    expect(result.current.isPlaying).toBe(false);
+    await run(() => service.emitPlayingChange(true));
+    expect(result.current.isPlaying).toBe(true);
+  });
+
+  it('stops the engine when the player is cleared', async () => {
+    const { result, service, run } = await setup();
+    await run(() => result.current.play(songs[0], songs));
+    await run(() => result.current.clear());
+    expect(service.stop).toHaveBeenCalled();
   });
 });

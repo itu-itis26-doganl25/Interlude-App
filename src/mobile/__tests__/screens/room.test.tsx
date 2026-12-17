@@ -1,3 +1,4 @@
+import { RoomChat } from '@/components/room/RoomChat';
 import React from 'react';
 import { Alert, type AlertButton } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -232,7 +233,7 @@ describe('Room screen: chat', () => {
     expect(screen.getByText('No messages yet. Say hi!')).toBeOnTheScreen();
   });
 
-  it('shows chat and system messages, naming own messages "You"', async () => {
+  it('shows chat and system messages, without a name on own messages', async () => {
     mockUseRoom({
       messages: [
         makeMessage({ id: 'm1', text: 'Great pick!' }),
@@ -243,7 +244,8 @@ describe('Room screen: chat', () => {
     await render(<RoomScreen />);
     expect(screen.getByText('Great pick!')).toBeOnTheScreen();
     expect(screen.getByText('melis')).toBeOnTheScreen();
-    expect(screen.getByText('You')).toBeOnTheScreen();
+    // Your own messages carry no name; the side and colour tell them apart.
+    expect(screen.queryByText('You')).toBeNull();
     expect(screen.getByText('melis is the host now.')).toBeOnTheScreen();
     expect(button('Options for melis')).toBeOnTheScreen();
     noButton('Options for Taha');
@@ -388,17 +390,20 @@ describe('Room screen: listeners and whisper', () => {
     expect(room.sendChat).toHaveBeenCalledWith('public');
   });
 
-  it('discards the draft when the whisper target leaves', async () => {
+  it('keeps a whisper private when its target leaves', async () => {
     mockUseRoom();
     await render(<RoomScreen />);
     await startWhisper();
     await fireEvent.changeText(input(), 'a secret');
     const room = mockUseRoom({ members: [makeMember(me)] });
     await screen.rerender(<RoomScreen />);
-    expect(screen.queryByText('Whisper to melis')).toBeNull();
-    expect(input()).toHaveDisplayValue('');
-    expect(screen.getByText('melis left the room. Your whisper was discarded.')).toBeOnTheScreen();
+    expect(screen.getByText('Whisper to melis')).toBeOnTheScreen();
+    expect(screen.getByText('melis left the room.')).toBeOnTheScreen();
+    await fireEvent(input(), 'submitEditing');
+    expect(screen.getByText('melis left the room. Your whisper was not sent.')).toBeOnTheScreen();
+    expect(input()).not.toHaveDisplayValue('');
     expect(room.sendChat).not.toHaveBeenCalled();
+    expect(room.whisper).not.toHaveBeenCalled();
   });
 });
 
@@ -584,5 +589,33 @@ describe('Room screen: leaving', () => {
     expect((await tryToLeave()).message).toBe(
       'You are offline. The room will be handed over shortly.',
     );
+  });
+});
+
+describe('chat groups', () => {
+  it('shows the name once for messages that follow each other', async () => {
+    const ada = { id: 'u5', displayName: 'Ada', avatarUrl: null };
+    const message = (id: string, text: string, second: number) => ({
+      id,
+      kind: 'chat' as const,
+      author: ada,
+      text,
+      sentAt: `2026-12-16T12:00:0${second}.000Z`,
+    });
+    await render(
+      <RoomChat
+        messages={[message('1', 'first', 1), message('2', 'second', 2)]}
+        joinRequests={[]}
+        onResolveJoin={jest.fn()}
+        userId="u1"
+        memberIds={new Set(['u5'])}
+        isHost={false}
+        disabled={false}
+        onPressUser={jest.fn()}
+        onResolveRequest={jest.fn()}
+      />,
+    );
+    expect(screen.getAllByText('Ada')).toHaveLength(1);
+    expect(screen.getByText('second')).toBeOnTheScreen();
   });
 });

@@ -1,0 +1,23 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://interlude-backend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://interlude-backend.livelyocean-8c546684.germanywestcentral.azurecontainerapps.io"
+      }
+    }
+  }
+}

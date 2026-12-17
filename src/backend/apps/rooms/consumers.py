@@ -25,7 +25,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Count
 
 from . import media, playback, realtime, services, song_requests
-from .models import ChatMessage, JoinRequest, Room, RoomConnection, RoomParticipant
+from .models import ChatMessage, JoinRequest, QueuedSong, Room, RoomConnection, RoomParticipant
 from .serializers import (
     ChatMessageSerializer,
     JoinRequestSerializer,
@@ -175,13 +175,30 @@ class RoomConsumer(AsyncWebsocketConsumer):
         await self._playback(playback.seek, position=_field(payload, "position"))
 
     async def on_next(self, payload):
-        await self._playback(playback.play_next)
-
-    async def _playback(self, command, **fields):
+        after = _field(payload, "after")
+        if after is None:
+            return await self._playback(playback.play_next)
+        if not _is_id(after):
+            return await self._error("message_invalid", "`after` is the id of the song that ended.")
+        # Sent by apps when a song ends: another client may have moved on first.
         try:
-            await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
+            await self._playback(playback.play_next, after=after, quiet=True)
+        except playback.AlreadyMovedOn:
+            pass
+
+    async def _playback(self, command, *, quiet=False, **fields):
+        """quiet: an automatic command (a song ended); an empty queue is no error."""
+        try:
+            room = await database_sync_to_async(command)(
+                room_id=self.room_id, user=self.user, **fields
+            )
+            if room is not None and room.current_song_id is None:
+                # play or seek dropped a song that can no longer be played.
+                await self._error(
+                    "song_unavailable", "This song can't be played any more. Choose another."
+                )
         except services.NotHost:
-            await self._error("not_host", "Only the host controls playback.")
+            await self._error("not_host", "Only the host and co-hosts control playback.")
         except playback.SongUnavailable:
             await self._error("song_unavailable", "This song can't be played in a room.")
         except playback.NothingLoaded:
@@ -189,6 +206,8 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except playback.InvalidPosition:
             await self._error("message_invalid", "Seek to a position within the song.")
         except playback.QueueEmpty:
+            if quiet:
+                return
             await self._error("queue_empty", "No songs are waiting in the queue.")
         except media.MediaServerError:
             await self._error("media_unavailable", "Room audio is not available right now.")
@@ -212,6 +231,47 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
             await self._error("not_a_participant", "Join the room to request songs.")
 
+    async def on_queue_add(self, payload):
+        try:
+            await database_sync_to_async(song_requests.add_to_queue)(
+                room_id=self.room_id, host=self.user, song_id=_field(payload, "song_id")
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host and co-hosts can add songs to the queue.")
+        except song_requests.SongUnavailable:
+            await self._error("song_unavailable", "This song can't be added to the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
+    async def on_queue_move(self, payload):
+        try:
+            await database_sync_to_async(song_requests.move_in_queue)(
+                room_id=self.room_id, host=self.user,
+                item_id=_field(payload, "item_id"), to=_field(payload, "to"),
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host and co-hosts can reorder the queue.")
+        except song_requests.InvalidPosition:
+            await self._error("message_invalid", "Give the new position as a number.")
+        except QueuedSong.DoesNotExist:
+            await self._error("not_found", "That song is no longer in the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
+    async def on_queue_remove(self, payload):
+        try:
+            await database_sync_to_async(song_requests.remove_from_queue)(
+                room_id=self.room_id, host=self.user, item_id=_field(payload, "item_id"),
+            )
+        except services.NotHost:
+            await self._error(
+                "not_host", "Only the host and co-hosts can remove songs from the queue."
+            )
+        except QueuedSong.DoesNotExist:
+            await self._error("not_found", "That song is no longer in the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     async def on_song_request_approve(self, payload):
         await self._decide_song(payload, approve=True)
 
@@ -227,7 +287,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
                 room_id=self.room_id, request_id=request_id, host=self.user, approve=approve
             )
         except services.NotHost:
-            await self._error("not_host", "Only the host can do this.")
+            await self._error("not_host", "Only the host and co-hosts can answer song requests.")
         except song_requests.AlreadyDecided:
             await self._error("already_decided", "This request was already answered.")
         except song_requests.SongUnavailable:
@@ -315,6 +375,27 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed):
             await self._error("not_found", "This room is no longer available.")
 
+    # Co-hosts (host only): they control the music too.
+    async def on_cohost(self, payload):
+        user_id = _field(payload, "user_id")
+        cohost = _field(payload, "cohost")
+        if not _is_id(user_id):
+            return await self._error("not_found", "That person is not in the room.")
+        if not isinstance(cohost, bool):
+            return await self._error("message_invalid", "Say whether they are a co-host.")
+        try:
+            await database_sync_to_async(services.set_cohost)(
+                room_id=self.room_id, host=self.user, user_id=user_id, cohost=cohost
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can choose co-hosts.")
+        except services.CannotRemoveSelf:
+            await self._error("message_invalid", "You are the host already.")
+        except services.NotParticipant:
+            await self._error("not_found", "That person is not in the room.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     def _flooding(self) -> bool:
         """True if this message would go over the limit; otherwise count it."""
         now = time.monotonic()
@@ -331,6 +412,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "chat.whisper": on_whisper,
         "participant.kick": on_kick,
         "participant.ban": on_ban,
+        "participant.cohost": on_cohost,
         "room.leave": on_leave,
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
@@ -342,6 +424,9 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "song_request.create": on_song_request,
         "song_request.approve": on_song_request_approve,
         "song_request.reject": on_song_request_reject,
+        "queue.add": on_queue_add,
+        "queue.move": on_queue_move,
+        "queue.remove": on_queue_remove,
     }
 
     # ----------------------------------------------------------------------
@@ -380,6 +465,11 @@ class RoomConsumer(AsyncWebsocketConsumer):
             if event["new_host"]["id"] == self.user.id:
                 # You are the host now: a fresh snapshot brings the pending requests.
                 await self._send("room.snapshot", await self._snapshot())
+
+    async def room_cohost(self, event):
+        await self._send("participant.cohost", {
+            "user": event["user"], "is_cohost": event["is_cohost"],
+        })
 
     async def room_playback(self, event):
         await self._send("playback.changed", {"song": event["song"], "playing": event["playing"]})

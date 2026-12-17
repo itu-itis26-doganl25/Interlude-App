@@ -549,7 +549,7 @@
   display: grid;
   gap: 10px;
   margin: 0;
-  padding: 0;
+  padding: 0 0 6px; /* a little room under the last bubble */
   list-style: none;
 }
 
@@ -711,8 +711,8 @@
   gap: 8px;
 }
 
-.room-chat-end {
-  height: 0;
+.room-chat-request .room-chat-card-actions {
+  margin-top: 8px;
 }
 
 .room-chat-notice {
@@ -1089,39 +1089,25 @@
   }
 }
 
-.room-song-dialog {
-  position: fixed;
-  inset: 0;
-  width: min(940px, calc(100vw - 32px));
-  max-width: none;
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: 0;
-  border: 1px solid #403655;
-  border-radius: 20px;
-  background: #171623;
-  color: #f4f2fc;
+/* Song requests pop-up: the playlist dialog (DialogShell), wider for its two columns. */
+.playlist-dialog:has(.song-requests-popup) {
+  width: min(900px, 100%);
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  box-shadow: 0 24px 100px #05040de0;
-  z-index: 120;
 }
 
-.room-song-dialog::backdrop {
-  background: rgba(6, 5, 12, .78);
-}
-
-body:has(.room-song-dialog[open]) {
+body:has(.song-requests-popup) {
   overflow: hidden;
 }
 
-.room-song-dialog .song-requests-content {
+.song-requests-popup .song-requests-content {
   background: transparent;
   border: 0;
-  padding: clamp(18px, 3vw, 30px);
+  padding: 0;
 }
 
-.room-song-dialog .song-requests-header {
+.song-requests-popup .song-requests-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1129,7 +1115,7 @@ body:has(.room-song-dialog[open]) {
   margin-bottom: 20px;
 }
 
-.room-song-dialog .song-requests-header h2 {
+.song-requests-popup .song-requests-header h2 {
   margin: 0;
   font-size: 24px;
 }
@@ -1196,21 +1182,21 @@ body:has(.room-song-dialog[open]) {
   font-size: 12px;
 }
 
-.room-song-dialog .song-requests-search {
+.song-requests-popup .song-requests-search {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 10px;
 }
 
-.room-song-dialog .song-requests-search label {
+.song-requests-popup .song-requests-search label {
   display: grid;
   gap: 7px;
   min-width: 0;
   font-size: 13px;
 }
 
-.room-song-dialog .song-requests-search input {
+.song-requests-popup .song-requests-search input {
   width: 100%;
   min-width: 0;
   padding: 11px 13px;
@@ -1221,17 +1207,17 @@ body:has(.room-song-dialog[open]) {
   border-radius: 10px;
 }
 
-.room-song-dialog .song-requests-search > button {
+.song-requests-popup .song-requests-search > button {
   min-height: 42px;
 }
 
-.room-song-dialog .song-requests-search > ul,
-.room-song-dialog .song-requests-search > p {
+.song-requests-popup .song-requests-search > ul,
+.song-requests-popup .song-requests-search > p {
   grid-column: 1 / -1;
 }
 
-.room-song-dialog .song-picker-results,
-.room-song-dialog .song-requests-list {
+.song-requests-popup .song-picker-results,
+.song-requests-popup .song-requests-list {
   max-height: min(390px, 45dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1240,27 +1226,27 @@ body:has(.room-song-dialog[open]) {
   margin: 8px 0 0;
 }
 
-.room-song-dialog .song-picker-results:empty {
+.song-requests-popup .song-picker-results:empty {
   display: none;
 }
 
-.room-song-dialog .song-picker-results li,
-.room-song-dialog .song-requests-list li {
+.song-requests-popup .song-picker-results li,
+.song-requests-popup .song-requests-list li {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
 }
 
-.room-song-dialog .song-request-info {
+.song-requests-popup .song-request-info {
   flex: 1;
   overflow-wrap: anywhere;
 }
 
-.room-song-dialog .song-request-info p {
+.song-requests-popup .song-request-info p {
   margin: 6px 0;
 }
 
-.room-song-dialog .song-request-actions {
+.song-requests-popup .song-request-actions {
   margin: 0;
   gap: 6px;
 }
@@ -1333,4 +1319,371 @@ body:has(.room-song-dialog[open]) {
   .room-song-requests-card .room-song-request-toggle {
     margin-top: auto;
   }
+}
+
+/* Now playing with room audio (#101) */
+.room-now-playing-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-now-playing-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-now-playing-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.room-now-playing-status {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+/* Host playback controls (WBS-11.2) */
+.room-host-controls {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.room-host-controls input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.room-host-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The host's buttons sit in the header, right of "Now playing" and the song;
+   the seek bar and notices go full width below. */
+.room-detail-page [aria-labelledby="now-playing-title"]:has(.room-host-controls) {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+
+.room-detail-page .room-now-playing > #now-playing-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.room-detail-page .room-now-playing > .room-now-playing-title {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.room-detail-page .room-now-playing > .room-host-controls {
+  display: contents;
+}
+
+.room-detail-page .room-host-controls > .room-host-buttons {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+
+.room-detail-page .room-host-controls > :not(.room-host-buttons) {
+  grid-column: 1 / -1;
+}
+
+.room-detail-page .room-host-controls > .room-now-playing-progress {
+  margin: 10px 0 0;
+}
+
+/* The panel is a grid with a 40px icon column: give everything below the
+   title the full width. */
+.room-detail-page .room-now-playing > :not(.feature-icon):not(h2):not(.room-now-playing-title) {
+  grid-column: 1 / -1;
+}
+
+.room-detail-page .room-now-playing > .playlist-button {
+  justify-self: start;
+}
+
+
+/* New chat messages slide in; the list scrolls smoothly to them. */
+.room-chat-log {
+  scroll-behavior: smooth;
+}
+
+.room-chat-new {
+  animation: room-chat-enter .28s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.room-chat-own.room-chat-new {
+  transform-origin: bottom right;
+}
+
+@keyframes room-chat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-chat-log {
+    scroll-behavior: auto;
+  }
+
+  .room-chat-new {
+    animation: none;
+  }
+}
+
+/* "Go to the latest" button, shown when you scrolled up in the chat. It sits in
+   a zero-height row stuck to the bottom of the list, so it takes no space. */
+.room-chat-jump {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.room-chat-jump-button {
+  position: absolute;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid #837098;
+  border-radius: 999px;
+  background: #241e35;
+  color: #ede5f8;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  cursor: pointer;
+  pointer-events: auto;
+  animation: room-chat-enter .2s ease-out both;
+}
+
+.room-chat-jump-button:hover {
+  border-color: #c2a8ff;
+  background: #2d2542;
+}
+
+.room-chat-jump-unseen {
+  padding: 0 12px;
+  border-color: #c2a8ff;
+  background: #c2a8ff;
+  color: #24163a;
+}
+
+.room-chat-jump-unseen:hover {
+  background: #d0b5ff;
+}
+
+.room-chat-jump-arrow {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg); /* the arrow icon points right */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-chat-jump-button {
+    animation: none;
+  }
+}
+
+/* People and songs on the room page link to their pages (new tab). */
+.room-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.room-link:hover,
+.room-link:focus-visible {
+  color: #d9caff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.room-chat-own > strong .room-link,
+.room-chat-own .room-link:hover {
+  color: inherit;
+}
+
+/* Room queue: number, title over "added by", and the next song marked. */
+.room-queue {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  transition: background .15s ease;
+}
+
+.room-queue-item:hover {
+  background: rgba(255, 255, 255, .04);
+}
+
+.room-queue-item:first-child {
+  background: rgba(194, 168, 255, .08);
+}
+
+.room-queue-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-queue-item:first-child .room-queue-number {
+  background: #c2a8ff;
+  color: #24163a;
+}
+
+.room-queue-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.room-queue-text strong,
+.room-queue-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-queue-text strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.room-queue-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.room-queue-next {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(194, 168, 255, .16);
+  color: #d9caff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+/* Host only: move a queued song up or down. */
+.room-queue-move {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  opacity: .55;
+  transition: opacity .15s ease;
+}
+
+.room-queue-item:hover .room-queue-move,
+.room-queue-move:focus-within {
+  opacity: 1;
+}
+
+.room-queue-move-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.room-queue-move-button:hover:not(:disabled) {
+  border-color: #c2a8ff;
+  background: rgba(255, 255, 255, .06);
+}
+
+.room-queue-move-button:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+
+.room-queue-move-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The arrow icon points right. */
+.room-queue-arrow-up {
+  transform: rotate(-90deg);
+}
+
+.room-queue-arrow-down {
+  transform: rotate(90deg);
+}
+
+@media (hover: none) {
+  .room-queue-move {
+    opacity: 1;
+  }
+}
+
+/* The host's popup stays open after adding a song: confirm it quietly. */
+.song-requests-added {
+  margin: 8px 0 0;
+  color: #c2a8ff;
+  font-size: .9rem;
+}
+
+/* Co-hosts control the music: a lighter tag than the host's. */
+.room-host-tag.room-cohost-tag {
+  background: transparent;
+  border: 1px solid #4a3a68;
+  color: #c2a8ff;
+  padding: 5px 9px;
+}
+
+/* Take a song out of the queue. */
+.room-queue-remove:hover:not(:disabled) {
+  border-color: #ff9aa8;
+  color: #ff9aa8;
 }

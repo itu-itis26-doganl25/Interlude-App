@@ -28,16 +28,4 @@ describe('mockStudioService.getAnalytics', () => {
     expect(songs).toEqual([...songs].sort((x, y) => y - x));
     expect(albums).toEqual([...albums].sort((x, y) => y - x));
   });
-
-  it('has listener country shares that add up to 100%', async () => {
-    const a = await settle(mockStudioService.getAnalytics('7d'));
-    const total = a.listenerCountries.reduce((s, c) => s + c.share, 0);
-    expect(total).toBeCloseTo(1, 5);
-  });
-
-  it('includes room activity', async () => {
-    const a = await settle(mockStudioService.getAnalytics('7d'));
-    expect(a.roomActivity.totalRoomPlays).toBeGreaterThan(0);
-    expect(a.roomActivity.topSongs.length).toBeGreaterThan(0);
-  });
 });

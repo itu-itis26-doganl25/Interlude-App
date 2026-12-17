@@ -1,10 +1,11 @@
 import React from 'react';
-import { Alert } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import StudioScreen from '@/app/studio';
 import { studioService } from '@/services';
 import { makeAnalytics } from '../helpers/fixtures';
 
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/services', () => ({
   ...jest.requireActual('@/services'),
   studioService: { getAnalytics: jest.fn() },
@@ -29,7 +30,7 @@ describe('Studio screen', () => {
     await screen.findByText('Total plays');
     expect(screen.getByText('Unique listeners')).toBeOnTheScreen();
     expect(screen.getByText('New followers')).toBeOnTheScreen();
-    expect(screen.getByText('Avg. listened')).toBeOnTheScreen();
+    expect(screen.getByText('Completion rate')).toBeOnTheScreen();
     expect(screen.getByText('3K')).toBeOnTheScreen();
     expect(screen.getByText('▲ 20.0%')).toBeOnTheScreen();
     expect(screen.getByText('68%')).toBeOnTheScreen();
@@ -48,11 +49,7 @@ describe('Studio screen', () => {
     expect(screen.getByText('Midnight Static')).toBeOnTheScreen();
     expect(screen.getByText('Album performance')).toBeOnTheScreen();
     expect(screen.getByText('Static Dreams')).toBeOnTheScreen();
-    expect(screen.getByText('Live rooms')).toBeOnTheScreen();
-    expect(screen.getByText('room plays')).toBeOnTheScreen();
-    expect(screen.getByText('Glass Horizon')).toBeOnTheScreen();
-    expect(screen.getByText('Listener countries')).toBeOnTheScreen();
-    expect(screen.getByText('Turkey')).toBeOnTheScreen();
+    expect(screen.getByText('Room plays')).toBeOnTheScreen();
   });
 
   it('reloads when another range is selected', async () => {
@@ -63,13 +60,11 @@ describe('Studio screen', () => {
     expect(screen.getByRole('tab', { name: '30D' })).toBeSelected();
   });
 
-  it('explains that uploading is not available yet', async () => {
-    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  it('opens the upload screen', async () => {
     await render(<StudioScreen />);
     await screen.findByText('Total plays');
     await fireEvent.press(screen.getByRole('button', { name: /Upload song/ }));
-    expect(spy).toHaveBeenCalledWith('Upload song', expect.any(String));
-    spy.mockRestore();
+    expect(mockPush).toHaveBeenCalledWith('/upload-song');
   });
 
   it('shows an error and recovers on retry', async () => {

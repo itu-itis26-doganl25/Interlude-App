@@ -4,12 +4,12 @@ import { LibraryProvider, useLibrary } from '@/providers/LibraryProvider';
 import { libraryService } from '@/services';
 import { mockUseAuth } from '../helpers/auth';
 import { deferred } from '../helpers/deferred';
-import { makeLibrary, makeSong } from '../helpers/fixtures';
+import { makeLibrary, makePlaylist, makeSong } from '../helpers/fixtures';
 
 jest.mock('@/providers/AuthProvider');
 jest.mock('@/services', () => ({
   ...jest.requireActual('@/services'),
-  libraryService: { getLibrary: jest.fn(), setLiked: jest.fn() },
+  libraryService: { getLibrary: jest.fn(), setLiked: jest.fn(), setPlaylistSaved: jest.fn() },
 }));
 
 const svc = libraryService as jest.Mocked<typeof libraryService>;
@@ -111,5 +111,33 @@ describe('LibraryProvider', () => {
     });
     expect(result.current.library?.likedSongs.map((s) => s.id)).toEqual(['s1']);
     expect(result.current.isLiked('s9')).toBe(false);
+  });
+});
+describe('saved playlists', () => {
+  const theirs = makePlaylist({ id: '9', name: 'Theirs', ownerId: 'u2' });
+
+  async function loaded() {
+    const hook = await renderHook(() => useLibrary(), { wrapper });
+    await waitFor(() => expect(hook.result.current.library).not.toBeNull());
+    return hook;
+  }
+
+  it('saves and removes a playlist of someone else', async () => {
+    svc.setPlaylistSaved.mockResolvedValue(undefined);
+    const { result } = await loaded();
+
+    await act(() => result.current.togglePlaylistSaved(theirs));
+    expect(result.current.isPlaylistSaved('9')).toBe(true);
+    expect(svc.setPlaylistSaved).toHaveBeenLastCalledWith('9', true);
+
+    await act(() => result.current.togglePlaylistSaved(theirs));
+    expect(result.current.isPlaylistSaved('9')).toBe(false);
+  });
+
+  it('undoes a save that failed', async () => {
+    svc.setPlaylistSaved.mockRejectedValue(new Error('offline'));
+    const { result } = await loaded();
+    await act(() => result.current.togglePlaylistSaved(theirs));
+    expect(result.current.isPlaylistSaved('9')).toBe(false);
   });
 });

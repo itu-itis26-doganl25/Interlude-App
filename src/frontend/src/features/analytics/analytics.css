@@ -1,4 +1,4 @@
-/* Owner: E (Efe). Analytics pages (WBS-13.1). Colours follow styles/global.css. */
+/* Owner: E (Efe). Analytics pages (WBS-13.1, WBS-12.2). Colours follow styles/global.css. */
 
 .analytics-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
 .analytics-header .page-lede { margin-bottom: 0; }
@@ -59,8 +59,23 @@
 .track-table tbody th a:hover { color: #d9caff; text-decoration: underline; }
 .track-table tbody tr:hover { background: rgba(176, 149, 246, .06); }
 
+/* Your stats */
+.metric-grid-fixed { grid-template-columns: repeat(2, minmax(0, 240px)); }
+.top-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 34px; }
+.top-list { padding: 20px; border: 1px solid var(--border); border-radius: 17px; background: #151520; }
+.top-list h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: -.02em; }
+.top-list ol { margin: 0; padding: 0; list-style: none; counter-reset: rank; }
+.top-list li { display: flex; align-items: center; gap: 12px; min-height: 58px; border-top: 1px solid var(--border); counter-increment: rank; }
+.top-list li:first-child { border-top: 0; }
+.top-list li::before { content: counter(rank); flex: none; width: 16px; color: var(--muted); font-size: 12px; }
+.top-list-name { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.top-list-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-list-plays { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) { .top-lists { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 620px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-grid-fixed .metric-value { font-size: 22px; }
   .plays-chart { padding: 18px 14px 14px; }
   .plays-chart-body { height: 190px; gap: 8px; }
   .plays-chart-scale { width: 34px; }

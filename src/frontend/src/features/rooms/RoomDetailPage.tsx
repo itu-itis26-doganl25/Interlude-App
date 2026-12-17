@@ -30,6 +30,9 @@ import type {
 import { ApiError } from '../../lib/api/client';
 import { useRoomSocket } from './useRoomSocket';
 import { RoomInvitePanel } from './RoomInvitePanel';
+import { RoomNowPlaying } from './RoomNowPlaying';
+import { roomPlayback } from './roomPlayback';
+import { RoomSongLink, RoomUserLink } from './RoomLinks';
 import type { RoomSocketMessage } from './useRoomSocket';
 
 interface PendingSongAction {
@@ -107,6 +110,23 @@ function RoomDetailContent({
   const [songRequestMessages, setSongRequestMessages] =
     useState<ChatMessage[]>([]);
   const pendingSongAction = useRef<PendingSongAction | null>(null);
+  // The host's "Add to queue": done when the queue shows one more of the song.
+  const pendingQueueAdd = useRef<{
+    songId: number;
+    before: number;
+    resolve: () => void;
+    reject: (error: Error) => void;
+    timeout: number;
+  } | null>(null);
+
+  const finishQueueAdd = useCallback((error?: string) => {
+    const action = pendingQueueAdd.current;
+    if (!action) return;
+    pendingQueueAdd.current = null;
+    window.clearTimeout(action.timeout);
+    if (error) action.reject(new Error(error));
+    else action.resolve();
+  }, []);
 
   const finishSongAction = useCallback((error?: string) => {
     const action = pendingSongAction.current;
@@ -148,6 +168,8 @@ function RoomDetailContent({
   const lastWasWhisperRef = useRef(false);
   // Set when the host kicks or bans us, so the close that follows says why.
   const removedRef = useRef<string | null>(null);
+  // The error banner is from a playback command: the next playback change clears it.
+  const playbackErrorRef = useRef(false);
   // Participant whose Whisper / Kick / Ban buttons are open.
   const [menuFor, setMenuFor] = useState<number | null>(null);
 
@@ -162,6 +184,13 @@ function RoomDetailContent({
   const isHost = room
     ? String(room.host.id) === userId
     : false;
+
+  // Co-hosts control the music like the host: playback, the queue and song
+  // requests. Moderation (kick, ban, join requests, invite) stays with the host.
+  const isCohost = room?.participants.some(
+    (participant) => String(participant.user.id) === userId && participant.is_cohost,
+  ) ?? false;
+  const controlsMusic = isHost || isCohost;
 
   // The person you are whispering to is no longer in the room. The whisper
   // stays selected (and unsent) until you stop it yourself, so a private draft
@@ -317,6 +346,25 @@ function RoomDetailContent({
         break;
       }
 
+      case 'participant.cohost': {
+        const user = payload.user as RoomUser | undefined;
+
+        if (!user) break;
+
+        const cohost = payload.is_cohost === true;
+        setRoom((current) =>
+          current
+            ? {
+                ...current,
+                participants: current.participants.map((item) =>
+                  item.user.id === user.id ? { ...item, is_cohost: cohost } : item,
+                ),
+              }
+            : current,
+        );
+        break;
+      }
+
       case 'host.changed': {
         const host = payload.host as RoomUser | undefined;
 
@@ -327,6 +375,10 @@ function RoomDetailContent({
             ? {
                 ...current,
                 host,
+                // The new host has every power; they stop being a co-host.
+                participants: current.participants.map((item) =>
+                  item.user.id === host.id ? { ...item, is_cohost: false } : item,
+                ),
                 invite_token: current.host.id === host.id
                   ? current.invite_token
                   : null,
@@ -349,6 +401,7 @@ function RoomDetailContent({
         break;
 
       case 'room.closed':
+        roomPlayback.stopListening(roomId);
         finishSongAction('This room is no longer available.');
         setQueue([]);
         setSongRequestMessages([]);
@@ -401,9 +454,30 @@ function RoomDetailContent({
         break;
       }
 
+      case 'playback.changed': {
+        // The host loaded, played or paused a song (WBS-11.2). Playback works
+        // again, so an earlier playback error no longer applies.
+        if (playbackErrorRef.current) {
+          playbackErrorRef.current = false;
+          setActionError('');
+        }
+        const song = payload.song as RoomSong | null | undefined;
+        if (song !== undefined && (song === null || typeof song.id === 'number')) {
+          setRoom((current) =>
+            current
+              ? { ...current, current_song: song && { id: song.id, title: song.title } }
+              : current,
+          );
+        }
+        break;
+      }
+
       case 'queue.changed':
         if (Array.isArray(payload.queue)) {
-          setQueue(payload.queue as QueuedSong[]);
+          const next = payload.queue as QueuedSong[];
+          setQueue(next);
+          const adding = pendingQueueAdd.current;
+          if (adding && countSong(next, adding.songId) > adding.before) finishQueueAdd();
         }
         break;
 
@@ -419,6 +493,11 @@ function RoomDetailContent({
         const message = typeof payload.message === 'string'
           ? payload.message
           : undefined;
+
+        if (action === 'queue.add') {
+          finishQueueAdd(message ?? 'Unable to add this song to the queue.');
+          break;
+        }
 
         const songAction = pendingSongAction.current;
 
@@ -471,6 +550,7 @@ function RoomDetailContent({
           setDecisionId(null);
         }
 
+        playbackErrorRef.current = action?.startsWith('playback.') ?? false;
         setActionError(
           code === 'room_full'
             ? 'This room is full.'
@@ -482,7 +562,10 @@ function RoomDetailContent({
   }
 
   function handleSocketClose(code: number) {
+    // Signed out, removed, left elsewhere or closed: the room audio stops too.
+    roomPlayback.stopListening(roomId);
     finishSongAction('Room connection was closed.');
+    finishQueueAdd('Room connection was closed.');
     setOutgoing([]);
     setRequests([]);
     setDecisionId(null);
@@ -533,12 +616,16 @@ function RoomDetailContent({
   useEffect(() => {
     if (socketStatus !== 'connected') {
       finishSongAction('Room connection is unavailable.');
+      finishQueueAdd('Room connection is unavailable.');
     }
-  }, [socketStatus, finishSongAction]);
+  }, [socketStatus, finishSongAction, finishQueueAdd]);
 
   useEffect(() => {
-    return () => finishSongAction('Room connection was closed.');
-  }, [finishSongAction]);
+    return () => {
+      finishSongAction('Room connection was closed.');
+      finishQueueAdd('Room connection was closed.');
+    };
+  }, [finishSongAction, finishQueueAdd]);
 
   function sendSongAction(
     type: string,
@@ -595,12 +682,54 @@ function RoomDetailContent({
     );
   }
 
+  function handleAddToQueue(song: RoomSong): Promise<void> {
+    if (!controlsMusic) {
+      return Promise.reject(new Error('Only the host and co-hosts can add songs to the queue.'));
+    }
+    if (socketStatus !== 'connected') {
+      return Promise.reject(new Error('Room connection is unavailable.'));
+    }
+    if (pendingQueueAdd.current) {
+      return Promise.reject(new Error('Please wait for the song to be added.'));
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      pendingQueueAdd.current = {
+        songId: song.id,
+        before: countSong(queue, song.id),
+        resolve,
+        reject,
+        timeout: window.setTimeout(() => {
+          finishQueueAdd('No confirmation received. Check the queue before retrying.');
+        }, 10000),
+      };
+      if (!send('queue.add', { song_id: song.id })) {
+        finishQueueAdd('Room connection is unavailable.');
+      }
+    });
+  }
+
+  // The host reorders the queue (WBS-9.6). The list changes when Django's
+  // queue.changed arrives, so a refused move never shows a wrong order.
+  function moveInQueue(itemId: number, to: number) {
+    if (!controlsMusic) return;
+    if (send('queue.move', { item_id: itemId, to })) setActionError('');
+    else setActionError('Room connection is unavailable. Please try again.');
+  }
+
+  // Takes a song out of the queue; the list changes when queue.changed arrives.
+  function removeFromQueue(itemId: number) {
+    if (!controlsMusic) return;
+    if (send('queue.remove', { item_id: itemId })) setActionError('');
+    else setActionError('Room connection is unavailable. Please try again.');
+  }
+
   function handleSongDecision(
     requestId: number,
     decision: 'approve' | 'reject',
   ): Promise<void> {
-    if (!isHost) {
-      return Promise.reject(new Error('Only the host can decide requests.'));
+    if (!controlsMusic) {
+      return Promise.reject(new Error('Only the host and co-hosts can decide requests.'));
     }
 
     return sendSongAction(
@@ -700,6 +829,15 @@ function RoomDetailContent({
   }
 
   // Kick and ban (WBS-10.5, FR-62): host only; the server confirms with participant.left.
+  // The host makes someone a co-host or takes it back. The tag changes when
+  // Django's participant.cohost arrives.
+  function handleCohost(user: RoomUser, cohost: boolean) {
+    if (!isHost) return;
+    setMenuFor(null);
+    if (send('participant.cohost', { user_id: user.id, cohost })) setActionError('');
+    else setActionError('Room connection is unavailable. Please try again.');
+  }
+
   function handleRemove(user: RoomUser, ban: boolean) {
     if (!isHost) return;
     setMenuFor(null);
@@ -803,6 +941,7 @@ function RoomDetailContent({
 
     try {
       await roomsApi.leave(roomId);
+      roomPlayback.stopListening(roomId);
       navigate(paths.rooms);
     } catch (err: unknown) {
       setActionError(
@@ -866,7 +1005,7 @@ function RoomDetailContent({
 
 
           <p className="page-lede">
-            Hosted by {room.host.username}
+            Hosted by <RoomUserLink user={room.host} userId={userId} />
             {' · '}
             {room.participant_count}/{room.capacity} participants
           </p>
@@ -981,20 +1120,17 @@ function RoomDetailContent({
           {pending === null && (
           <div className="room-detail-grid">
             <div className="room-main">
-            <section
-              className="room-panel"
-              aria-labelledby="now-playing-title"
-            >
-              <span className="feature-icon feature-icon-lavender">
-                <Icon name="music" />
-              </span>
-
-              <h2 id="now-playing-title">Now playing</h2>
-
-              <p>
-                {room.current_song?.title ?? 'No track playing'}
-              </p>
-            </section>
+            <RoomNowPlaying
+              roomId={roomId}
+              roomName={room.name}
+              enabled={userId !== null && isParticipant}
+              fallbackSong={room.current_song}
+              host={controlsMusic ? {
+                queueLength: queue.length,
+                connected: socketStatus === 'connected',
+                onCommand: send,
+              } : undefined}
+            />
 
 
 
@@ -1023,6 +1159,7 @@ function RoomDetailContent({
                   whisperLeft={whisperLeft}
                   onStopWhisper={() => setWhisperTo(null)}
                   onWhisper={startWhisper}
+                  onSongDecision={controlsMusic ? handleSongDecision : undefined}
                 />
               ) : (
                 <p className="room-panel room-chat-locked">Join the room to chat.</p>
@@ -1041,7 +1178,7 @@ function RoomDetailContent({
                 </p>
 
                 <ul className="room-participants" aria-label="Participants">
-                  {room.participants.map(({ user }) => {
+                  {room.participants.map(({ user, is_cohost: cohost }) => {
                     const isMe = String(user.id) === userId;
                     const connected = socketStatus === 'connected';
                     return (
@@ -1050,10 +1187,15 @@ function RoomDetailContent({
                           <Icon name="user" />
                         </span>
 
-                        <span className="room-participant-name">{user.username}</span>
+                        <span className="room-participant-name">
+                          <RoomUserLink user={user} userId={userId} />
+                        </span>
 
                         {user.id === room.host.id && (
                           <span className="room-host-tag">Host</span>
+                        )}
+                        {user.id !== room.host.id && cohost && (
+                          <span className="room-host-tag room-cohost-tag">Co-host</span>
                         )}
 
                         {isParticipant && !isMe && (
@@ -1083,6 +1225,17 @@ function RoomDetailContent({
                             </button>
                             {isHost && (
                               <>
+                                <button
+                                  type="button"
+                                  className="room-participant-action"
+                                  aria-label={cohost
+                                    ? `Remove ${user.username} as co-host`
+                                    : `Make ${user.username} a co-host`}
+                                  disabled={!connected}
+                                  onClick={() => handleCohost(user, !cohost)}
+                                >
+                                  {cohost ? 'Remove co-host' : 'Make co-host'}
+                                </button>
                                 <button
                                   type="button"
                                   className="room-participant-action"
@@ -1117,10 +1270,53 @@ function RoomDetailContent({
                   {queue.length === 0 ? (
                     <p>No songs queued yet.</p>
                   ) : (
-                    <ol className="room-participants">
+                    <ol className="room-queue">
                       {queue.map((item, index) => (
-                        <li key={item.id}>
-                          <span>{index + 1}. {item.song.title}</span>
+                        <li key={item.id} className="room-queue-item">
+                          <span className="room-queue-number" aria-hidden="true">{index + 1}</span>
+                          <span className="room-queue-text">
+                            <strong><RoomSongLink song={item.song} /></strong>
+                            {item.requested_by && (
+                              <small>
+                                added by <RoomUserLink user={item.requested_by} userId={userId} />
+                              </small>
+                            )}
+                          </span>
+                          {controlsMusic && (
+                            <span className="room-queue-move">
+                              {queue.length > 1 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="room-queue-move-button"
+                                    aria-label={`Move ${item.song.title} up`}
+                                    disabled={index === 0 || socketStatus !== 'connected'}
+                                    onClick={() => moveInQueue(item.id, index - 1)}
+                                  >
+                                    <Icon name="arrow" className="room-queue-arrow-up" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="room-queue-move-button"
+                                    aria-label={`Move ${item.song.title} down`}
+                                    disabled={index === queue.length - 1 || socketStatus !== 'connected'}
+                                    onClick={() => moveInQueue(item.id, index + 1)}
+                                  >
+                                    <Icon name="arrow" className="room-queue-arrow-down" />
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                className="room-queue-move-button room-queue-remove"
+                                aria-label={`Remove ${item.song.title} from the queue`}
+                                disabled={socketStatus !== 'connected'}
+                                onClick={() => removeFromQueue(item.id)}
+                              >
+                                <Icon name="close" />
+                              </button>
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ol>
@@ -1138,10 +1334,11 @@ function RoomDetailContent({
                     ),
                     songRequestMessages,
                   )}
-                  isHost={isHost}
+                  isHost={controlsMusic}
                   connected={socketStatus === 'connected'}
                     searchSongs={searchRequestSongs}
-                  onRequest={handleRequestSong}
+                  onRequest={controlsMusic ? handleAddToQueue : handleRequestSong}
+                  addsToQueue={controlsMusic}
                   onDecision={handleSongDecision}
                   />
               )}
@@ -1154,6 +1351,11 @@ function RoomDetailContent({
   );
 }
 
+
+/** How many times a song is in the room queue. */
+function countSong(queue: QueuedSong[], songId: number): number {
+  return queue.filter((item) => item.song.id === songId).length;
+}
 
 /** Messages by id, oldest first, without duplicates. */
 function mergeMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessage[] {

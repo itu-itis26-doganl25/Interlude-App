@@ -15,7 +15,10 @@ export interface Album {
   artistId: string;
   artistName: string;
   coverUrl: string | null;
-  releaseDate: string;
+  /** null when the musician gave none. */
+  releaseDate: string | null;
+  trackCount: number;
+  /** Filled only when the album itself is loaded. */
   songIds: string[];
 }
 
@@ -28,7 +31,8 @@ export interface Song {
   coverUrl: string | null;
   durationMs: number;
   audioUrl: string;
-  playCount: number;
+  /** Left out when the server does not say. */
+  playCount?: number;
 }
 
 export interface ListeningEvent {
@@ -44,8 +48,12 @@ export interface Playlist {
   id: string;
   name: string;
   ownerId: string;
+  /** Shown on playlists of other people. */
+  ownerName?: string;
   coverUrl: string | null;
   songIds: string[];
+  /** For lists whose songs have not been loaded. */
+  songCount?: number;
   createdAt: string;
 }
 
@@ -74,6 +82,8 @@ export interface RoomMessage {
 export interface RoomPlayback {
   song: Song | null; isPlaying: boolean;
   positionMs: number; updatedAt: string; serverTime: string;
+  /** false: the song is not coming out of this device, so nothing advances or counts. */
+  audible?: boolean;
 }
 
 export interface RoomState {

@@ -84,3 +84,14 @@ describe('Library screen', () => {
     expect(lib.retry).toHaveBeenCalled();
   });
 });
+describe('saved playlists', () => {
+  it('are listed with their owner under the own ones', async () => {
+    const saved = makePlaylist({ id: '9', name: 'Theirs', ownerName: 'Ada', songIds: [], songCount: 3 });
+    mockUseLibrary({ library: makeLibrary({ savedPlaylists: [saved] }) });
+    await render(<LibraryScreen />);
+    await fireEvent.press(tab('Playlists'));
+    expect(screen.getByText('Saved')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Ada · 3 songs'));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/playlist/[id]', params: { id: '9' } });
+  });
+});

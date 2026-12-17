@@ -8,6 +8,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 
 import { MemoryRouter } from 'react-router-dom';
@@ -320,9 +321,11 @@ describe('Room UI integration (WBS-9.2)', () => {
       }),
     ).toBeInTheDocument();
 
+    // The host's name links to their profile, in the header and the list.
     expect(
-      screen.getByText('host-user'),
-    ).toBeInTheDocument();
+      within(screen.getByRole('list', { name: 'Participants' }))
+        .getByRole('link', { name: 'host-user' }),
+    ).toHaveAttribute('href', '/users/1');
 
     expect(
       screen.getByText('Host'),
@@ -1064,3 +1067,8 @@ describe('Room invitation links (WBS-9.5)', () => {
     );
   });
 });
+
+// Room audio has its own tests (useRoomMedia.test.ts); keep it off the network here.
+vi.mock('../../src/features/rooms/useRoomMedia', () => ({
+  useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
+}));

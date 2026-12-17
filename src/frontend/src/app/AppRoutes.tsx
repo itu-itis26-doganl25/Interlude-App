@@ -12,7 +12,7 @@ import { playlistRoutes } from '../features/playlists/routes';
 import { roomRoutes } from '../features/rooms/routes';
 import { friendRoutes } from '../features/friends/routes';
 import { profileRoutes } from '../features/profiles/routes';
-import { analyticsRoutes } from '../features/analytics/routes';
+import { analyticsRoutes, listenerStatsRoutes } from '../features/analytics/routes';
 import { studioRoutes } from '../features/studio/routes';
 import { adminRoutes } from '../features/admin/routes';
 
@@ -29,6 +29,7 @@ export function AppRoutes() {
           {roomRoutes}
           {friendRoutes}
           {profileRoutes}
+          {listenerStatsRoutes}
           <Route element={<RequireRole allowed={['musician']} />}>
             {analyticsRoutes}
             {studioRoutes}

@@ -100,9 +100,13 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `participant.kick` | `{user_id}` | Host only: remove someone; they may join again. See [Kick and ban](#kick-and-ban-wbs-105-fr-62) |
 | `participant.ban` | `{user_id}` | Host only: remove someone for good (this room only) |
 | `song_request.create` | `{song_id}` | Participants: request a published song; see [Song requests](#song-requests-wbs-96-fr-58) |
-| `song_request.approve` | `{request_id}` | Host only: add the requested song to the room queue |
-| `song_request.reject` | `{request_id}` | Host only: turn the request down |
-| `playback.next` | `{}` | Host only: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
+| `song_request.approve` | `{request_id}` | Host and co-hosts: add the requested song to the room queue |
+| `song_request.reject` | `{request_id}` | Host and co-hosts: turn the request down |
+| `playback.next` | `{after?}` | Host and co-hosts: start the first song in the queue. Apps send `after` (the id of the song that ended) when a song ends; see [Song requests](#song-requests-wbs-96-fr-58) |
+| `queue.add` | `{song_id}` | Host and co-hosts: add a published song to the end of the queue, without a request |
+| `queue.move` | `{item_id, to}` | Host and co-hosts: move a queued song to index `to` (0 = plays next) |
+| `queue.remove` | `{item_id}` | Host and co-hosts: take a song out of the queue |
+| `participant.cohost` | `{user_id, cohost}` | Host only: make a participant a co-host (`cohost: true`) or take it back. See [Co-hosts](#co-hosts) |
 
 **Server → client**
 
@@ -115,6 +119,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `participant.left` | `{user, reason?}` | Someone left: explicitly, or by not coming back in time. `reason` is `kicked` or `banned` only when the host removed them |
 | `room.removed` | `{banned}` | The host kicked or banned you; the socket then closes with 4403 |
 | `host.changed` | `{host}` | Follows `participant.left` when the host left |
+| `participant.cohost` | `{user, is_cohost}` | The host made someone a co-host, or took it back |
 | `room.closed` | `{}` | The last participant left; the socket then closes with 4404 |
 | `chat.message` | `{message}` | A new chat message, yours included (whispers: only their two parties) |
 | `pong` | `{}` | Reply to `ping` |
@@ -170,8 +175,9 @@ requests in their fresh snapshot; if the room closes, every waiting person is de
 
 ### Playback (WBS-11.2, FR-32–FR-34)
 
-The host controls the room's audio on this socket. Django checks that the
-sender is the current host (FR-34) and that the song can be played, then sends
+The host and co-hosts (see [Co-hosts](#co-hosts)) control the room's audio on
+this socket. Django checks that the sender is the current host or a co-host
+(FR-34) and that the song can be played, then sends
 the command to the Go media server (`src/server`), which streams the audio to
 every listener over WebRTC.
 
@@ -214,8 +220,20 @@ media server.
 | `MEDIA_CONTROL_TIMEOUT_SECONDS` | `3` | How long to wait for the media server |
 | `BACKEND_BASE_URL` | `http://localhost:8000` | Where the media server downloads locally stored audio |
 
-Moving on to the next song: the host's app sends `playback.next` when the current song
-ends (or the host presses "Play next"); Django loads the first song in the queue.
+Moving on to the next song: every app of the host and co-hosts sends
+`playback.next {after: <song id>}` when the current song ends (and "Play next" sends
+`playback.next {}`); Django loads the first song in the queue, once (see below).
+
+
+**When the media server restarts.** It keeps each room's song in memory only, so
+after a restart it answers `play` and `seek` with 409 "nothing loaded". Django
+remembers where the song was (`Room.position_seconds`, plus `playing_since`
+while it plays), so instead of failing it loads the song again at that place
+and carries on: a paused song resumes where it was paused, a playing one about
+where it had got to, and a song that had already finished starts over. If the
+song can no longer be played (unpublished, or its audio is gone), Django drops
+it: everyone gets `playback.changed {song: null, playing: false}` and the host
+gets `error {code: "song_unavailable"}` so they can choose another.
 
 ### Chat (WBS-10.2)
 
@@ -262,6 +280,23 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
 - Errors: `not_found` (`to` is not a user id, or that person is not in the
   room), `message_invalid` (bad text, or a whisper to yourself), `slow_down`.
 
+### Co-hosts
+
+- A room has one host and any number of co-hosts. Participants in the snapshot
+  carry `is_cohost`; people who join start as `false`.
+- The host sends `participant.cohost {user_id, cohost: true|false}`. Everyone gets
+  `participant.cohost {user, is_cohost}` and a system message ("mert is now a
+  co-host"). Sending what is already true changes nothing.
+- Co-hosts control the music like the host: the `playback.*` commands, `queue.add`,
+  `queue.move`, `queue.remove` and approving or rejecting song requests. Kick, ban, join requests,
+  the invite link and choosing co-hosts stay with the host.
+- When the host leaves, the co-host who joined earliest becomes host (and stops
+  being a co-host); with no co-hosts, the earliest participant does, as before.
+  A co-host who leaves or is removed is not a co-host when they come back.
+- Errors: `not_host`, `not_found` (that person is not in the room, or the room
+  closed), `message_invalid` (`cohost` is not true or false, or the host named
+  themselves).
+
 ### Kick and ban (WBS-10.5, FR-62)
 
 - The host sends `participant.kick {user_id}` or `participant.ban {user_id}`.
@@ -302,6 +337,17 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
             "requested_by": {"id": 9, "username": "mert"}, "added_at": "2026-12-16T18:00:00Z"}]}
 ```
 
+- The host does not request songs: `queue.add {song_id}` puts one straight at the end of the
+  queue (`requested_by` is the host). Everyone gets `queue.changed`. Errors: `not_host`,
+  `song_unavailable` (not found or not published), `not_found` (room closed).
+- The host reorders the queue with `queue.move {item_id, to}`: `item_id` is the queue item's
+  `id`, `to` its new index in the queue as everyone sees it (0 plays next; past the end means
+  last). Everyone gets `queue.changed`. Errors: `not_host`, `not_found` (no such item, or the
+  room closed), `message_invalid` (`to` is not a whole number).
+- The host or a co-host takes a song out with `queue.remove {item_id}`; the rest keep their
+  order and everyone gets `queue.changed`. A song from an approved request stays "queued" in
+  the request history. Errors: `not_host`, `not_found` (no such item, or the room closed).
+
 - A user has at most one pending request per song, enforced by a database constraint
   (`rooms_one_pending_request`), so simultaneous requests cannot slip through. Requests
   count towards the chat flood limit (`slow_down`).
@@ -319,11 +365,20 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
 | `not_host` | Someone other than the host tried to answer |
 | `not_found` | No such request in this room |
 
-**Playing the next song:** `playback.next` (host only) takes the first song off the queue
-and loads it like `playback.load`, so everyone gets `playback.changed` and `queue.changed`.
-The host's app sends it when a song ends. With an empty queue it fails with `queue_empty`;
-if the media server fails, the song stays in the queue. If the host's app is closed when a
-song ends, the room stops until the host plays the next song.
+**Playing the next song:** `playback.next` (host and co-hosts) takes the first song off the
+queue and loads it like `playback.load`, so everyone gets `playback.changed` and
+`queue.changed`. With an empty queue it fails with `queue_empty`; if the media server fails,
+the song stays in the queue.
+
+- **"Play next" button:** send `playback.next {}`. It always moves on.
+- **A song ended:** send `playback.next {after: <id of the song that ended>}`. Every client
+  of the host and co-hosts (web, phone, several tabs) sends this when it sees the end, and
+  Django moves on **once**: later messages are ignored without an error, because the room's
+  song is no longer `after`, or (the same song queued twice in a row) it started again less
+  than 10 seconds ago. An empty queue is not an error here either. `after` that is not a
+  whole number fails with `message_invalid`.
+- If no host or co-host has the room open when a song ends, the room stops until one of
+  them plays the next song.
 
 ## How it fits together
 

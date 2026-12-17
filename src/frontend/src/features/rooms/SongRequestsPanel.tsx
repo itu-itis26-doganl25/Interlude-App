@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChatMessage, RoomSong } from './api';
+import { DialogShell } from '../playlists/PlaylistDialogs';
+import { RoomSongLink, RoomUserLink } from './RoomLinks';
 import { SongRequestLibrary } from './SongRequestLibrary';
 
 interface SongRequestsPanelProps {
@@ -13,6 +15,11 @@ interface SongRequestsPanelProps {
   connected: boolean;
   searchSongs?: (query: string) => Promise<RoomSong[]>;
   onRequest?: (song: RoomSong) => Promise<void>;
+  /**
+   * The host does not request songs: onRequest adds them straight to the
+   * queue, and the buttons say so.
+   */
+  addsToQueue?: boolean;
   onDecision?: (
     requestId: number,
     decision: 'approve' | 'reject',
@@ -25,6 +32,7 @@ export function SongRequestsPanel({
   connected,
   searchSongs,
   onRequest,
+  addsToQueue = false,
   onDecision,
   compact = false,
 }: SongRequestsPanelProps) {
@@ -35,7 +43,7 @@ export function SongRequestsPanel({
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [added, setAdded] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
 
@@ -43,32 +51,21 @@ export function SongRequestsPanel({
   const pending = requests.filter((message) => message.request_status === 'pending');
   const history = requests.filter((message) => message.request_status !== 'pending');
   const pendingCount = pending.length;
-  const requestLabel = searchSongs && !onRequest ? 'Browse songs' : 'Request a song';
+  const requestLabel = searchSongs && !onRequest
+    ? 'Browse songs'
+    : addsToQueue ? 'Requests' : 'Request a song';
 
+  // The pop-up (compact mode) gives focus back to its button when it closes.
   useEffect(() => {
     if (!compact || !expanded) return;
-
-    const dialog = dialogRef.current;
     const trigger = triggerRef.current;
-    if (!dialog) return;
-
-    // Native modal provides keyboard focus containment and an inert background.
-    // The open-attribute fallback also supports DOM test environments.
-    const native = typeof dialog.showModal === 'function'
-      && typeof dialog.close === 'function';
-    if (native) dialog.showModal();
-    else dialog.setAttribute('open', '');
-
-    return () => {
-      if (native && dialog.open) dialog.close();
-      else dialog.removeAttribute('open');
-      trigger?.focus();
-    };
+    return () => trigger?.focus();
   }, [compact, expanded]);
 
   function openPicker() {
     setSource('search');
     setError('');
+    setAdded('');
     setExpanded(true);
   }
 
@@ -95,15 +92,23 @@ export function SongRequestsPanel({
 
     setBusy(true);
     setError('');
+    setAdded('');
     try {
       await onRequest(song);
+      if (addsToQueue) {
+        // The host often queues several songs: stay open on the same results.
+        setAdded(`Added ${song.title} to the queue.`);
+        return;
+      }
       setExpanded(false);
       setSource('search');
       setQuery('');
       setSongs([]);
       setSearched(false);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to request this song.');
+      setError(err instanceof Error
+        ? err.message
+        : addsToQueue ? 'Unable to add this song to the queue.' : 'Unable to request this song.');
     } finally {
       setBusy(false);
     }
@@ -129,8 +134,15 @@ export function SongRequestsPanel({
         {items.map((request) => (
           <li key={request.id}>
             <div className="song-request-info">
-              <strong>{request.song?.title ?? 'Unavailable song'}</strong>
-              <p>Requested by {request.author?.username ?? 'Unknown user'}</p>
+              <strong>
+                {request.song ? <RoomSongLink song={request.song} /> : 'Unavailable song'}
+              </strong>
+              <p>
+                Requested by{' '}
+                {request.author
+                  ? <RoomUserLink user={request.author} userId={null} />
+                  : 'Unknown user'}
+              </p>
               <span className="room-label">
                 {request.request_status === 'queued'
                   ? 'Queued'
@@ -170,6 +182,7 @@ export function SongRequestsPanel({
 
   const content = (
     <section className="room-panel song-requests-content" aria-label="Song requests">
+      {!compact && (
       <div className="song-requests-header">
         <h2 id={headingId}>Song requests</h2>
         <button
@@ -177,11 +190,12 @@ export function SongRequestsPanel({
           className="playlist-button playlist-button-primary"
           disabled={compact ? busy : !connected || !searchSongs || busy}
           aria-expanded={expanded}
-          onClick={() => setExpanded((current) => !current)}
+          onClick={() => { setAdded(''); setExpanded((current) => !current); }}
         >
           {expanded ? 'Cancel' : requestLabel}
         </button>
       </div>
+      )}
 
       {!compact && <p>{pendingCount} pending in loaded messages</p>}
 
@@ -220,6 +234,7 @@ export function SongRequestsPanel({
               <SongRequestLibrary
                 disabled={!connected || !onRequest || busy}
                 onRequest={(song) => void requestSong(song)}
+                addsToQueue={addsToQueue}
               />
             ) : (
               <form className="song-requests-search" onSubmit={search}>
@@ -234,6 +249,7 @@ export function SongRequestsPanel({
                       setSongs([]);
                       setSearched(false);
                       setError('');
+                      setAdded('');
                     }}
                     placeholder="Search songs..."
                   />
@@ -254,10 +270,10 @@ export function SongRequestsPanel({
                         type="button"
                         className="playlist-button"
                         disabled={busy || !connected || !onRequest}
-                        aria-label={`Request ${song.title}`}
+                        aria-label={addsToQueue ? `Add ${song.title} to queue` : `Request ${song.title}`}
                         onClick={() => void requestSong(song)}
                       >
-                        Request
+                        {addsToQueue ? 'Add' : 'Request'}
                       </button>
                     </li>
                   ))}
@@ -286,6 +302,7 @@ export function SongRequestsPanel({
 
       {error && <p className="room-error" role="alert">{error}</p>}
       {busy && <p role="status">Processing...</p>}
+      {!busy && added && <p className="song-requests-added" role="status">{added}</p>}
     </section>
   );
 
@@ -294,8 +311,6 @@ export function SongRequestsPanel({
   return (
     <>
       <section className="room-panel room-song-requests-card" aria-label="Song request controls">
-        <h2>Requests</h2>
-        <p>{pendingCount} pending · {history.length} decided</p>
         <button
           ref={triggerRef}
           type="button"
@@ -308,20 +323,20 @@ export function SongRequestsPanel({
         >
           {requestLabel}{pendingCount > 0 ? ` (${pendingCount})` : ''}
         </button>
+        <p>{pendingCount} pending · {history.length} decided</p>
       </section>
+      {/* Same pop-up as "Create a playlist", on <body> so it covers the whole app. */}
       {expanded && createPortal(
-        <dialog
-          ref={dialogRef}
-          className="room-song-dialog"
-          aria-modal="true"
-          aria-labelledby={headingId}
-          onCancel={(event) => {
-            event.preventDefault();
-            if (!busy) setExpanded(false);
+        <DialogShell
+          title="Song requests"
+          titleId={headingId}
+          onClose={() => {
+            if (!busy) { setAdded(''); setExpanded(false); }
           }}
+          wide
         >
-          {content}
-        </dialog>,
+          <div className="song-requests-popup">{content}</div>
+        </DialogShell>,
         document.body,
       )}
     </>

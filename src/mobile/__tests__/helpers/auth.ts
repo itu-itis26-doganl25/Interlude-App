@@ -5,6 +5,7 @@ export function mockUseAuth(overrides: Record<string, unknown> = {}) {
   const value = {
     status: 'authenticated',
     user: makeUser(),
+    signedOut: false,
     login: jest.fn().mockResolvedValue(undefined),
     signUp: jest.fn().mockResolvedValue(undefined),
     logout: jest.fn().mockResolvedValue(undefined),

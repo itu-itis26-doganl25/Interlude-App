@@ -27,7 +27,7 @@ class ParticipantSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RoomParticipant
-        fields = ["user", "joined_at"]
+        fields = ["user", "joined_at", "is_cohost"]
         read_only_fields = fields
 
 

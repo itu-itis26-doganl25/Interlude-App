@@ -41,12 +41,6 @@ export default function SettingsScreen() {
               value={settings.showListeningNow}
               onChange={(value) => setSetting('showListeningNow', value)}
             />
-            <SwitchRow
-              title="Show Recently played"
-              hint="Others see your recently played songs on your profile."
-              value={settings.showRecentlyPlayed}
-              onChange={(value) => setSetting('showRecentlyPlayed', value)}
-            />
             {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
           </>
         ) : loading ? (

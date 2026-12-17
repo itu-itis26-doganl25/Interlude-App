@@ -12,6 +12,7 @@ interface Props {
   positionMs: number;
   isHost: boolean;
   disabled: boolean;
+  showProgress: boolean;
   onPlayPause: () => void;
   onSkip: () => void;
 }
@@ -21,6 +22,7 @@ export function RoomNowPlaying({
   positionMs,
   isHost,
   disabled,
+  showProgress,
   onPlayPause,
   onSkip,
 }: Props) {
@@ -76,20 +78,26 @@ export function RoomNowPlaying({
         ) : null}
       </View>
 
-      {/* Read-only: only the host's server state moves the position. */}
-      <View
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel="Song progress"
-        accessibilityValue={{ min: 0, max: song.durationMs, now: Math.round(positionMs) }}
-        style={styles.track}
-      >
-        <View style={[styles.fill, { width: `${fraction * 100}%` }]} />
-      </View>
-      <View style={styles.times}>
-        <Text style={styles.time}>{formatDuration(positionMs)}</Text>
-        <Text style={styles.time}>{formatDuration(song.durationMs)}</Text>
-      </View>
+      {showProgress ? (
+        <>
+          {/* Read-only: only the host's server state moves the position. */}
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Song progress"
+            accessibilityValue={{ min: 0, max: song.durationMs, now: Math.round(positionMs) }}
+            style={styles.track}
+          >
+            <View style={[styles.fill, { width: `${fraction * 100}%` }]} />
+          </View>
+          <View style={styles.times}>
+            <Text style={styles.time}>{formatDuration(positionMs)}</Text>
+            <Text style={styles.time}>{formatDuration(song.durationMs)}</Text>
+          </View>
+        </>
+      ) : (
+        <Text style={styles.time}>{playback.isPlaying ? 'Playing' : 'Paused'}</Text>
+      )}
     </View>
   );
 }

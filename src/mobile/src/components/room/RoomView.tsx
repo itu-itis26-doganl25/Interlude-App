@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -27,6 +26,7 @@ import { colors, spacing, typography } from '@/constants/theme';
 import { useRoom, type RoomStatus } from '@/hooks/use-room';
 import { useAuth } from '@/providers/AuthProvider';
 import { claimActiveRoom } from '@/stores/active-room';
+import type { RoomErrorCode } from '@/services';
 import type { RoomUser, Song } from '@/types/models';
 
 type Panel =
@@ -45,6 +45,17 @@ interface Props {
   invite?: string;
   startSongId?: string;
 }
+
+const COMMAND_ERRORS: Partial<Record<RoomErrorCode, string>> = {
+  not_host: 'Only the host can do that.',
+  room_full: 'The room is full.',
+  slow_down: 'You are sending messages too fast.',
+  queue_empty: 'No songs are waiting in the queue.',
+  already_requested: 'You already requested this song.',
+  song_unavailable: "This song can't be played in a room.",
+  media_unavailable: 'Room audio is not available right now.',
+  unsupported: "The server doesn't support this yet.",
+};
 
 /** One open room. The route decides which room is shown; see app/room/[id]. */
 export function RoomView({ id, invite, startSongId }: Props) {
@@ -67,13 +78,12 @@ export function RoomView({ id, invite, startSongId }: Props) {
   const memberIds = new Set(members.map((m) => m.user.id));
   const isReconnecting = status === 'reconnecting';
   const isInRoom = status === 'live' || isReconnecting;
+  const { features } = live;
+  const canActOnPeople = features.whisper || (isHost && features.moderation);
 
-  // Adjusted during render, so the private draft is never on screen as a public one.
-  if (whisperTo && isInRoom && !memberIds.has(whisperTo.id)) {
-    setWhisperTo(null);
-    setDraft('');
-    setNotice(`${whisperTo.displayName} left the room. Your whisper was discarded.`);
-  }
+  // The whisper stays selected when its target is gone, so a private draft never
+  // turns into a public message; only cancelling does that.
+  const whisperTargetGone = !!whisperTo && isInRoom && !memberIds.has(whisperTo.id);
 
   // ----- leaving -----
 
@@ -139,12 +149,7 @@ export function RoomView({ id, invite, startSongId }: Props) {
 
   useEffect(() => {
     if (!commandError) return;
-    Alert.alert(
-      'Room',
-      commandError === 'not_host'
-        ? 'Only the host can do that.'
-        : 'Something went wrong in the room.',
-    );
+    Alert.alert('Room', COMMAND_ERRORS[commandError] ?? 'Something went wrong in the room.');
     clearCommandError();
   }, [commandError, clearCommandError]);
 
@@ -187,6 +192,10 @@ export function RoomView({ id, invite, startSongId }: Props) {
   };
 
   const send = () => {
+    if (whisperTo && whisperTargetGone) {
+      setNotice(`${whisperTo.displayName} left the room. Your whisper was not sent.`);
+      return;
+    }
     const sent = whisperTo ? live.whisper(whisperTo.id, draft) : live.sendChat(draft);
     if (sent) setDraft('');
   };
@@ -253,7 +262,7 @@ export function RoomView({ id, invite, startSongId }: Props) {
             members={members}
             hostId={room.hostId}
             userId={userId}
-            onPressUser={openPerson}
+            onPressUser={canActOnPeople ? openPerson : undefined}
             onInvite={isHost ? handleShare : undefined}
             inviteDisabled={isReconnecting}
             onClose={closePanel}
@@ -287,8 +296,14 @@ export function RoomView({ id, invite, startSongId }: Props) {
         return (
           <BottomSheet title={panel.user.displayName} onClose={closePanel}>
             <View style={styles.menu}>
-              <Button title="Whisper" variant="secondary" onPress={() => startWhisper(panel.user)} />
-              {isHost ? (
+              {features.whisper ? (
+                <Button
+                  title="Whisper"
+                  variant="secondary"
+                  onPress={() => startWhisper(panel.user)}
+                />
+              ) : null}
+              {isHost && features.moderation ? (
                 <>
                   <Button
                     title="Kick"
@@ -312,10 +327,8 @@ export function RoomView({ id, invite, startSongId }: Props) {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      {/* Needed on Android too: the window does not shrink for the keyboard. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <RoomHeader
           room={room}
           onLeave={pressLeave}
@@ -331,6 +344,7 @@ export function RoomView({ id, invite, startSongId }: Props) {
           positionMs={live.positionMs}
           isHost={isHost}
           disabled={isReconnecting}
+          showProgress={features.position && playback?.audible !== false}
           onPlayPause={live.playPause}
           onSkip={live.skip}
         />
@@ -359,7 +373,7 @@ export function RoomView({ id, invite, startSongId }: Props) {
           memberIds={memberIds}
           isHost={isHost}
           disabled={isReconnecting}
-          onPressUser={openPerson}
+          onPressUser={canActOnPeople ? openPerson : undefined}
           onResolveRequest={live.resolveRequest}
           onResolveJoin={live.resolveJoin}
         />
@@ -368,7 +382,12 @@ export function RoomView({ id, invite, startSongId }: Props) {
 
         {whisperTo ? (
           <View style={styles.whisperBar}>
-            <Text style={styles.whisperText}>{`Whisper to ${whisperTo.displayName}`}</Text>
+            <View>
+              <Text style={styles.whisperText}>{`Whisper to ${whisperTo.displayName}`}</Text>
+              {whisperTargetGone ? (
+                <Text style={styles.gone}>{`${whisperTo.displayName} left the room.`}</Text>
+              ) : null}
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Cancel whisper"
@@ -425,5 +444,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   whisperText: { ...typography.label, color: colors.accent },
+  gone: { ...typography.caption, color: colors.textMuted },
   menu: { paddingHorizontal: spacing.lg, gap: spacing.md },
 });

@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/constants/theme';
 import { LibraryProvider } from '@/providers/LibraryProvider';
 import { PlayerProvider } from '@/providers/PlayerProvider';
+import { nativePlayerService } from '@/services/nativePlayer';
 import { usePendingInviteRedirect } from '@/hooks/use-pending-invite-redirect';
 import { useListeningSync } from '@/hooks/use-listening-sync';
 
@@ -64,6 +65,10 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={isAuthed && user?.role === 'musician'}>
           <Stack.Screen name="studio" options={{ ...headerOptions, headerTitle: 'Studio' }} />
+          <Stack.Screen
+            name="upload-song"
+            options={{ ...headerOptions, headerTitle: 'Upload a song' }}
+          />
         </Stack.Protected>
         <Stack.Protected guard={!isAuthed}>
           <Stack.Screen name="(auth)" />
@@ -77,7 +82,7 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <LibraryProvider>
-        <PlayerProvider>
+        <PlayerProvider service={nativePlayerService}>
           <RootNavigator />
         </PlayerProvider>
       </LibraryProvider>

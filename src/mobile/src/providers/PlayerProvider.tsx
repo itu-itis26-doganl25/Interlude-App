@@ -44,6 +44,8 @@ interface PlayerState {
   shuffle: boolean;
   repeat: RepeatMode;
   autoplay: boolean;
+  /** Why the current song is not playing; null when all is well. */
+  error: string | null;
 }
 
 interface PlayerActions {
@@ -81,6 +83,7 @@ const INITIAL_STATE: PlayerState = {
   shuffle: false,
   repeat: 'off',
   autoplay: true,
+  error: null,
 };
 
 const REPEAT_ORDER: RepeatMode[] = ['off', 'all', 'one'];
@@ -205,7 +208,15 @@ export function PlayerProvider({
     // ----- listening events -----
 
     const openListen = (song: Song) => {
-      listenRef.current = { songId: song.id, startedAt: new Date().toISOString() };
+      const startedAt = new Date().toISOString();
+      listenRef.current = { songId: song.id, startedAt };
+      try {
+        void Promise.resolve(
+          listeningService.reportStart({ songId: song.id, roomId: null, startedAt }),
+        ).catch(() => {});
+      } catch {
+        // Reporting must never interrupt playback.
+      }
     };
 
     /** Closes the open listen. `skipped: false` means the song played to its end. */
@@ -287,7 +298,7 @@ export function PlayerProvider({
 
     const startAt = (queue: QueueItem[], index: number) => {
       const song = queue[index].song;
-      update({ queue, currentIndex: index, isPlaying: true, positionMs: 0 });
+      update({ queue, currentIndex: index, isPlaying: true, positionMs: 0, error: null });
       engine.load(song);
       engine.play();
       openListen(song);
@@ -326,8 +337,12 @@ export function PlayerProvider({
         save();
         return;
       }
+      if (current.error) {
+        engine.load(song);
+        engine.seek(current.positionMs);
+      }
       engine.play();
-      update({ isPlaying: true });
+      update({ isPlaying: true, error: null });
       if (!listenRef.current) openListen(song);
       save();
     };
@@ -431,8 +446,9 @@ export function PlayerProvider({
       fetchEpochRef.current += 1;
       inFlightRef.current = false;
       engine.pause();
+      engine.stop();
       originalRef.current = [];
-      update({ queue: [], currentIndex: -1, isPlaying: false, positionMs: 0 });
+      update({ queue: [], currentIndex: -1, isPlaying: false, positionMs: 0, error: null });
     };
 
     // ----- engine events -----
@@ -446,6 +462,20 @@ export function PlayerProvider({
       ) {
         save();
       }
+    };
+
+    const handleError = (message: string) => {
+      if (!currentOf(stateRef.current)) return;
+      update({ isPlaying: false, error: message });
+      save();
+    };
+
+    const handlePlayingChange = (playing: boolean) => {
+      const song = currentOf(stateRef.current);
+      if (!song || playing === stateRef.current.isPlaying) return;
+      update({ isPlaying: playing });
+      if (playing && !listenRef.current) openListen(song);
+      save();
     };
 
     const handleEnded = () => {
@@ -566,6 +596,8 @@ export function PlayerProvider({
       clear,
       handleProgress,
       handleEnded,
+      handleError,
+      handlePlayingChange,
       handleConnectivity,
       signIn,
       signOut,
@@ -581,9 +613,13 @@ export function PlayerProvider({
   useEffect(() => {
     const offProgress = engine.onProgress(controller.handleProgress);
     const offEnded = engine.onEnded(controller.handleEnded);
+    const offError = engine.onError(controller.handleError);
+    const offPlaying = engine.onPlayingChange(controller.handlePlayingChange);
     return () => {
       offProgress();
       offEnded();
+      offError();
+      offPlaying();
     };
   }, [engine, controller]);
 

@@ -15,7 +15,7 @@ export interface AuthSession {
   accessToken: string;
 }
 
-export type AuthErrorCode = 'INVALID_CREDENTIALS' | 'EMAIL_TAKEN' | 'NETWORK' | 'UNKNOWN';
+export type AuthErrorCode = 'INVALID_CREDENTIALS' | 'EMAIL_TAKEN' | 'VALIDATION' | 'NETWORK' | 'UNKNOWN';
 
 export class AuthError extends Error {
   constructor(public code: AuthErrorCode, message: string) {
@@ -31,7 +31,10 @@ export interface AuthService {
   logout(): Promise<void>;
   /** Called on app start; resolve null when there is no stored session. */
   restoreSession(): Promise<AuthSession | null>;
-  deleteAccount(): Promise<void>;
+  /** Removes the account for good; the server asks for the password again. */
+  deleteAccount(password: string): Promise<void>;
+  /** Called when the server ends the session, for example after the refresh token expires. */
+  onSessionExpired(listener: () => void): () => void;
 }
 
 // ---------- Mock implementation ----------
@@ -83,10 +86,12 @@ export const mockAuthService: AuthService = {
     return currentSession;
   },
 
-    async deleteAccount() {
+  async deleteAccount() {
     await delay();
     currentSession = null;
   },
+
+  onSessionExpired: () => () => {},
 };
 
 /** Mock only: lets other mock services know who is logged in. */

@@ -35,7 +35,7 @@ export default function AlbumScreen() {
 
   const { album, songs } = detail;
   const saved = isAlbumSaved(album.id);
-  const year = new Date(album.releaseDate).getFullYear();
+  const year = album.releaseDate ? new Date(album.releaseDate).getFullYear() : null;
 
   const header = (
     <View style={styles.header}>
@@ -49,7 +49,9 @@ export default function AlbumScreen() {
         <Text style={styles.artist}>{album.artistName}</Text>
       </Pressable>
       <Text style={styles.meta}>
-        {year} · {songs.length} {songs.length === 1 ? 'track' : 'tracks'}
+        {[year, `${songs.length} ${songs.length === 1 ? 'track' : 'tracks'}`]
+          .filter(Boolean)
+          .join(' · ')}
       </Text>
       <View style={styles.actions}>
         <Button

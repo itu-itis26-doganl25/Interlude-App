@@ -14,7 +14,7 @@ describe('mockMusicService.getBrowseFeed', () => {
 
   it('sorts trending songs by play count, descending', async () => {
     const { trendingSongs } = await settle(mockMusicService.getBrowseFeed());
-    const counts = trendingSongs.map((s) => s.playCount);
+    const counts = trendingSongs.map((s) => s.playCount ?? 0);
     expect(counts).toEqual([...counts].sort((a, b) => b - a));
   });
 

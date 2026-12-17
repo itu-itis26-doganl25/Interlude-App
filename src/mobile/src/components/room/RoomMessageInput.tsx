@@ -52,8 +52,13 @@ export function RoomMessageInput({
         hitSlop={8}
         disabled={disabled}
         onPress={onSend}
+        style={[styles.send, value.trim() !== '' && styles.sendReady]}
       >
-        <Ionicons name="send" size={22} color={colors.primary} />
+        <Ionicons
+          name="send"
+          size={18}
+          color={value.trim() === '' ? colors.textMuted : colors.textPrimary}
+        />
       </Pressable>
     </View>
   );
@@ -68,6 +73,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   disabled: { opacity: 0.5 },
+  send: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendReady: { backgroundColor: colors.primary },
   input: {
     flex: 1,
     ...typography.body,

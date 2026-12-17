@@ -36,7 +36,7 @@ describe('AlbumRow', () => {
   });
 
   it('uses the singular for one track', async () => {
-    await render(<AlbumRow album={makeAlbum({ songIds: ['s1'] })} />);
+    await render(<AlbumRow album={makeAlbum({ trackCount: 1 })} />);
     expect(screen.getByText('Nova Wave · 2026 · 1 track')).toBeOnTheScreen();
   });
 });
