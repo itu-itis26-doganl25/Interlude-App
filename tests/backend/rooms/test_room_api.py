@@ -142,6 +142,21 @@ class TestListAndJoin:
             "listener1", "artist1", "friend1",
         ]
 
+    def test_participants_carry_their_name_and_picture(self, listener, musician):
+        # The participant list shows each person's picture and links to their
+        # profile, so a person in a room carries what an avatar needs.
+        musician.display_name = "The Artist"
+        musician.avatar.name = "avatars/artist.png"  # the file itself is not needed for its URL
+        musician.save()
+        room = create_room(listener)
+        client_for(musician).post(join(room["id"]))
+
+        people = {p["user"]["username"]: p["user"]
+                  for p in client_for(listener).get(detail(room["id"])).json()["participants"]}
+        assert people["artist1"]["display_name"] == "The Artist"
+        assert people["artist1"]["avatar_url"].endswith("avatars/artist.png")
+        assert people["listener1"]["avatar_url"] is None
+
 
 # --------------------------------------------------------------------------
 # FR-28: leave; the host role passes on; the last one out closes the room

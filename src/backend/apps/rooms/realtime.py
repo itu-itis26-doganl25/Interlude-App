@@ -14,6 +14,7 @@ from channels.layers import get_channel_layer
 from .serializers import (
     ChatMessageSerializer,
     JoinRequestSerializer,
+    ParticipantUserSerializer,
     RoomUserSerializer,
     playback_state,
     queue_state,
@@ -47,7 +48,8 @@ def _send(group: str, event: dict) -> None:
 def participant_joined(room_id: int, participant) -> None:
     _send(group_name(room_id), {
         "type": "room.joined",
-        "user": user_ref(participant.user),
+        # Like the participant list: with their name and picture.
+        "user": dict(ParticipantUserSerializer(participant.user).data),
         "joined_at": participant.joined_at.isoformat(),
     })
 

@@ -33,6 +33,7 @@ import { RoomInvitePanel } from './RoomInvitePanel';
 import { RoomNowPlaying } from './RoomNowPlaying';
 import { roomPlayback } from './roomPlayback';
 import { RoomSongLink, RoomUserLink } from './RoomLinks';
+import { Avatar } from '../profiles/Avatar';
 import type { RoomSocketMessage } from './useRoomSocket';
 
 interface PendingSongAction {
@@ -1183,13 +1184,16 @@ function RoomDetailContent({
                     const connected = socketStatus === 'connected';
                     return (
                       <li key={user.id}>
-                        <span className="room-avatar">
-                          <Icon name="user" />
-                        </span>
-
-                        <span className="room-participant-name">
-                          <RoomUserLink user={user} userId={userId} />
-                        </span>
+                        <RoomUserLink user={user} userId={userId} className="room-participant-person">
+                          <Avatar
+                            person={{
+                              username: user.username,
+                              display_name: user.display_name ?? '',
+                              avatar_url: user.avatar_url ?? null,
+                            }}
+                          />
+                          <span className="room-participant-name">{user.username}</span>
+                        </RoomUserLink>
 
                         {user.id === room.host.id && (
                           <span className="room-host-tag">Host</span>

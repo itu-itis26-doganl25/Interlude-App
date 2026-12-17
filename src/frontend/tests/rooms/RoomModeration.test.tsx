@@ -560,3 +560,47 @@ describe('Co-hosts', () => {
     });
   });
 });
+
+// --------------------------------------------------------------------------
+// Participant list: pictures and profile links
+// --------------------------------------------------------------------------
+describe('Participant list', () => {
+  const withPictures: RoomDetail = {
+    ...room,
+    participants: [
+      { user: { ...host, display_name: 'The Host', avatar_url: null }, joined_at: '2026-12-05T10:00:00Z' },
+      { user: { ...me, display_name: '', avatar_url: null }, joined_at: '2026-12-05T10:01:00Z' },
+      {
+        user: { ...guest, display_name: 'Mert', avatar_url: 'https://cdn.test/mert.png' },
+        joined_at: '2026-12-05T10:02:00Z',
+      },
+    ],
+  };
+
+  it("shows each person's picture, or their initials", async () => {
+    await inRoom(withPictures);
+    const list = participants();
+    const mert = within(list).getByRole('link', { name: /mert/ });
+    expect(mert.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/mert.png');
+    // No picture: initials instead of a generic icon.
+    expect(within(list).getByRole('link', { name: /host-user/ })).toHaveTextContent('TH');
+  });
+
+  it('links the picture and name together to the profile', async () => {
+    await inRoom(withPictures);
+    const list = participants();
+    expect(within(list).getByRole('link', { name: /mert/ })).toHaveAttribute('href', '/users/9');
+    // Your own row goes to your own profile page.
+    expect(within(list).getByRole('link', { name: /listener/ })).toHaveAttribute('href', '/profile');
+  });
+
+  it('shows the picture of someone who joins later', async () => {
+    const socket = await inRoom(withPictures);
+    socket.emit('participant.joined', {
+      user: { id: 11, username: 'ayse', display_name: 'Ayşe', avatar_url: 'https://cdn.test/ayse.png' },
+      joined_at: '2026-12-05T10:05:00Z',
+    });
+    const ayse = await within(participants()).findByRole('link', { name: /ayse/ });
+    expect(ayse.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/ayse.png');
+  });
+});
