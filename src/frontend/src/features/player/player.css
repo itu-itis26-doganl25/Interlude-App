@@ -197,3 +197,23 @@
   height: 6px;
   accent-color: #d0b5ff;
 }
+
+/* Room mode away from the room page: back to the room, or leave it. */
+.player-room-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.player-room-link:hover {
+  color: #d0b5ff;
+}
+
+.player-room-leave {
+  white-space: nowrap;
+}
+
+.player-room-error {
+  color: #ff9aa8;
+  font-size: 12px;
+}

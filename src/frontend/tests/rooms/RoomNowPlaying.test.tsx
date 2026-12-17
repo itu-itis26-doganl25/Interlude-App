@@ -6,25 +6,28 @@ import {
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RoomNowPlaying } from '../../src/features/rooms/RoomNowPlaying';
-import { useRoomMedia } from '../../src/features/rooms/useRoomMedia';
+import type { RoomMediaState } from '../../src/features/rooms/roomMediaConnection';
+import { roomPlayback } from '../../src/features/rooms/roomPlayback';
+import type { RoomMediaStatus } from '../../src/features/rooms/useRoomMedia';
 
 // People and songs are links now, so everything renders inside a router.
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
-vi.mock('../../src/features/rooms/useRoomMedia', () => ({ useRoomMedia: vi.fn() }));
-
-const startAudio = vi.fn();
-
-function media(overrides: Partial<ReturnType<typeof useRoomMedia>> = {}) {
-  vi.mocked(useRoomMedia).mockReturnValue({
-    status: 'connected',
-    state: null,
-    blocked: false,
-    startAudio,
-    ...overrides,
+/** What RoomListening heard (the media hook runs there now, see RoomListening.tsx). */
+function media(overrides: { status?: RoomMediaStatus; state?: RoomMediaState | null } = {}) {
+  const state = overrides.state === undefined ? null : overrides.state;
+  roomPlayback.set({
+    roomId: '3',
+    roomName: 'Friday',
+    song: state?.song ?? null,
+    playing: state?.playing ?? false,
+    position: state?.position ?? 0,
+    duration: state?.duration ?? 0,
+    status: overrides.status ?? 'connected',
+    state,
   });
 }
 
@@ -37,8 +40,12 @@ const playing = {
 };
 
 beforeEach(() => {
-  startAudio.mockReset();
-  media();
+  roomPlayback.set(null);
+});
+
+afterEach(() => {
+  roomPlayback.stopListening();
+  roomPlayback.set(null);
 });
 
 describe('RoomNowPlaying', () => {
@@ -46,7 +53,7 @@ describe('RoomNowPlaying', () => {
     media({ state: playing });
     render(<RoomNowPlaying roomId="3" roomName="Friday" enabled fallbackSong={null} />);
 
-    expect(useRoomMedia).toHaveBeenCalledWith({ roomId: '3', enabled: true });
+    expect(roomPlayback.getSession()).toEqual({ roomId: '3', roomName: 'Friday', song: null });
     expect(screen.getByText('Midnight')).toBeInTheDocument();
     expect(screen.getByText('1:05')).toBeInTheDocument();
     expect(screen.getByText('3:20')).toBeInTheDocument();
@@ -83,12 +90,32 @@ describe('RoomNowPlaying', () => {
   });
 
   it('only shows the title to people outside the room', () => {
-    media({ status: 'idle' });
     render(<RoomNowPlaying roomId="3" roomName="Friday" enabled={false} fallbackSong={{ id: 4, title: 'Midnight' }} />);
 
-    expect(useRoomMedia).toHaveBeenCalledWith({ roomId: '3', enabled: false });
+    expect(roomPlayback.getSession()).toBeNull();
     expect(screen.getByText('Midnight')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it("ignores another room's audio", () => {
+    roomPlayback.set({
+      roomId: '9', roomName: 'Other', song: { id: 5, title: 'Elsewhere' },
+      playing: true, position: 5, duration: 100, status: 'connected', state: null,
+    });
+    render(<RoomNowPlaying roomId="3" roomName="Friday" enabled fallbackSong={null} />);
+    expect(screen.getByText('No track playing')).toBeInTheDocument();
+    expect(screen.queryByText('Elsewhere')).not.toBeInTheDocument();
+  });
+
+  it('tells the app which room page is open', () => {
+    const { unmount } = render(
+      <RoomNowPlaying roomId="3" roomName="Friday" enabled fallbackSong={null} />,
+    );
+    expect(roomPlayback.getPageRoomId()).toBe('3');
+    unmount();
+    expect(roomPlayback.getPageRoomId()).toBeNull();
+    // Leaving the page does not stop the room audio.
+    expect(roomPlayback.getSession()?.roomId).toBe('3');
   });
 });

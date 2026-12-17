@@ -11,8 +11,7 @@ import { RoomHostControls } from './RoomHostControls';
 import type { RoomCommand } from './RoomHostControls';
 import { RoomSongLink } from './RoomLinks';
 import { formatPlaybackTime } from './roomMediaConnection';
-import { roomPlayback } from './roomPlayback';
-import { useRoomMedia } from './useRoomMedia';
+import { roomPlayback, useRoomPlayback } from './roomPlayback';
 import type { RoomMediaStatus } from './useRoomMedia';
 
 interface RoomNowPlayingProps {
@@ -40,7 +39,12 @@ const STATUS_TEXT: Partial<Record<RoomMediaStatus, string>> = {
 };
 
 export function RoomNowPlaying({ roomId, roomName, enabled, fallbackSong, host }: RoomNowPlayingProps) {
-  const { status, state } = useRoomMedia({ roomId, enabled });
+  // The audio itself plays in RoomListening (app layout), so it carries on
+  // when you leave this page; this panel shows what it hears.
+  const current = useRoomPlayback();
+  const heard = enabled && current?.roomId === roomId ? current : null;
+  const status: RoomMediaStatus = heard?.status ?? 'idle';
+  const state = heard?.state ?? null;
   const player = useContext(PlayerContext);
 
   const song = state?.song ?? fallbackSong;
@@ -49,25 +53,13 @@ export function RoomNowPlaying({ roomId, roomName, enabled, fallbackSong, host }
   const showProgress = enabled && state !== null && state.song !== null;
   const statusText = enabled ? STATUS_TEXT[status] : undefined;
 
-  // Player room mode: the player bar shows the room's song while you are in
-  // the room, and goes back to your own player when you leave.
-  useEffect(() => {
-    if (!enabled) return;
-    roomPlayback.set({
-      roomId,
-      roomName,
-      song,
-      playing: state?.playing ?? false,
-      position: state?.position ?? 0,
-      duration: state?.song ? state.duration : 0,
-      status,
-    });
-  }, [enabled, roomId, roomName, song, state, status]);
+  // This room's page is open (RoomListening keeps you in the room when it closes).
+  useEffect(() => roomPlayback.openPage(roomId), [roomId]);
 
+  // Participants listen to the room; this also keeps Django's song current.
   useEffect(() => {
-    if (!enabled) return;
-    return () => roomPlayback.clear(roomId);
-  }, [enabled, roomId]);
+    if (enabled) roomPlayback.listen({ roomId, roomName, song: fallbackSong });
+  }, [enabled, roomId, roomName, fallbackSong]);
 
   // Your own music stops while you listen to the room.
   const playerStatus = player?.status;

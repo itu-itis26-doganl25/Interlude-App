@@ -31,6 +31,7 @@ import { ApiError } from '../../lib/api/client';
 import { useRoomSocket } from './useRoomSocket';
 import { RoomInvitePanel } from './RoomInvitePanel';
 import { RoomNowPlaying } from './RoomNowPlaying';
+import { roomPlayback } from './roomPlayback';
 import { RoomSongLink, RoomUserLink } from './RoomLinks';
 import type { RoomSocketMessage } from './useRoomSocket';
 
@@ -400,6 +401,7 @@ function RoomDetailContent({
         break;
 
       case 'room.closed':
+        roomPlayback.stopListening(roomId);
         finishSongAction('This room is no longer available.');
         setQueue([]);
         setSongRequestMessages([]);
@@ -560,6 +562,8 @@ function RoomDetailContent({
   }
 
   function handleSocketClose(code: number) {
+    // Signed out, removed, left elsewhere or closed: the room audio stops too.
+    roomPlayback.stopListening(roomId);
     finishSongAction('Room connection was closed.');
     finishQueueAdd('Room connection was closed.');
     setOutgoing([]);
@@ -930,6 +934,7 @@ function RoomDetailContent({
 
     try {
       await roomsApi.leave(roomId);
+      roomPlayback.stopListening(roomId);
       navigate(paths.rooms);
     } catch (err: unknown) {
       setActionError(

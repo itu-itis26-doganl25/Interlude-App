@@ -1,10 +1,16 @@
 // The player bar in room mode (WBS-8.2, WBS-11.2): the room's song and
-// progress, read only; volume and mute are the listener's own.
+// progress, read only; volume and mute are the listener's own. Away from the
+// room page it links back to the room and lets you leave it.
 
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+
+import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
+import { roomsApi } from './api';
 import { RoomSongLink } from './RoomLinks';
 import { formatPlaybackTime } from './roomMediaConnection';
-import { roomPlayback, useRoomVolume } from './roomPlayback';
+import { roomPlayback, useRoomPageId, useRoomVolume } from './roomPlayback';
 import type { RoomPlayback } from './roomPlayback';
 
 const STATUS_TEXT: Partial<Record<RoomPlayback['status'], string>> = {
@@ -18,6 +24,21 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
   const { song, duration } = room;
   const position = Math.min(room.position, duration || room.position);
   const statusText = STATUS_TEXT[room.status];
+  const onRoomPage = useRoomPageId() === room.roomId;
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
+
+  async function leave() {
+    setLeaving(true);
+    setLeaveError('');
+    try {
+      await roomsApi.leave(room.roomId);
+      roomPlayback.stopListening(room.roomId);
+    } catch {
+      setLeaveError('Could not leave the room. Try again.');
+      setLeaving(false);
+    }
+  }
 
   return (
     <div className="player-controls player-room-mode">
@@ -28,7 +49,14 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
 
         <div className="player-message">
           <strong>{song ? <RoomSongLink song={song} /> : 'Nothing playing in the room'}</strong>
-          <span>Playing in {room.roomName}</span>
+          <span>
+            Playing in{' '}
+            {onRoomPage ? room.roomName : (
+              <Link className="player-room-link" to={links.room(room.roomId)}>
+                {room.roomName}
+              </Link>
+            )}
+          </span>
         </div>
       </div>
 
@@ -53,6 +81,17 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
       </div>
 
       <div className="player-extras">
+        {!onRoomPage && (
+          <button
+            type="button"
+            className="player-control-button player-room-leave"
+            disabled={leaving}
+            onClick={() => void leave()}
+          >
+            {leaving ? 'Leaving...' : 'Leave room'}
+          </button>
+        )}
+        {leaveError && <span className="player-room-error" role="alert">{leaveError}</span>}
         <button
           type="button"
           className="player-control-button"

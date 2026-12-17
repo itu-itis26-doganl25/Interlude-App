@@ -1,26 +1,29 @@
 // Player room mode (WBS-8.2, WBS-11.2): in a room the player bar follows the
-// room's song with only the volume under your control, and goes back to
-// normal when you leave.
+// room's song with only the volume under your control. The room audio keeps
+// playing when you leave the room page, until you leave the room itself.
 
 import {
   act,
+  cleanup,
   fireEvent,
-  render as rtlRender,
+  render,
   screen,
+  waitFor,
 } from '@testing-library/react';
-import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SessionProvider } from '../../src/auth/SessionContext';
 import { PlayerContext } from '../../src/features/player/PlayerContext';
 import type { PlayerContextValue } from '../../src/features/player/PlayerContext';
 import { PlayerControls } from '../../src/features/player/PlayerControls';
+import { roomsApi } from '../../src/features/rooms/api';
+import { RoomListening } from '../../src/features/rooms/RoomListening';
+import type { RoomMediaState } from '../../src/features/rooms/roomMediaConnection';
 import { RoomNowPlaying } from '../../src/features/rooms/RoomNowPlaying';
 import { roomPlayback } from '../../src/features/rooms/roomPlayback';
+import type { RoomPlayback } from '../../src/features/rooms/roomPlayback';
 import { useRoomMedia } from '../../src/features/rooms/useRoomMedia';
-
-// People and songs are links now, so everything renders inside a router.
-const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../src/features/rooms/useRoomMedia', () => ({ useRoomMedia: vi.fn() }));
 
@@ -49,30 +52,95 @@ function player(overrides: Partial<PlayerContextValue> = {}): PlayerContextValue
   };
 }
 
-const roomState = {
-  status: 'connected' as const,
-  state: { playing: true, position: 65, duration: 200, song: { id: 4, title: 'Midnight' }, targetMs: 0 },
-  blocked: false,
-  startAudio: vi.fn(),
+const midnight: RoomMediaState = {
+  playing: true, position: 65, duration: 200, song: { id: 4, title: 'Midnight' }, targetMs: 0,
 };
 
-function resetStore() {
-  roomPlayback.set(null);
-  roomPlayback.setVolume(1);
+function media(state: RoomMediaState | null = midnight, status: 'connected' | 'closed' = 'connected') {
+  vi.mocked(useRoomMedia).mockReturnValue({ status, state, blocked: false, startAudio: vi.fn() });
+}
+
+class MockWebSocket {
+  static instances: MockWebSocket[] = [];
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readyState = MockWebSocket.OPEN;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  send = vi.fn();
+  close = vi.fn(() => {
+    this.readyState = MockWebSocket.CLOSED;
+  });
+
+  constructor(public readonly url: string) {
+    MockWebSocket.instances.push(this);
+    queueMicrotask(() => {
+      if (this.readyState === MockWebSocket.OPEN) this.onopen?.();
+    });
+  }
+
+  emit(type: string, payload: Record<string, unknown> = {}) {
+    act(() => {
+      this.onmessage?.(new MessageEvent('message', { data: JSON.stringify({ type, payload }) }));
+    });
+  }
+
+  serverClose(code: number) {
+    act(() => {
+      this.readyState = MockWebSocket.CLOSED;
+      this.onclose?.(new CloseEvent('close', { code }));
+    });
+  }
+
+  sent(type: string) {
+    return this.send.mock.calls
+      .map(([data]) => JSON.parse(String(data)))
+      .filter((m: { type: string }) => m.type === type);
+  }
+}
+
+const open = () => MockWebSocket.instances.filter((s) => s.readyState === MockWebSocket.OPEN);
+
+/** The app: room audio, the player bar and, when `onPage`, room 3's page. */
+function App({ onPage, value = player() }: { onPage: boolean; value?: PlayerContextValue }) {
+  return (
+    <SessionProvider initialValue={{ status: 'authenticated', role: 'listener', userId: '7' }}>
+      <MemoryRouter>
+        <PlayerContext.Provider value={value}>
+          {onPage && (
+            <RoomNowPlaying roomId="3" roomName="Friday Night" enabled fallbackSong={null} />
+          )}
+          <PlayerControls />
+          <RoomListening />
+        </PlayerContext.Provider>
+      </MemoryRouter>
+    </SessionProvider>
+  );
 }
 
 beforeEach(() => {
-  resetStore();
-  vi.mocked(useRoomMedia).mockReturnValue(roomState);
+  MockWebSocket.instances = [];
+  vi.stubGlobal('WebSocket', MockWebSocket);
+  roomPlayback.setVolume(1);
+  media();
 });
 
-afterEach(resetStore);
+afterEach(() => {
+  cleanup();
+  roomPlayback.stopListening();
+  roomPlayback.set(null);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
-describe('Entering and leaving a room', () => {
-  it("publishes the room's song while you are in the room, and clears it when you leave", () => {
-    const { unmount } = render(
-      <RoomNowPlaying roomId="3" roomName="Friday Night" enabled fallbackSong={null} />,
-    );
+describe('Listening to a room', () => {
+  it("publishes the room's song while you are in the room", () => {
+    render(<App onPage />);
+    expect(useRoomMedia).toHaveBeenLastCalledWith({ roomId: '3', enabled: true });
     expect(roomPlayback.get()).toEqual({
       roomId: '3',
       roomName: 'Friday Night',
@@ -81,56 +149,131 @@ describe('Entering and leaving a room', () => {
       position: 65,
       duration: 200,
       status: 'connected',
+      state: midnight,
     });
-
-    unmount();
-    expect(roomPlayback.get()).toBeNull();
   });
 
-  it('does not enter room mode for people outside the room', () => {
-    render(<RoomNowPlaying roomId="3" roomName="Friday Night" enabled={false} fallbackSong={null} />);
-    expect(roomPlayback.get()).toBeNull();
-  });
-
-  it('pauses your own music while you are in the room', () => {
-    const value = player({ status: 'playing' });
+  it('does not listen for people outside the room', () => {
     render(
-      <PlayerContext.Provider value={value}>
-        <RoomNowPlaying roomId="3" roomName="Friday Night" enabled fallbackSong={null} />
-      </PlayerContext.Provider>,
+      <SessionProvider initialValue={{ status: 'authenticated', role: 'listener', userId: '7' }}>
+        <MemoryRouter>
+          <RoomNowPlaying roomId="3" roomName="Friday Night" enabled={false} fallbackSong={null} />
+          <RoomListening />
+        </MemoryRouter>
+      </SessionProvider>,
     );
+    expect(useRoomMedia).toHaveBeenLastCalledWith({ roomId: '', enabled: false });
+    expect(roomPlayback.get()).toBeNull();
+  });
+
+  it('keeps playing when you go to another page', () => {
+    const { rerender } = render(<App onPage />);
+    expect(open()).toHaveLength(0); // the room page has its own socket
+
+    rerender(<App onPage={false} />);
+    expect(useRoomMedia).toHaveBeenLastCalledWith({ roomId: '3', enabled: true });
+    expect(screen.getByText('Midnight')).toBeInTheDocument();
+    // A socket keeps you in the room while you are away.
+    expect(open()).toHaveLength(1);
+    expect(open()[0].url).toMatch(/\/ws\/rooms\/3\/$/);
+
+    rerender(<App onPage />);
+    expect(open()).toHaveLength(0);
+  });
+
+  it('stops when you are removed or the room closes while you are away', () => {
+    const { rerender } = render(<App onPage />);
+    rerender(<App onPage={false} />);
+    open()[0].emit('room.removed', { banned: false });
+    expect(roomPlayback.getSession()).toBeNull();
+    expect(screen.queryByText('Playing in')).not.toBeInTheDocument();
+    expect(screen.getByText('Nothing playing yet')).toBeInTheDocument();
+  });
+
+  it('stops when the room socket is refused', () => {
+    const { rerender } = render(<App onPage />);
+    rerender(<App onPage={false} />);
+    open()[0].serverClose(4404);
+    expect(roomPlayback.getSession()).toBeNull();
+  });
+
+  it('stops when the media server no longer lets you in', () => {
+    const { rerender } = render(<App onPage />);
+    media(null, 'closed');
+    rerender(<App onPage />);
+    expect(roomPlayback.getSession()).toBeNull();
+  });
+
+  it('pauses your own music on the room page', () => {
+    const value = player({ status: 'playing' });
+    render(<App onPage value={value} />);
     expect(value.pause).toHaveBeenCalled();
   });
 
-  it('leaves your music alone outside a room', () => {
-    const value = player({ status: 'playing' });
-    render(
-      <PlayerContext.Provider value={value}>
-        <RoomNowPlaying roomId="3" roomName="Friday Night" enabled={false} fallbackSong={null} />
-      </PlayerContext.Provider>,
-    );
+  it('leaves the room when you play your own music elsewhere', () => {
+    const leave = vi.spyOn(roomsApi, 'leave').mockResolvedValue(undefined);
+    const { rerender } = render(<App onPage />);
+    rerender(<App onPage={false} />);
+
+    const value = player({ status: 'loading' });
+    rerender(<App onPage={false} value={value} />);
     expect(value.pause).not.toHaveBeenCalled();
+    expect(leave).toHaveBeenCalledWith('3');
+    expect(roomPlayback.getSession()).toBeNull();
+  });
+
+  it("plays the next song for the host while they're away", () => {
+    const nearEnd = { ...midnight, position: 199.5 };
+    media(nearEnd);
+    const { rerender } = render(<App onPage />);
+    rerender(<App onPage={false} />);
+    const socket = open()[0];
+    socket.emit('room.snapshot', { host: { id: 7 }, queue: [{ id: 1 }] });
+
+    media({ ...nearEnd, playing: false, position: 0 });
+    rerender(<App onPage={false} />);
+    expect(socket.sent('playback.next')).toHaveLength(1);
+  });
+
+  it('leaves that to the host when you are not the host', () => {
+    const nearEnd = { ...midnight, position: 199.5 };
+    media(nearEnd);
+    const { rerender } = render(<App onPage />);
+    rerender(<App onPage={false} />);
+    const socket = open()[0];
+    socket.emit('room.snapshot', { host: { id: 1 }, queue: [{ id: 1 }] });
+
+    media({ ...nearEnd, playing: false, position: 0 });
+    rerender(<App onPage={false} />);
+    expect(socket.sent('playback.next')).toHaveLength(0);
   });
 });
 
 describe('Player bar in room mode', () => {
+  function showRoom(overrides: Partial<RoomPlayback> = {}) {
+    roomPlayback.set({
+      roomId: '3', roomName: 'Friday Night', song: { id: 4, title: 'Midnight' },
+      playing: true, position: 65, duration: 200, status: 'connected', state: null,
+      ...overrides,
+    });
+  }
+
   function renderBar() {
     return render(
-      <PlayerContext.Provider value={player()}>
-        <PlayerControls />
-      </PlayerContext.Provider>,
+      <MemoryRouter>
+        <PlayerContext.Provider value={player()}>
+          <PlayerControls />
+        </PlayerContext.Provider>
+      </MemoryRouter>,
     );
   }
 
   it("shows the room's song and progress with only volume controls", () => {
-    roomPlayback.set({
-      roomId: '3', roomName: 'Friday Night', song: { id: 4, title: 'Midnight' },
-      playing: true, position: 65, duration: 200, status: 'connected',
-    });
+    showRoom();
     renderBar();
 
     expect(screen.getByText('Midnight')).toBeInTheDocument();
-    expect(screen.getByText('Playing in Friday Night')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Friday Night' })).toHaveAttribute('href', '/rooms/3');
     expect(screen.getByText('1:05')).toBeInTheDocument();
     expect(screen.getByLabelText('Room playback position')).toHaveAttribute('value', '65');
     expect(screen.queryByRole('button', { name: /^(Play|Pause|Next track|Previous track)$/ }))
@@ -140,19 +283,13 @@ describe('Player bar in room mode', () => {
   });
 
   it('says when the host paused', () => {
-    roomPlayback.set({
-      roomId: '3', roomName: 'Friday Night', song: { id: 4, title: 'Midnight' },
-      playing: false, position: 65, duration: 200, status: 'connected',
-    });
+    showRoom({ playing: false });
     renderBar();
     expect(screen.getByText('Paused by the host')).toBeInTheDocument();
   });
 
   it('changes and mutes your room volume', () => {
-    roomPlayback.set({
-      roomId: '3', roomName: 'Friday Night', song: null,
-      playing: false, position: 0, duration: 0, status: 'connected',
-    });
+    showRoom({ song: null, playing: false, position: 0, duration: 0 });
     renderBar();
     expect(screen.getByText('Waiting for the host')).toBeInTheDocument();
 
@@ -164,23 +301,49 @@ describe('Player bar in room mode', () => {
     expect(screen.getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
   });
 
-  it('goes back to the normal player when you leave the room', () => {
-    roomPlayback.set({
-      roomId: '3', roomName: 'Friday Night', song: { id: 4, title: 'Midnight' },
-      playing: true, position: 65, duration: 200, status: 'connected',
-    });
+  it('lets you leave the room from another page', async () => {
+    const leave = vi.spyOn(roomsApi, 'leave').mockResolvedValue(undefined);
+    roomPlayback.listen({ roomId: '3', roomName: 'Friday Night', song: null });
+    showRoom();
     renderBar();
-    act(() => roomPlayback.clear('3'));
-    expect(screen.queryByText('Playing in Friday Night')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leave room' }));
+    expect(leave).toHaveBeenCalledWith('3');
+    await waitFor(() => expect(screen.getByText('Nothing playing yet')).toBeInTheDocument());
+    expect(roomPlayback.getSession()).toBeNull();
+  });
+
+  it('says so when leaving fails', async () => {
+    vi.spyOn(roomsApi, 'leave').mockRejectedValue(new Error('offline'));
+    showRoom();
+    renderBar();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave room' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not leave the room');
+    expect(screen.getByText('Midnight')).toBeInTheDocument();
+  });
+
+  it('on the room page, the page has the Leave button', () => {
+    const close = roomPlayback.openPage('3');
+    showRoom();
+    renderBar();
+    expect(screen.queryByRole('button', { name: 'Leave room' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Friday Night' })).not.toBeInTheDocument();
+    act(close);
+  });
+
+  it('goes back to the normal player when you leave the room', () => {
+    roomPlayback.listen({ roomId: '3', roomName: 'Friday Night', song: null });
+    showRoom();
+    renderBar();
+    act(() => roomPlayback.stopListening('3'));
+    expect(screen.queryByText('Midnight')).not.toBeInTheDocument();
     expect(screen.getByText('Nothing playing yet')).toBeInTheDocument();
   });
 
-  it("is not cleared by another room's page", () => {
-    roomPlayback.set({
-      roomId: '3', roomName: 'Friday Night', song: null,
-      playing: false, position: 0, duration: 0, status: 'connected',
-    });
+  it("is not stopped by another room's page", () => {
+    roomPlayback.listen({ roomId: '3', roomName: 'Friday Night', song: null });
+    roomPlayback.stopListening('9');
     roomPlayback.clear('9');
-    expect(roomPlayback.get()?.roomId).toBe('3');
+    expect(roomPlayback.getSession()?.roomId).toBe('3');
   });
 });

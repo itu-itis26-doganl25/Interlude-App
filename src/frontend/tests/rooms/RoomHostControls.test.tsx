@@ -17,12 +17,10 @@ import { RoomHostControls } from '../../src/features/rooms/RoomHostControls';
 import { RoomNowPlaying } from '../../src/features/rooms/RoomNowPlaying';
 import { songEnded } from '../../src/features/rooms/roomMediaConnection';
 import type { RoomMediaState } from '../../src/features/rooms/roomMediaConnection';
-import { useRoomMedia } from '../../src/features/rooms/useRoomMedia';
+import { roomPlayback } from '../../src/features/rooms/roomPlayback';
 
 // People and songs are links now, so everything renders inside a router.
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
-
-vi.mock('../../src/features/rooms/useRoomMedia', () => ({ useRoomMedia: vi.fn() }));
 
 const song = { id: 4, title: 'Midnight' };
 const playing: RoomMediaState = {
@@ -207,8 +205,10 @@ describe('songEnded', () => {
 
 describe('RoomNowPlaying for the host', () => {
   it('shows the controls to the host only', () => {
-    vi.mocked(useRoomMedia).mockReturnValue({
-      status: 'connected', state: playing, blocked: false, startAudio: vi.fn(),
+    // What RoomListening (app layout) heard from the media server.
+    roomPlayback.set({
+      roomId: '3', roomName: 'Friday', song, playing: true, position: 65, duration: 200,
+      status: 'connected', state: playing,
     });
     const host = { queueLength: 0, connected: true, onCommand };
 
@@ -222,5 +222,9 @@ describe('RoomNowPlaying for the host', () => {
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Song progress')).toBeInTheDocument();
+  });
+  afterEach(() => {
+    roomPlayback.stopListening();
+    roomPlayback.set(null);
   });
 });
