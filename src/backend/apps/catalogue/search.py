@@ -262,7 +262,7 @@ def search_artists(query, user):
     return (
         User.objects.musicians()
         .filter(is_active=True)
-        .filter(matches(query, ["username"]))
+        .filter(matches(query, ["username", "display_name"]))
         .annotate(
             song_count=Count("songs", filter=Q(songs__is_published=True)),
             rank=match_rank("username", query),
@@ -299,11 +299,11 @@ def without_caller(users, user):
 def search_users(query, user):
     """
     Listener profiles (musicians are in "artists"; admins and deactivated accounts hidden),
-    without the caller.
+    without the caller. Matches the username or the display name, like search_people.
     """
     return (
         without_caller(User.objects.listeners().filter(is_active=True), user)
-        .filter(matches(query, ["username"]))
+        .filter(matches(query, ["username", "display_name"]))
         .annotate(rank=match_rank("username", query), is_following=follow_state(user))
         .order_by("rank", "username", "id")
     )

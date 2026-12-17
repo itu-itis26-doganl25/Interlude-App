@@ -145,6 +145,31 @@ describe('Search page (WBS-7.2)', () => {
     expect(call.searchParams.has('type')).toBe(false);
   });
 
+  it('shows people with their display name, @username and picture', async () => {
+    mockSearch(() => json(overview({
+      artists: { count: 1, results: [{
+        id: 5, username: 'radiohead', display_name: 'Radiohead', avatar_url: 'https://cdn.test/r.jpg',
+        role: 'musician', is_following: false, song_count: 1,
+      }] },
+      users: { count: 1, results: [{
+        id: 12, username: 'radfan', display_name: 'Rad Fan', avatar_url: null,
+        role: 'listener', is_following: true,
+      }] },
+    })));
+    const { container } = openAt('/search?q=rad');
+
+    const artists = await screen.findByRole('region', { name: 'Artists' });
+    expect(within(artists).getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/musicians/5');
+    expect(artists).toHaveTextContent('@radiohead · Artist · 1 song');
+    expect(artists.querySelector('img.avatar')).toHaveAttribute('src', 'https://cdn.test/r.jpg');
+
+    const people = screen.getByRole('region', { name: 'People' });
+    expect(within(people).getByRole('link', { name: 'Rad Fan' })).toHaveAttribute('href', '/users/12');
+    expect(people).toHaveTextContent('@radfan · Listener');
+    expect(people.querySelector('.avatar-initials')).toHaveTextContent('RF'); // no picture
+    expect(container.querySelector('.cat-person .cat-avatar')).toBeNull(); // no generic icons for people
+  });
+
   it('leaves out empty sections', async () => {
     mockSearch(() => json(overview({ songs: { count: 1, results: [song(3, 'Reckoner')] } })));
     openAt('/search?q=reck');
