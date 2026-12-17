@@ -152,7 +152,24 @@ function openAt(path: string) {
 beforeEach(() => {
   fetchMock.mockReset();
   MockWebSocket.instances = [];
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', (...args: Parameters<typeof fetch>) => {
+    const [input] = args;
+    const url = typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+
+    // Artwork lookups must not consume room API mock responses.
+    const segments = url.split('?')[0].split('/').filter(Boolean);
+    const [section, resource, id] = segments.slice(-3);
+
+    if (section === 'catalogue' && resource === 'songs' && /^[0-9]+$/.test(id ?? '')) {
+      return Promise.resolve(json({ cover: null, album: null }));
+    }
+
+    return fetchMock(...args);
+  });
   vi.stubGlobal('WebSocket', MockWebSocket);
 });
 
