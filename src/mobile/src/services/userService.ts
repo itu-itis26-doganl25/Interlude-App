@@ -1,4 +1,4 @@
-import type { Album, Song, User } from '@/types/models';
+import type { Album, Playlist, Song, User } from '@/types/models';
 import { getMockSessionUser, updateMockSessionUser } from './authService';
 import { albums, artists, songs } from './musicService';
 
@@ -29,12 +29,13 @@ export interface UserProfile {
   links: ProfileLink[];
   followerCount: number;
   followingCount: number;
-  totalPlays: number; // musician: song plays, listener: songs listened
   isFollowing: boolean; // does the logged-in user follow this profile?
   recentlyPlayed: Song[]; // backend derives this from ListeningEvent records
   followedArtists: User[];
   popularSongs: Song[];
   albums: Album[];
+  /** Public playlists the user chose to show. */
+  playlists: Playlist[];
   studioSummary: StudioSummary | null; // only for the viewer's own musician profile
   /** Sent only to friends (mutual follows), and only while something is playing. */
   nowPlaying: NowPlaying | null;
@@ -50,7 +51,6 @@ export interface Friend {
 /** What others may see. Your own history and statistics are not affected. */
 export interface PrivacySettings {
   showListeningNow: boolean;
-  showRecentlyPlayed: boolean;
 }
 
 export interface ProfileUpdate {
@@ -106,7 +106,7 @@ const activity: Record<string, NowPlaying> = {
 };
 
 // Mock only: nobody else looks at this app, so the effect of these cannot be seen.
-let privacy: PrivacySettings = { showListeningNow: true, showRecentlyPlayed: true };
+let privacy: PrivacySettings = { showListeningNow: true };
 
 /** Mock only: saved bios and links, by email because every mock login has the same id. */
 const profileEdits = new Map<string, { bio: string | null; links: ProfileLink[] }>();
@@ -148,14 +148,14 @@ export const mockUserService: UserService = {
       links: edit ? edit.links : defaultLinks,
       followerCount: (isMusician ? 1280 : 42) + (following.has(userId) ? 1 : 0),
       followingCount: 18,
-      totalPlays: isMusician ? 2_540_000 : 3_410,
       isFollowing: following.has(userId),
       recentlyPlayed: isMusician ? [] : songs.slice(0, 4),
       followedArtists: isMusician ? [] : artists,
       popularSongs: isMusician
-        ? songs.filter((s) => s.artistId === contentOwner).sort((a, b) => b.playCount - a.playCount)
+        ? songs.filter((s) => s.artistId === contentOwner).sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0))
         : [],
       albums: isMusician ? albums.filter((a) => a.artistId === contentOwner) : [],
+      playlists: [],
       studioSummary:
         isSelf && isMusician
           ? { totalPlays: 2_540_000, last7Days: [320, 410, 380, 520, 610, 580, 790] }

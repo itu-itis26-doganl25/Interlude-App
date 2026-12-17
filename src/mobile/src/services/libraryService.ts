@@ -7,12 +7,17 @@ export interface Library {
   savedAlbums: Album[];
   followedArtists: User[];
   playlists: Playlist[];
+  /** Playlists of other people the user kept, newest first. */
+  savedPlaylists: Playlist[];
 }
 
 export interface LibraryService {
   getLibrary(): Promise<Library>;
   setLiked(songId: string, liked: boolean): Promise<void>;
   setAlbumSaved(albumId: string, saved: boolean): Promise<void>;
+  setPlaylistSaved(playlistId: string, saved: boolean): Promise<void>;
+  /** Any playlist the user may see, with the ids of its songs. */
+  getPlaylist(playlistId: string): Promise<Playlist>;
   /** Returns the new, empty playlist of the logged-in user. */
   createPlaylist(name: string): Promise<Playlist>;
   /** A song is in a playlist at most once. */
@@ -59,6 +64,7 @@ export const mockLibraryService: LibraryService = {
         .filter((album): album is Album => album !== undefined),
       followedArtists: artists.filter((artist) => artist.role === 'musician').slice(0, 3),
       playlists: mockPlaylists.map((playlist) => ({ ...playlist, songIds: [...playlist.songIds] })),
+      savedPlaylists: [],
     };
   },
 
@@ -75,6 +81,16 @@ export const mockLibraryService: LibraryService = {
     await wait(150);
     const others = savedAlbumIds.filter((id) => id !== albumId);
     savedAlbumIds = saved ? [...others, albumId] : others;
+  },
+
+  async setPlaylistSaved() {
+    // The mock has no playlists of other people.
+  },
+
+  async getPlaylist(playlistId) {
+    await wait(150);
+    const playlist = findPlaylist(playlistId);
+    return { ...playlist, songIds: [...playlist.songIds] };
   },
 
   async createPlaylist(name) {

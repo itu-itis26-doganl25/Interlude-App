@@ -49,9 +49,9 @@ export const songs: Song[] = [
 ];
 
 export const albums: Album[] = [
-  { id: 'al1', title: 'Static Dreams', artistId: 'a1', artistName: 'Nova Wave', coverUrl: null, releaseDate: '2026-10-20', songIds: ['s1', 's4'] },
-  { id: 'al2', title: 'Clear Skies', artistId: 'a2', artistName: 'Lumen', coverUrl: null, releaseDate: '2026-09-02', songIds: ['s2', 's5'] },
-  { id: 'al3', title: 'Istanbul Sessions', artistId: 'a3', artistName: 'Kaya Dere', coverUrl: null, releaseDate: '2026-11-01', songIds: ['s3'] },
+  { id: 'al1', title: 'Static Dreams', artistId: 'a1', artistName: 'Nova Wave', coverUrl: null, releaseDate: '2026-10-20', songIds: ['s1', 's4'], trackCount: 2 },
+  { id: 'al2', title: 'Clear Skies', artistId: 'a2', artistName: 'Lumen', coverUrl: null, releaseDate: '2026-09-02', songIds: ['s2', 's5'], trackCount: 2 },
+  { id: 'al3', title: 'Istanbul Sessions', artistId: 'a3', artistName: 'Kaya Dere', coverUrl: null, releaseDate: '2026-11-01', songIds: ['s3'], trackCount: 1 },
 ];
 
 /** Every room, private ones included. roomService adds to this list. */
@@ -76,8 +76,8 @@ export const mockMusicService: MusicService = {
     await delay();
     return {
       liveRooms: listPublicRooms(),
-      trendingSongs: [...songs].sort((a, b) => b.playCount - a.playCount),
-      newReleases: [...albums].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)),
+      trendingSongs: [...songs].sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0)),
+      newReleases: [...albums].sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? '')),
     };
   },
 

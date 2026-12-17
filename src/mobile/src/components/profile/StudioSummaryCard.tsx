@@ -23,7 +23,7 @@ export function StudioSummaryCard({ summary, onPress }: Props) {
       <View style={styles.body}>
         <View style={styles.numbers}>
           <Text style={styles.total}>{formatCount(summary.totalPlays)}</Text>
-          <Text style={styles.caption}>total plays</Text>
+          <Text style={styles.caption}>plays in 30 days</Text>
           <Text style={styles.week}>+{formatCount(weekTotal)} this week</Text>
         </View>
 

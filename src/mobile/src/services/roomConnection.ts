@@ -38,6 +38,10 @@ export type RoomEvent =
   | { type: 'join_requested'; request: JoinRequest }
   | { type: 'join_request_removed'; requestId: string }
   | { type: 'join_approved' }
+  /** Getting back in needs the host's approval again. */
+  | { type: 'join_pending' }
+  /** The connection could not get into the room and has given up. */
+  | { type: 'join_failed'; code: 'room_private' | 'room_full' | 'room_not_found' | 'network' }
   | { type: 'join_declined' }
   | { type: 'kicked'; reason?: string }
   | { type: 'banned'; reason?: string }
@@ -46,9 +50,27 @@ export type RoomEvent =
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
-/** One live connection to one room. WBS-14.3 implements this over a WebSocket. */
+/** What a server can do in a room; screens hide the rest. */
+export interface RoomFeatures {
+  whisper: boolean;
+  /** Kick and ban. */
+  moderation: boolean;
+  /** Whether the playback position is known, so there is a progress bar and listens count. */
+  position: boolean;
+}
+
+export const ALL_ROOM_FEATURES: RoomFeatures = {
+  whisper: true,
+  moderation: true,
+  position: true,
+};
+
+/** One live connection to one room. */
 export interface RoomConnection {
-  connect(roomId: string): void;
+  /** Everything when absent. */
+  features?: RoomFeatures;
+  /** The invite is kept, to get back into a private room after a long drop. */
+  connect(roomId: string, inviteToken?: string): void;
   send(command: RoomCommand): void;
   onEvent(listener: (event: RoomEvent) => void): () => void;
   onStatus(listener: (status: ConnectionStatus) => void): () => void;

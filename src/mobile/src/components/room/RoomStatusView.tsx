@@ -15,6 +15,7 @@ const MESSAGES: Partial<Record<RoomStatus, string>> = {
 const ERROR_MESSAGES: Record<RoomJoinErrorCode, string> = {
   room_private: 'This room is private. Ask the host for an invite link.',
   room_not_found: 'This room no longer exists.',
+  room_full: 'This room is full.',
   network: 'Could not join the room.',
 };
 

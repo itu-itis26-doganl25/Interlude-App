@@ -14,7 +14,7 @@ import { usePlayer } from '@/providers/PlayerProvider';
 export default function PlayerScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { currentSong, positionMs, seek } = usePlayer();
+  const { currentSong, positionMs, seek, error } = usePlayer();
   const { isLiked, toggleLike } = useLibrary();
   const [showQueue, setShowQueue] = useState(false);
 
@@ -83,6 +83,12 @@ export default function PlayerScreen() {
             />
           </Pressable>
         </View>
+
+        {error !== null && (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
 
         <SeekBar positionMs={positionMs} durationMs={currentSong.durationMs} onSeek={seek} />
         <PlayerControls />
@@ -159,6 +165,7 @@ const styles = StyleSheet.create({
   titles: { flex: 1 },
   title: { ...typography.title, color: colors.textPrimary },
   artist: { ...typography.subtitle, fontWeight: '400', color: colors.textSecondary, marginTop: 2 },
+  error: { ...typography.body, color: colors.danger },
   actions: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: spacing.sm },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyText: { ...typography.body, color: colors.textSecondary },

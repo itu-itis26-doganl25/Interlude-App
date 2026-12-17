@@ -15,10 +15,14 @@ export function SongRow({ song, onPress }: { song: Song; onPress?: (s: Song) => 
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={1}>{song.title}</Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {song.artistName} · {formatCount(song.playCount)} plays
+          {song.playCount === undefined
+            ? song.artistName
+            : `${song.artistName} · ${formatCount(song.playCount)} plays`}
         </Text>
       </View>
-      <Text style={styles.duration}>{formatDuration(song.durationMs)}</Text>
+      {song.durationMs > 0 && (
+        <Text style={styles.duration}>{formatDuration(song.durationMs)}</Text>
+      )}
     </Pressable>
   );
 }

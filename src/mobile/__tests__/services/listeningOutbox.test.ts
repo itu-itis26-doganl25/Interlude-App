@@ -1,6 +1,6 @@
-import { listeningOutbox, listeningService } from '@/services';
+import { apiClient, listeningOutbox, listeningService } from '@/services';
 import { createListeningOutbox, ListeningRejectedError } from '@/services/listeningOutbox';
-import { mockListeningService, type ListeningReport } from '@/services/listeningService';
+import type { ListeningReport } from '@/services/listeningService';
 import { deferred } from '../helpers/deferred';
 import { createMemoryStorage, type MemoryStorage } from '../helpers/memoryStorage';
 
@@ -190,9 +190,15 @@ describe('listening outbox: signing out', () => {
 describe('the app listening service', () => {
   it('reports through the shared outbox', async () => {
     await listeningOutbox.start();
-    const spy = jest.spyOn(mockListeningService, 'report').mockResolvedValue(undefined);
-    await listeningService.report(listen());
-    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ eventId: expect.stringMatching(UUID) }));
+    const spy = jest.spyOn(apiClient, 'request').mockResolvedValue(undefined);
+    await listeningService.report(listen('11'));
+    await listeningService.reportStart(listen('11'));
+
+    const bodies = spy.mock.calls.map(([, options]) => options?.body);
+    expect(bodies).toEqual([
+      expect.objectContaining({ client_event_id: expect.stringMatching(UUID), event_type: 'skip' }),
+      expect.objectContaining({ event_type: 'play', position_seconds: 0 }),
+    ]);
     spy.mockRestore();
   });
 });

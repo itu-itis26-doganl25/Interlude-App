@@ -12,7 +12,7 @@ jest.mock('@/services', () => ({
 }));
 
 const svc = userService as jest.Mocked<typeof userService>;
-const ALL_ON: PrivacySettings = { showListeningNow: true, showRecentlyPlayed: true };
+const ALL_ON: PrivacySettings = { showListeningNow: true };
 const LOAD_ERROR = 'Could not load your privacy settings. Please try again.';
 const SAVE_ERROR = 'Could not save this setting. Please try again.';
 
@@ -32,7 +32,6 @@ describe('SettingsScreen', () => {
   it('shows the privacy and playback switches with their explanations', async () => {
     await render(<SettingsScreen />);
     expect(await screen.findByRole('switch', { name: 'Show Listening now' })).toBeChecked();
-    expect(toggle('Show Recently played')).toBeChecked();
     expect(toggle('Autoplay')).toBeChecked();
     expect(screen.getByText('Privacy')).toBeOnTheScreen();
     expect(screen.getByText('Playback')).toBeOnTheScreen();
@@ -41,27 +40,20 @@ describe('SettingsScreen', () => {
         'Friends see the song you are playing, and can join if you are in a public room.',
       ),
     ).toBeOnTheScreen();
-    expect(
-      screen.getByText('Others see your recently played songs on your profile.'),
-    ).toBeOnTheScreen();
     expect(screen.getByText('Keep playing similar songs when your queue ends')).toBeOnTheScreen();
   });
 
   it('shows the values the server has', async () => {
-    svc.getPrivacySettings.mockResolvedValue({ ...ALL_ON, showRecentlyPlayed: false });
+    svc.getPrivacySettings.mockResolvedValue({ showListeningNow: false });
     await render(<SettingsScreen />);
-    expect(await screen.findByRole('switch', { name: 'Show Recently played' })).not.toBeChecked();
-    expect(toggle('Show Listening now')).toBeChecked();
+    expect(await screen.findByRole('switch', { name: 'Show Listening now' })).not.toBeChecked();
   });
 
-  it.each([
-    ['Show Listening now', 'showListeningNow'],
-    ['Show Recently played', 'showRecentlyPlayed'],
-  ])('saves "%s" on its own', async (name, key) => {
+  it('saves "Show Listening now"', async () => {
     await render(<SettingsScreen />);
-    await fireEvent.press(await screen.findByRole('switch', { name }));
-    expect(svc.updatePrivacySettings).toHaveBeenCalledWith({ [key]: false });
-    expect(toggle(name)).not.toBeChecked();
+    await fireEvent.press(await screen.findByRole('switch', { name: 'Show Listening now' }));
+    expect(svc.updatePrivacySettings).toHaveBeenCalledWith({ showListeningNow: false });
+    expect(toggle('Show Listening now')).not.toBeChecked();
     expect(player.setAutoplay).not.toHaveBeenCalled();
   });
 
@@ -92,7 +84,6 @@ describe('SettingsScreen', () => {
     svc.getPrivacySettings.mockReturnValue(new Promise(() => {}));
     await render(<SettingsScreen />);
     expect(queryToggle('Show Listening now')).toBeNull();
-    expect(queryToggle('Show Recently played')).toBeNull();
     expect(toggle('Autoplay')).toBeOnTheScreen();
   });
 

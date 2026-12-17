@@ -21,7 +21,7 @@ export const mockRecommendationService: RecommendationService = {
     const blocked = new Set([seedSongId, ...excludeSongIds]);
     return songs
       .filter((song) => !blocked.has(song.id))
-      .sort((a, b) => b.playCount - a.playCount)
+      .sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0))
       .slice(0, limit);
   },
 };

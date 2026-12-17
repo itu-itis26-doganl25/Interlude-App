@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Linking,
   Pressable,
@@ -16,12 +15,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlbumRow } from '@/components/AlbumRow';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SongRow } from '@/components/SongRow';
+import { DeleteAccountDialog } from '@/components/profile/DeleteAccountDialog';
 import { ListeningNow } from '@/components/profile/ListeningNow';
 import { useRecentSongs } from '@/hooks/use-recent-songs';
 import { StatItem } from '@/components/profile/StatItem';
 import { StudioSummaryCard } from '@/components/profile/StudioSummaryCard';
+import { Artwork } from '@/components/ui/Artwork';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { MediaRow } from '@/components/ui/MediaRow';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -43,26 +45,7 @@ export function ProfileView({ userId, withTopInset }: Props) {
   const isSelf = me?.id === userId;
   const { play } = usePlayer();
   const ownRecentSongs = useRecentSongs(isSelf);
-
-  const confirmDelete = () =>
-  Alert.alert(
-    'Delete account?',
-    'This will permanently delete your account and all your data. This cannot be undone.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteAccount();
-          } catch {
-            Alert.alert('Something went wrong', 'Your account could not be deleted. Please try again.');
-          }
-        },
-      },
-    ],
-  );
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (loading && !profile) {
     return (
@@ -135,7 +118,6 @@ export function ProfileView({ userId, withTopInset }: Props) {
             label="Following"
             onPress={() => openConnections('following')}
           />
-          <StatItem value={formatCount(profile.totalPlays)} label={isMusician ? 'Plays' : 'Listens'} />
           {isSelf && (
             <Pressable
               onPress={() => router.push('/user-search')}
@@ -207,6 +189,21 @@ export function ProfileView({ userId, withTopInset }: Props) {
         </View>
       )}
 
+      {profile.playlists.length > 0 && (
+        <View>
+          <SectionHeader title="Playlists" />
+          {profile.playlists.map((playlist) => (
+            <MediaRow
+              key={playlist.id}
+              title={playlist.name}
+              subtitle={`${playlist.songCount} ${playlist.songCount === 1 ? 'song' : 'songs'}`}
+              leading={<Artwork uri={playlist.coverUrl} seed={playlist.id} size={48} />}
+              onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: playlist.id } })}
+            />
+          ))}
+        </View>
+      )}
+
       {/* Son dinlenenler ve takip edilen sanatçılar */}
       {recentSongs.length > 0 && (
         <View>
@@ -245,7 +242,17 @@ export function ProfileView({ userId, withTopInset }: Props) {
       {isSelf && (
         <View style={styles.padded}>
           <Button title="Log out" variant="secondary" onPress={logout} />
-          <Button title="Delete account" variant="danger" onPress={confirmDelete} />
+          <Button
+            title="Delete account"
+            variant="danger"
+            onPress={() => setConfirmingDelete(true)}
+          />
+          {confirmingDelete && (
+            <DeleteAccountDialog
+              onClose={() => setConfirmingDelete(false)}
+              onConfirm={deleteAccount}
+            />
+          )}
         </View>
       )}
     </ScrollView>

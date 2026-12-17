@@ -5,7 +5,7 @@ import { colors, spacing, typography } from '@/constants/theme';
 import type { Album } from '@/types/models';
 
 export function AlbumRow({ album, onPress }: { album: Album; onPress?: (a: Album) => void }) {
-  const year = new Date(album.releaseDate).getFullYear();
+  const year = album.releaseDate ? new Date(album.releaseDate).getFullYear() : null;
   return (
     <Pressable
       onPress={() => onPress?.(album)}
@@ -15,7 +15,13 @@ export function AlbumRow({ album, onPress }: { album: Album; onPress?: (a: Album
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={1}>{album.title}</Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {album.artistName} · {year} · {album.songIds.length} {album.songIds.length === 1 ? 'track' : 'tracks'}
+          {[
+            album.artistName,
+            year,
+            `${album.trackCount} ${album.trackCount === 1 ? 'track' : 'tracks'}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
       </View>
     </Pressable>

@@ -10,7 +10,8 @@ interface Props {
   members: RoomMember[];
   hostId: string;
   userId: string;
-  onPressUser: (user: RoomUser) => void;
+  /** Absent when there is nothing to do with a person. */
+  onPressUser?: (user: RoomUser) => void;
   onClose: () => void;
   /** Only the host can invite. */
   onInvite?: () => void;
@@ -57,7 +58,7 @@ export function ListenersSheet({
             </>
           );
 
-          return isSelf ? (
+          return isSelf || !onPressUser ? (
             <View key={user.id} style={styles.row}>
               {content}
             </View>

@@ -37,6 +37,7 @@ export const makeAlbum = (o: Partial<Album> = {}): Album => ({
   coverUrl: null,
   releaseDate: '2026-10-20',
   songIds: ['s1', 's4'],
+  trackCount: 2,
   ...o,
 });
 
@@ -59,12 +60,12 @@ export const makeProfile = (o: Partial<UserProfile> = {}): UserProfile => ({
   links: [],
   followerCount: 42,
   followingCount: 18,
-  totalPlays: 3410,
   isFollowing: false,
   recentlyPlayed: [],
   followedArtists: [],
   popularSongs: [],
   albums: [],
+  playlists: [],
   studioSummary: null,
   nowPlaying: null,
   ...o,
@@ -81,6 +82,7 @@ export const makeAnalytics =(o: Partial<StudioAnalytics> = {}): StudioAnalytics 
   totalPlays: { value: 3000, previous: 2500 },
   totalLikes: { value: 420, previous: 380 },
   uniqueListeners: { value: 1400, previous: 1300 },
+  roomPlays: { value: 540, previous: 500 },
   newFollowers: { value: 36, previous: 40 },
   completionRate: { value: 68, previous: 64 },
   playsOverTime: [
@@ -89,12 +91,6 @@ export const makeAnalytics =(o: Partial<StudioAnalytics> = {}): StudioAnalytics 
   ],
   topSongs: [{ song: makeSong(), plays: 500 }],
   albumPerformance: [{ album: makeAlbum(), plays: 800 }],
-  roomActivity: {
-    totalRoomPlays: 540,
-    roomCount: 3,
-    topSongs: [{ song: makeSong({ id: 's2', title: 'Glass Horizon' }), plays: 90 }],
-  },
-  listenerCountries: [{ country: 'Turkey', listeners: 640, share: 0.46 }],
   ...o,
 });
 
@@ -113,6 +109,7 @@ export const makeLibrary = (o: Partial<Library> = {}): Library => ({
   savedAlbums: [makeAlbum()],
   followedArtists: [makeUser({ id: 'a1', displayName: 'Nova Wave', role: 'musician' })],
   playlists: [makePlaylist()],
+  savedPlaylists: [],
   ...o,
 });
 

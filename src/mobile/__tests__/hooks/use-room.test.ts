@@ -23,7 +23,7 @@ jest.mock('@/providers/PlayerProvider');
 jest.mock('@/services', () => ({
   ...jest.requireActual('@/services'),
   roomService: { join: jest.fn(), getMessages: jest.fn(), getInviteLink: jest.fn() },
-  listeningService: { report: jest.fn() },
+  listeningService: { report: jest.fn(), reportStart: jest.fn() },
   createRoomConnection: jest.fn(),
 }));
 
@@ -44,6 +44,7 @@ beforeEach(() => {
   svc.getMessages.mockReset().mockResolvedValue([]);
   svc.getInviteLink.mockReset().mockResolvedValue('interlude://room/r1');
   listening.report.mockReset().mockResolvedValue(undefined);
+  listening.reportStart.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => jest.useRealTimers());
@@ -102,8 +103,21 @@ describe('useRoom: joining', () => {
     await act(async () => {
       d.resolve({ status: 'joined' });
     });
-    expect(connection.connect).toHaveBeenCalledWith('r1');
+    expect(connection.connect).toHaveBeenCalledWith('r1', 'tok');
     expect(result.current.status).toBe('connecting');
+  });
+
+  it('waits for approval again when the connection asks for it', async () => {
+    const hook = await goLive();
+    await emit(hook.connection, { type: 'join_pending' });
+    expect(hook.result.current.status).toBe('pending_approval');
+  });
+
+  it('shows why the connection could not get in', async () => {
+    const hook = await goLive();
+    await emit(hook.connection, { type: 'join_failed', code: 'room_full' });
+    expect(hook.result.current.status).toBe('error');
+    expect(hook.result.current.errorCode).toBe('room_full');
   });
 
   it('goes live with the snapshot', async () => {
@@ -151,7 +165,7 @@ describe('useRoom: joining', () => {
     svc.join.mockResolvedValue({ status: 'pending', requestId: 'j1' });
     const { result, connection } = await mount('tok');
     await waitFor(() => expect(result.current.status).toBe('pending_approval'));
-    expect(connection.connect).toHaveBeenCalledWith('r1');
+    expect(connection.connect).toHaveBeenCalledWith('r1', 'tok');
     await setStatus(connection, 'open');
     expect(result.current.status).toBe('pending_approval');
     await emit(connection, { type: 'join_approved' });
@@ -575,6 +589,26 @@ describe('useRoom: listening reports', () => {
   });
 
   const leave = (hook: Hook) => run(() => hook.result.current.leave());
+
+  it('reports the start of a listen once', async () => {
+    const hook = await goLive();
+    await wait(5000);
+    await leave(hook);
+    expect(listening.reportStart.mock.calls).toEqual([
+      [{ songId: 's1', roomId: 'r1', startedAt: START.toISOString() }],
+    ]);
+  });
+
+  it('neither counts nor advances a song that cannot be heard', async () => {
+    const hook = await goLive(
+      makeRoomState({ playback: makePlayback({ positionMs: 1000, audible: false }) }),
+    );
+    await wait(10_000);
+    expect(hook.result.current.positionMs).toBe(1000);
+    await leave(hook);
+    expect(listening.reportStart).not.toHaveBeenCalled();
+    expect(listening.report).not.toHaveBeenCalled();
+  });
 
   it('reports the heard time, not the song position', async () => {
     const hook = await goLive(

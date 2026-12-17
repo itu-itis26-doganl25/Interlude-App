@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { MediaRow } from '@/components/ui/MediaRow';
 import { colors, spacing, typography } from '@/constants/theme';
 import { usePlaylistSongs } from '@/hooks/use-playlist-songs';
+import { PLAYLIST_NOT_FOUND, useSharedPlaylist } from '@/hooks/use-shared-playlist';
 import { useLibrary } from '@/providers/LibraryProvider';
 import { usePlayer } from '@/providers/PlayerProvider';
 import type { Playlist, Song } from '@/types/models';
@@ -20,31 +21,35 @@ const SAVE_ERROR = 'Could not update this playlist. Please try again.';
 export default function PlaylistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { library, loading, error, retry } = useLibrary();
-  const playlist = library?.playlists.find((item) => item.id === id);
+  const own = library?.playlists.find((item) => item.id === id);
+  // Asked for only once the library says it is not the user's own.
+  const shared = useSharedPlaylist(library && !own ? id : null);
+  const playlist = own ?? shared.playlist;
 
   if (!playlist) {
+    const message = library ? shared.error : loading ? null : error;
+    const again = library ? (message === PLAYLIST_NOT_FOUND ? null : shared.retry) : retry;
     return (
       <View style={styles.center}>
-        {!library && loading ? (
-          <ActivityIndicator color={colors.primary} />
-        ) : (
+        {message ? (
           <>
-            <Text style={styles.message}>
-              {library ? 'This playlist could not be found.' : error}
-            </Text>
-            {!library ? <Button title="Try again" variant="secondary" onPress={retry} /> : null}
+            <Text style={styles.message}>{message}</Text>
+            {again ? <Button title="Try again" variant="secondary" onPress={again} /> : null}
           </>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
         )}
       </View>
     );
   }
 
-  return <PlaylistView playlist={playlist} />;
+  return <PlaylistView playlist={playlist} editable={!!own} />;
 }
 
-function PlaylistView({ playlist }: { playlist: Playlist }) {
+function PlaylistView({ playlist, editable }: { playlist: Playlist; editable: boolean }) {
   const { play } = usePlayer();
-  const { addToPlaylist, removeFromPlaylist } = useLibrary();
+  const { addToPlaylist, removeFromPlaylist, isPlaylistSaved, togglePlaylistSaved } =
+    useLibrary();
   const { songs, loading, error, retry, remember } = usePlaylistSongs(playlist.songIds);
   const [searching, setSearching] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -70,6 +75,7 @@ function PlaylistView({ playlist }: { playlist: Playlist }) {
       <Artwork uri={playlist.coverUrl} seed={playlist.id} size={COVER_SIZE} />
       <Text style={styles.title}>{playlist.name}</Text>
       <Text style={styles.meta}>
+        {!editable && playlist.ownerName ? `${playlist.ownerName} · ` : ''}
         {count} {count === 1 ? 'song' : 'songs'}
       </Text>
       <View style={styles.actions}>
@@ -79,15 +85,24 @@ function PlaylistView({ playlist }: { playlist: Playlist }) {
           onPress={() => play(songs[0], songs)}
           style={styles.action}
         />
-        <Button
-          title="Add songs"
-          variant="secondary"
-          onPress={() => {
-            setSaveError(null);
-            setSearching(true);
-          }}
-          style={styles.action}
-        />
+        {editable ? (
+          <Button
+            title="Add songs"
+            variant="secondary"
+            onPress={() => {
+              setSaveError(null);
+              setSearching(true);
+            }}
+            style={styles.action}
+          />
+        ) : (
+          <Button
+            title={isPlaylistSaved(playlist.id) ? 'Remove from library' : 'Save to library'}
+            variant="secondary"
+            onPress={() => void togglePlaylistSaved(playlist)}
+            style={styles.action}
+          />
+        )}
       </View>
       {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
     </View>
@@ -126,15 +141,17 @@ function PlaylistView({ playlist }: { playlist: Playlist }) {
               />
             </View>
             {/* Beside the row, not inside it, so screen readers can reach it. */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${item.title} from playlist`}
-              hitSlop={8}
-              onPress={() => remove(item.id)}
-              style={styles.remove}
-            >
-              <Ionicons name="remove-circle-outline" size={22} color={colors.textMuted} />
-            </Pressable>
+            {editable ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${item.title} from playlist`}
+                hitSlop={8}
+                onPress={() => remove(item.id)}
+                style={styles.remove}
+              >
+                <Ionicons name="remove-circle-outline" size={22} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
           </View>
         )}
       />

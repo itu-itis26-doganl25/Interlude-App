@@ -33,7 +33,7 @@ export function RoomCard({
 
       {room.currentSong && (
         <Text style={styles.nowPlaying} numberOfLines={1}>
-          ♪ {room.currentSong.title} — {room.currentSong.artistName}
+          {['♪ ' + room.currentSong.title, room.currentSong.artistName].filter(Boolean).join(' — ')}
         </Text>
       )}
     </Pressable>

@@ -8,7 +8,12 @@ import {
   roomService,
   type RoomErrorCode,
 } from '@/services';
-import type { ConnectionStatus, RoomConnection, RoomEvent } from '@/services/roomConnection';
+import {
+  ALL_ROOM_FEATURES,
+  type ConnectionStatus,
+  type RoomConnection,
+  type RoomEvent,
+} from '@/services/roomConnection';
 import type {
   JoinRequest,
   Room,
@@ -29,7 +34,7 @@ export type RoomStatus =
   | 'ended'
   | 'error';
 
-export type RoomJoinErrorCode = 'room_private' | 'room_not_found' | 'network';
+export type RoomJoinErrorCode = 'room_private' | 'room_not_found' | 'room_full' | 'network';
 
 interface RoomViewState {
   status: RoomStatus;
@@ -65,7 +70,7 @@ const END_TOLERANCE_MS = 2000;
 /** `offsetMs` is how far the server clock is ahead of the device clock. */
 function positionOf(playback: RoomPlayback | null, offsetMs: number): number {
   if (!playback?.song) return 0;
-  const position = playback.isPlaying
+  const position = playback.isPlaying && playback.audible !== false
     ? playback.positionMs + Date.now() + offsetMs - Date.parse(playback.updatedAt)
     : playback.positionMs;
   return Math.min(Math.max(position, 0), playback.song.durationMs);
@@ -122,6 +127,14 @@ function createListenTracker(roomId: string) {
     }
     if (!listen) {
       listen = { song, startedAt: new Date().toISOString(), heardMs: 0, resumedAt: Date.now() };
+      const { startedAt } = listen;
+      try {
+        void Promise.resolve(
+          listeningService.reportStart({ songId: song.id, roomId, startedAt }),
+        ).catch(() => {});
+      } catch {
+        // Reporting must never disturb the room.
+      }
     } else if (listen.resumedAt === null) {
       listen.resumedAt = Date.now();
     }
@@ -141,6 +154,7 @@ export function useRoom(
 
   const [connection] = useState(() => options?.connection ?? createRoomConnection());
   const [state, setState] = useState<RoomViewState>(INITIAL_STATE);
+  const features = connection.features ?? ALL_ROOM_FEATURES;
   const [positionMs, setPositionMs] = useState(0);
   const [attempt, setAttempt] = useState(0);
 
@@ -177,7 +191,10 @@ export function useRoom(
 
     const syncListen = () => {
       const { status, playback } = stateRef.current;
-      tracker.hear(status === 'live' && playback?.isPlaying ? playback.song : null);
+      // Without a position nothing is heard here, so nothing is counted.
+      const audible =
+        features.position && status === 'live' && playback?.isPlaying && playback.audible !== false;
+      tracker.hear(audible ? playback.song : null);
     };
 
     const applyPlayback = (next: RoomPlayback, patch: Partial<RoomViewState> = {}) => {
@@ -317,6 +334,13 @@ export function useRoom(
         case 'join_approved':
           if (current.status === 'pending_approval') apply({ status: 'connecting' });
           return;
+        case 'join_pending':
+          apply({ status: 'pending_approval' });
+          return;
+        case 'join_failed':
+          apply({ errorCode: event.code });
+          end('error');
+          return;
         case 'join_declined':
           end('declined');
           return;
@@ -357,7 +381,8 @@ export function useRoom(
       (result) => {
         if (finished) return;
         if (result.status === 'pending') apply({ status: 'pending_approval' });
-        connection.connect(roomId);
+        if (inviteToken) connection.connect(roomId, inviteToken);
+        else connection.connect(roomId);
       },
       (error: unknown) => {
         if (finished) return;
@@ -368,7 +393,10 @@ export function useRoom(
         }
         apply({
           status: 'error',
-          errorCode: code === 'room_private' || code === 'room_not_found' ? code : 'network',
+          errorCode:
+            code === 'room_private' || code === 'room_not_found' || code === 'room_full'
+              ? code
+              : 'network',
         });
       },
     );
@@ -379,7 +407,7 @@ export function useRoom(
       offEvent();
       offStatus();
     };
-  }, [roomId, inviteToken, attempt, connection, apply]);
+  }, [roomId, inviteToken, attempt, connection, apply, features]);
 
   const actions = useMemo(() => {
     const isLive = () => !!sessionRef.current?.isOpen() && stateRef.current.status === 'live';
@@ -458,6 +486,7 @@ export function useRoom(
 
   return {
     ...state,
+    features,
     positionMs,
     isHost: !!state.room && state.room.hostId === userId,
     ...actions,

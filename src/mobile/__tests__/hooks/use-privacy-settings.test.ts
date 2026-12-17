@@ -11,7 +11,7 @@ jest.mock('@/services', () => ({
 const svc = userService as jest.Mocked<typeof userService>;
 const LOAD_ERROR = 'Could not load your privacy settings. Please try again.';
 const SAVE_ERROR = 'Could not save this setting. Please try again.';
-const ALL_ON: PrivacySettings = { showListeningNow: true, showRecentlyPlayed: true };
+const ALL_ON: PrivacySettings = { showListeningNow: true };
 const privacy = (patch: Partial<PrivacySettings> = {}): PrivacySettings => ({
   ...ALL_ON,
   ...patch,
@@ -40,9 +40,9 @@ describe('usePrivacySettings: loading', () => {
     const { result } = await mount();
     expect(result.current.loading).toBe(true);
     expect(result.current.settings).toBeNull();
-    await act(async () => request.resolve(privacy({ showRecentlyPlayed: false })));
+    await act(async () => request.resolve(privacy({ showListeningNow: false })));
     expect(result.current.loading).toBe(false);
-    expect(result.current.settings).toEqual(privacy({ showRecentlyPlayed: false }));
+    expect(result.current.settings).toEqual(privacy({ showListeningNow: false }));
     expect(result.current.error).toBeNull();
     expect(result.current.saveError).toBeNull();
   });
@@ -80,7 +80,7 @@ describe('usePrivacySettings: saving', () => {
   it('goes back and reports the error when saving fails', async () => {
     svc.updatePrivacySettings.mockRejectedValueOnce(new Error('x'));
     const { result } = await mount();
-    await run(() => result.current.setSetting('showRecentlyPlayed', false));
+    await run(() => result.current.setSetting('showListeningNow', false));
     expect(result.current.settings).toEqual(ALL_ON);
     expect(result.current.saveError).toBe(SAVE_ERROR);
   });
@@ -88,13 +88,13 @@ describe('usePrivacySettings: saving', () => {
   it('clears the save error on the next change', async () => {
     svc.updatePrivacySettings.mockRejectedValueOnce(new Error('x'));
     const { result } = await mount();
-    await run(() => result.current.setSetting('showRecentlyPlayed', false));
-    await run(() => result.current.setSetting('showRecentlyPlayed', false));
+    await run(() => result.current.setSetting('showListeningNow', false));
+    await run(() => result.current.setSetting('showListeningNow', false));
     expect(result.current.saveError).toBeNull();
-    expect(result.current.settings).toEqual(privacy({ showRecentlyPlayed: false }));
+    expect(result.current.settings).toEqual(privacy({ showListeningNow: false }));
   });
 
-  it('sends changes one at a time and keeps the newer choices on screen', async () => {
+  it('sends changes one at a time and keeps the newer choice on screen', async () => {
     const first = deferred<PrivacySettings>();
     const second = deferred<PrivacySettings>();
     svc.updatePrivacySettings
@@ -103,18 +103,17 @@ describe('usePrivacySettings: saving', () => {
     const { result } = await mount();
 
     await run(() => result.current.setSetting('showListeningNow', false));
-    await run(() => result.current.setSetting('showRecentlyPlayed', false));
+    await run(() => result.current.setSetting('showListeningNow', true));
     expect(svc.updatePrivacySettings).toHaveBeenCalledTimes(1);
 
     // The first answer does not know about the second change yet.
     await act(async () => first.resolve(privacy({ showListeningNow: false })));
-    const both = { showListeningNow: false, showRecentlyPlayed: false };
-    expect(result.current.settings).toEqual(both);
+    expect(result.current.settings).toEqual(ALL_ON);
     expect(svc.updatePrivacySettings).toHaveBeenCalledTimes(2);
-    expect(svc.updatePrivacySettings).toHaveBeenLastCalledWith({ showRecentlyPlayed: false });
+    expect(svc.updatePrivacySettings).toHaveBeenLastCalledWith({ showListeningNow: true });
 
-    await act(async () => second.resolve(both));
-    expect(result.current.settings).toEqual(both);
+    await act(async () => second.resolve(ALL_ON));
+    expect(result.current.settings).toEqual(ALL_ON);
   });
 
   it('does not undo a newer choice when an older save fails', async () => {
@@ -150,12 +149,12 @@ describe('usePrivacySettings: saving', () => {
     svc.updatePrivacySettings.mockReturnValueOnce(first.promise);
     const { result } = await mount();
     // The server keeps the first setting on, because that save fails.
-    svc.updatePrivacySettings.mockResolvedValueOnce(privacy({ showRecentlyPlayed: false }));
+    svc.updatePrivacySettings.mockResolvedValueOnce(privacy({ showListeningNow: false }));
 
     await run(() => result.current.setSetting('showListeningNow', false));
-    await run(() => result.current.setSetting('showRecentlyPlayed', false));
+    await run(() => result.current.setSetting('showListeningNow', false));
     await act(async () => first.reject(new Error('x')));
 
-    expect(result.current.settings).toEqual(privacy({ showRecentlyPlayed: false }));
+    expect(result.current.settings).toEqual(privacy({ showListeningNow: false }));
   });
 });
