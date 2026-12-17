@@ -1,6 +1,7 @@
 import { createHttpClient } from '@/services/api/httpClient';
 import { createApiRoomService } from '@/services/api/roomApi';
 import { createFakeFetch } from '../../helpers/fakeFetch';
+import { makeSong } from '../../helpers/fixtures';
 import { createMemoryTokenStore } from '../../helpers/memoryTokenStore';
 
 const base = 'https://api.test/api/';
@@ -25,7 +26,8 @@ function setup() {
     fetch: server.fetch,
   });
   const people = { card: jest.fn(async () => ({ displayName: 'Nova Wave', avatarUrl: null })) };
-  const rooms = createApiRoomService(http, people);
+  const getSongs = jest.fn(async (ids: string[]) => ids.map((id) => makeSong({ id })));
+  const rooms = createApiRoomService(http, people, getSongs);
   const requests = () => server.calls.map((c) => `${c.method} ${c.url.replace(base, '')}`);
   return { server, rooms, requests };
 }
@@ -112,5 +114,25 @@ describe('apiRoomService', () => {
     const { server, rooms } = setup();
     await expect(rooms.join('r1')).rejects.toMatchObject({ code: 'room_not_found' });
     expect(server.calls).toHaveLength(0);
+  });
+
+  it('completes the songs of older requests', async () => {
+    const { server, rooms } = setup();
+    server.json(200, {
+      results: [
+        {
+          id: 3,
+          kind: 'request',
+          author: { id: 3, username: 'nova' },
+          text: '',
+          song: { id: 12, title: 'y' },
+          request_status: 'queued',
+          created_at: '2026-12-16T12:00:00Z',
+        },
+      ],
+      next_before: null,
+    });
+    const [message] = await rooms.getMessages('4');
+    expect(message.song).toMatchObject({ id: '12', artistName: makeSong().artistName });
   });
 });

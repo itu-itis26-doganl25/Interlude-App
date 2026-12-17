@@ -44,6 +44,18 @@ export const toBareSong = (dto: {
   audioUrl: '',
 });
 
+export type GetSongs = (ids: string[]) => Promise<Song[]>;
+
+/** Fills in artists and covers, which rooms do not send; kept bare if that fails. */
+export async function withSongDetails(
+  songs: Parameters<typeof toBareSong>[0][],
+  getSongs: GetSongs,
+): Promise<Song[]> {
+  if (songs.length === 0) return [];
+  const found = await getSongs(songs.map((song) => toId(song.id))).catch(() => [] as Song[]);
+  return songs.map((song) => found.find((s) => s.id === toId(song.id)) ?? toBareSong(song));
+}
+
 export const toRoomUser = async (person: PersonRef, people: People): Promise<RoomUser> => ({
   id: toId(person.id),
   ...(await people.card(person)),
@@ -61,7 +73,11 @@ export const toRoomPage = async (dto: RoomPageDto, people: People): Promise<Room
   createdAt: dto.created_at,
 });
 
-export const toMessage = async (dto: MessageDto, people: People): Promise<RoomMessage> => {
+export const toMessage = async (
+  dto: MessageDto,
+  people: People,
+  getSongs: GetSongs,
+): Promise<RoomMessage> => {
   const kind =
     dto.kind === 'request' || dto.kind === 'system' || dto.kind === 'whisper' ? dto.kind : 'chat';
   return {
@@ -70,7 +86,7 @@ export const toMessage = async (dto: MessageDto, people: People): Promise<RoomMe
     author: dto.author && (await toRoomUser(dto.author, people)),
     text: dto.text,
     ...(dto.recipient && { to: await toRoomUser(dto.recipient, people) }),
-    ...(dto.song && { song: toBareSong(dto.song) }),
+    ...(dto.song && { song: (await withSongDetails([dto.song], getSongs))[0] }),
     ...(dto.request_status && { requestStatus: dto.request_status }),
     sentAt: dto.created_at,
   };

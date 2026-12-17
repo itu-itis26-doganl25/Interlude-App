@@ -107,7 +107,9 @@ export const listeningService: ListeningService = {
 
 export * from './roomService';
 
-export const roomService: RoomService = createApiRoomService(apiClient, artistNames);
+export const roomService: RoomService = createApiRoomService(apiClient, artistNames, (ids) =>
+  musicService.getSongs(ids),
+);
 
 export * from './roomConnection';
 

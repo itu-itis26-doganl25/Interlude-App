@@ -24,6 +24,7 @@ import {
   toRoomUser,
   type MessageDto,
   type RoomPageDto,
+  withSongDetails,
 } from './roomAdapters';
 
 /** Keeps proxies from closing a quiet socket. */
@@ -131,10 +132,8 @@ export function createSocketRoomConnection({
     pingTimer = null;
   };
 
-  const withDetails = async (songs: SongDto[]): Promise<Song[]> => {
-    const found = await getSongs(songs.map((song) => toId(song.id))).catch(() => [] as Song[]);
-    return songs.map((song) => found.find((s) => s.id === toId(song.id)) ?? toBareSong(song));
-  };
+  const withDetails = (songs: SongDto[]) => withSongDetails(songs, getSongs);
+  const readMessage = (dto: MessageDto) => toMessage(dto, people, getSongs);
 
   const playbackNow = (positionMs: number): RoomPlayback => {
     const now = new Date().toISOString();
@@ -204,7 +203,7 @@ export function createSocketRoomConnection({
               requestedAt: r.created_at,
             })),
           ),
-          Promise.all((dto.pending_song_requests ?? []).map((m) => toMessage(m, people))),
+          Promise.all((dto.pending_song_requests ?? []).map(readMessage)),
         ]);
         hostId = room.hostId;
         // Only the host is told who is waiting.
@@ -223,7 +222,7 @@ export function createSocketRoomConnection({
         return;
       }
       case 'chat.message': {
-        const message = await toMessage(payload.message, people);
+        const message = await readMessage(payload.message);
         emitLive({ type: 'message', message });
         const song = message.song;
         if (message.kind === 'request' && message.author?.id === hostId && song) {
@@ -234,7 +233,7 @@ export function createSocketRoomConnection({
         return;
       }
       case 'song_request.updated':
-        emitLive({ type: 'message_updated', message: await toMessage(payload.message, people) });
+        emitLive({ type: 'message_updated', message: await readMessage(payload.message) });
         return;
       case 'queue.changed': {
         const queue = await withDetails(payload.queue.map((item: { song: SongDto }) => item.song));

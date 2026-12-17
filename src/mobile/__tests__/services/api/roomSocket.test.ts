@@ -286,4 +286,16 @@ describe('room socket', () => {
     await t.receive('participant.left', { user: user(2), reason: 'kicked' });
     expect(t.events.map((e) => e.type)).toEqual(['snapshot', 'member_left']);
   });
+
+  it('completes the song of a request', async () => {
+    const t = setup();
+    await t.connect();
+    await t.receive('chat.message', {
+      message: chat({ kind: 'request', song: { id: 12, title: 'y' }, request_status: 'pending' }),
+    });
+
+    expect(t.events.at(-1)).toMatchObject({
+      message: { song: { id: '12', title: 'Song 12', artistName: makeSong().artistName } },
+    });
+  });
 });

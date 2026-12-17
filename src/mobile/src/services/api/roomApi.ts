@@ -5,7 +5,13 @@ import type { People } from './artistNames';
 import { ApiError } from './errors';
 import type { HttpClient } from './httpClient';
 import { mapLimit, REQUEST_LIMIT } from './mapLimit';
-import { toMessage, toRoomPage, type MessageDto, type RoomPageDto } from './roomAdapters';
+import {
+  toMessage,
+  toRoomPage,
+  type GetSongs,
+  type MessageDto,
+  type RoomPageDto,
+} from './roomAdapters';
 
 const LIST_SIZE = 50;
 
@@ -30,7 +36,11 @@ const invalidName = () =>
     `Room names must be ${ROOM_NAME_MIN} to ${ROOM_NAME_MAX} characters.`,
   );
 
-export function createApiRoomService(http: HttpClient, people: People): RoomService {
+export function createApiRoomService(
+  http: HttpClient,
+  people: People,
+  getSongs: GetSongs,
+): RoomService {
   /** A request about one room; its failures become room errors. */
   const ofRoom = async <T>(roomId: string, task: () => Promise<T>): Promise<T> => {
     if (!isServerId(roomId)) throw gone();
@@ -91,7 +101,9 @@ export function createApiRoomService(http: HttpClient, people: People): RoomServ
         const { results } = await http.request<{ results: MessageDto[] }>(
           `rooms/${roomId}/messages/`,
         );
-        const messages = await mapLimit(results, REQUEST_LIMIT, (dto) => toMessage(dto, people));
+        const messages = await mapLimit(results, REQUEST_LIMIT, (dto) =>
+          toMessage(dto, people, getSongs),
+        );
         // The server sends the newest first.
         return messages.reverse();
       }),
