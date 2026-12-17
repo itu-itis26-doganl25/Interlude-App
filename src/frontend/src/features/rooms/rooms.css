@@ -1175,6 +1175,14 @@ body:has(.room-song-dialog[open]) {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
 
+  .room-detail-page .room-sidebar > .room-queue-panel {
+    min-height: 0;
+    max-height: min(260px, 30vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
   .room-song-requests-card {
     display: flex;
     flex-direction: column;

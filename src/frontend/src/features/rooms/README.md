@@ -92,9 +92,7 @@ Backend errors, connection failures and confirmation timeouts are handled.
 
 ### Remaining validation
 
-Final integration with WBS-9.6 requires synchronization with the
-completed backend API, including restoration of older pending requests.
-Manual host and listener testing is required before closing WBS-9.7.
+Manual end-to-end host and listener testing is required before closing WBS-9.7.
 
 ### Song request picker
 

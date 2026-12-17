@@ -33,6 +33,7 @@ import { RoomInvitePanel } from './RoomInvitePanel';
 import type { RoomSocketMessage } from './useRoomSocket';
 
 interface PendingSongAction {
+  type: string;
   matches: (message: ChatMessage) => boolean;
   resolve: () => void;
   reject: (error: Error) => void;
@@ -196,6 +197,7 @@ function RoomDetailContent({
 
         setRoom(snapshot);
         setQueue(snapshot.queue ?? []);
+        setOutgoing([]);
 
         // Pending requests are authoritative and independent of chat history.
         const recentRequests = (snapshot.recent_messages ?? [])
@@ -385,41 +387,77 @@ function RoomDetailContent({
         }
         break;
 
-      case 'error':
-        if (pendingSongAction.current) {
+      case 'error': {
+        const action = typeof payload.action === 'string'
+          ? payload.action
+          : undefined;
+
+        const code = typeof payload.code === 'string'
+          ? payload.code
+          : '';
+
+        const message = typeof payload.message === 'string'
+          ? payload.message
+          : undefined;
+
+        const songAction = pendingSongAction.current;
+
+        // Legacy fallback only for unambiguous song-request codes.
+        const legacySongError = action === undefined && (
+          (songAction?.type === 'song_request.create' &&
+            code === 'already_requested') ||
+          ((songAction?.type === 'song_request.approve' ||
+            songAction?.type === 'song_request.reject') &&
+            code === 'already_decided')
+        );
+
+        if (songAction && (
+          action === songAction.type || legacySongError
+        )) {
           finishSongAction(
-            typeof payload.message === 'string'
-              ? payload.message
-              : 'Unable to complete the song request action.',
+            message ?? 'Unable to complete the song request action.',
           );
           break;
         }
 
-        if (payload.code === 'slow_down' || payload.code === 'message_invalid') {
-          // The message was not posted: take it back into the box.
+        // Ignore a late error from a finished song request.
+        if (action?.startsWith('song_request.')) break;
+
+        if (
+          action === 'chat.send' ||
+          (action === undefined && outgoing.length > 0 &&
+            (code === 'slow_down' || code === 'message_invalid'))
+        ) {
           setOutgoing((current) => current.slice(0, -1));
           setDraft((text) => text || lastSentRef.current);
           setChatNotice(
-            payload.code === 'slow_down'
+            code === 'slow_down'
               ? 'You are sending messages too fast. Wait a moment.'
-              : 'Messages must be 1 to 500 characters.',
+              : code === 'message_invalid'
+                ? 'Messages must be 1 to 500 characters.'
+                : message ?? 'Unable to send the message.',
           );
           break;
         }
-        setDecisionId(null);
+
+        if (action === undefined ||
+            action.startsWith('join_request.')) {
+          setDecisionId(null);
+        }
+
         setActionError(
-          payload.code === 'room_full'
+          code === 'room_full'
             ? 'This room is full.'
-            : typeof payload.message === 'string'
-              ? payload.message
-              : 'Unable to complete the room action.',
+            : message ?? 'Unable to complete the room action.',
         );
         break;
+      }
     }
   }
 
   function handleSocketClose(code: number) {
     finishSongAction('Room connection was closed.');
+    setOutgoing([]);
     setRequests([]);
     setDecisionId(null);
 
@@ -481,7 +519,6 @@ function RoomDetailContent({
 
     if (
       pendingSongAction.current ||
-      outgoing.length > 0 ||
       decisionId !== null
     ) {
       return Promise.reject(
@@ -497,6 +534,7 @@ function RoomDetailContent({
       }, 10000);
 
       pendingSongAction.current = {
+        type,
         matches,
         resolve,
         reject,
@@ -599,11 +637,6 @@ function RoomDetailContent({
           'Secret commands: /snow, /rain, /stars, /flowers, /fireflies, /bubbles, /lofi, /party, /fireworks, /newyear, /surprise, /off'
         );
         return;
-    }
-
-    if (pendingSongAction.current) {
-      setChatNotice('Please wait for the song request action to finish.');
-      return;
     }
 
     nextClientId.current += 1;
@@ -960,7 +993,7 @@ function RoomDetailContent({
               </section>
 
               {isParticipant && (
-                <section className="room-panel" aria-label="Room queue">
+                <section className="room-panel room-queue-panel" aria-label="Room queue">
                   <h2>Room queue</h2>
                   {queue.length === 0 ? (
                     <p>No songs queued yet.</p>

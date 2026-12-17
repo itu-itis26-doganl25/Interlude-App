@@ -324,7 +324,11 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
     const socket = await inRoom();
     const panel = await submitSong();
 
-    socket.emit('error', { code, message });
+    socket.emit('error', {
+      code,
+      message,
+      action: 'song_request.create',
+    });
 
     expect(await within(panel).findByRole('alert'))
       .toHaveTextContent(message);
@@ -334,6 +338,127 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 
     expect(within(panel).getByText('No requests yet.'))
       .toBeInTheDocument();
+  });
+
+  it('allows song requests after reconnecting without a chat echo', async () => {
+    const socket = await inRoom();
+    const input = screen.getByLabelText('Message');
+
+    fireEvent.change(input, {
+      target: { value: 'Unconfirmed chat message' },
+    });
+
+    const form = input.closest('form');
+    if (!form) throw new Error('Chat form not found');
+    fireEvent.submit(form);
+
+    expect(socket.sent('chat.send')).toHaveLength(1);
+
+    // Disconnect without receiving the chat echo.
+    socket.serverClose(1006);
+
+    await waitFor(() => {
+      expect(MockWebSocket.instances).toHaveLength(2);
+    }, { timeout: 3000 });
+
+    await screen.findByText('Room connection: connected');
+
+    const reconnected = MockWebSocket.instances[1];
+    reconnected.emit('room.snapshot', {
+      ...room,
+      recent_messages: [],
+      pending_song_requests: [],
+      queue: [],
+    });
+
+    expect(within(screen.getByRole('log', { name: 'Room chat' }))
+      .queryByText('Unconfirmed chat message'))
+      .not.toBeInTheDocument();
+
+    await submitSong();
+
+    expect(reconnected.sent('song_request.create')).toEqual([
+      {
+        type: 'song_request.create',
+        payload: { song_id: song.id },
+      },
+    ]);
+
+    reconnected.emit('chat.message', {
+      message: { ...request, id: 102, author: me },
+    });
+
+    await screen.findByRole('button', {
+      name: 'Request a song (1)',
+    });
+  });
+
+  it('does not reject a pending approval for an unrelated room error', async () => {
+    const socket = await inRoom(hostRoom, [request]);
+    const panel = await openPanel();
+
+    fireEvent.click(within(panel).getByRole('button', {
+      name: 'Approve',
+    }));
+
+    await act(async () => {
+      socket.emit('error', {
+        code: 'not_found',
+        message: 'No such participant.',
+        action: 'room.kick',
+      });
+    });
+
+    expect(within(panel).queryByRole('alert'))
+      .not.toBeInTheDocument();
+
+    socket.emit('song_request.updated', {
+      message: { ...request, request_status: 'queued' },
+    });
+
+    expect(await within(panel).findByText('Queued'))
+      .toBeInTheDocument();
+  });
+
+  it('routes chat errors independently of pending song requests', async () => {
+    const socket = await inRoom();
+    const panel = await submitSong();
+    const input = screen.getByLabelText('Message');
+
+    fireEvent.change(input, {
+      target: { value: 'Chat during request' },
+    });
+
+    const form = input.closest('form');
+    if (!form) throw new Error('Chat form not found');
+    fireEvent.submit(form);
+
+    expect(socket.sent('chat.send')).toHaveLength(1);
+
+    await act(async () => {
+      socket.emit('error', {
+        code: 'slow_down',
+        message: 'You are sending messages too fast.',
+        action: 'chat.send',
+      });
+    });
+
+    expect(screen.getByLabelText('Chat notice'))
+      .toHaveTextContent('You are sending messages too fast.');
+
+    expect(within(panel).getByText('Processing...'))
+      .toBeInTheDocument();
+
+    expect(within(panel).queryByRole('alert'))
+      .not.toBeInTheDocument();
+
+    socket.emit('chat.message', {
+      message: { ...request, id: 102, author: me },
+    });
+
+    await screen.findByRole('button', {
+      name: 'Request a song (1)',
+    });
   });
 
   it('restores the authoritative queue after reconnecting', async () => {
