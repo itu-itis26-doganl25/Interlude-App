@@ -16,13 +16,14 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsMusician
 from apps.catalogue.models import Song
 
-from . import discovery, recommendations, services
+from . import discovery, listener_stats, recommendations, services
 from .models import ListeningEvent
 from .serializers import (
     BrowseFeedSerializer,
     DashboardSerializer,
     DiscoverySongSerializer,
     HistoryItemSerializer,
+    ListenerStatsSerializer,
     ListeningEventSerializer,
     SongStatsSerializer,
     StatsQuerySerializer,
@@ -138,9 +139,10 @@ class SongStatsView(APIView):
 
 class StudioView(APIView):
     """
-    WBS-12.2 Studio figures (mobile Studio screen): plays, unique listeners,
-    listening time, completion and skip rate, room vs solo plays and likes for
-    the requester's own tracks, each with the previous period of the same length.
+    WBS-12.2 Studio figures (mobile Studio screen, web dashboard): plays, unique
+    listeners, listening time, completion and skip rate, room vs solo plays and likes
+    for the requester's own tracks, plus the requester's new followers, each with the
+    previous period of the same length.
     """
 
     permission_classes = [IsMusician]
@@ -173,8 +175,41 @@ class StudioView(APIView):
                 field: {"value": getattr(current, field), "previous": getattr(previous, field)}
                 for field in services.StudioMetrics.__dataclass_fields__
             },
+            "new_followers": {
+                "value": services.new_followers(request.user, start, end),
+                "previous": services.new_followers(request.user, previous_start, previous_end),
+            },
         }
         return Response(StudioSerializer(payload).data)
+
+
+class ListenerStatsView(APIView):
+    """
+    WBS-12.2 "Your stats": the requester's own plays, listening time and top 5 songs,
+    artists, albums and genres. Nobody can ask for another user's figures.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(parameters=[StudioQuerySerializer], responses=ListenerStatsSerializer)
+    def get(self, request: Request) -> Response:
+        query_serializer = StudioQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        name = query_serializer.validated_data["range"]
+
+        end = timezone.localdate()
+        start = end - timedelta(days=services.STUDIO_RANGE_DAYS[name] - 1)
+        payload = {
+            "range": {
+                "name": name,
+                "start": start,
+                "end": end,
+                "tz": timezone.get_current_timezone_name(),
+            },
+            **vars(listener_stats.listener_stats(request.user, start, end)),
+        }
+        # The request context makes cover URLs absolute, as in the catalogue.
+        return Response(ListenerStatsSerializer(payload, context={"request": request}).data)
 
 
 class RecentlyPlayedView(APIView):

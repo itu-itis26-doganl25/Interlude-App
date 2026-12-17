@@ -3,6 +3,7 @@ Song requests and the room queue (WBS-9.6, FR-58, UC-24): the rules.
 """
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 
 from apps.accounts.models import User
 from apps.catalogue.models import Song
@@ -104,6 +105,26 @@ def test_the_same_song_cannot_be_requested_twice_while_pending(room, friend, mus
 
     with pytest.raises(song_requests.AlreadyRequested):
         ask(room, friend, song)
+
+
+def test_the_database_allows_one_pending_request_per_song(room, friend, musician):
+    first = ask(room, friend, make_song(musician))
+
+    # What a second request arriving at the same moment does: it is never checked first.
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ChatMessage.objects.create(
+            room=room, author=friend, kind=ChatMessage.Kind.REQUEST, song=first.song,
+            request_status=song_requests.PENDING,
+        )
+
+
+def test_a_rejected_song_can_be_requested_again(room, listener, friend, musician):
+    song = make_song(musician)
+    decide(room, listener, ask(room, friend, song), approve=False)
+
+    again = ask(room, friend, song)
+
+    assert again.request_status == song_requests.PENDING
 
 
 # --- the host decides ---

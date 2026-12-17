@@ -11,7 +11,8 @@ from django.test import Client
 from apps.accounts.models import User
 from apps.catalogue.models import Song
 from apps.rooms import media, services, song_requests
-from apps.rooms.models import Room
+from apps.rooms.consumers import RECENT_MESSAGES
+from apps.rooms.models import ChatMessage, QueuedSong, Room
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.django_db(transaction=True)]
 
@@ -211,6 +212,24 @@ class TestRequesting:
         assert await error_code(guest) == "already_requested"
         await close(host, guest)
 
+    async def test_pending_requests_stay_in_the_snapshot_after_a_long_chat(
+        self, listener, friend, musician
+    ):
+        room, host, guest = await room_with_two(listener, friend)
+        request_id = await requested(host, guest, await song_for(musician))
+        await sync_to_async(ChatMessage.objects.bulk_create)(
+            [
+                ChatMessage(room_id=room.id, author=friend, text=f"hi {i}")
+                for i in range(RECENT_MESSAGES)
+            ]
+        )
+
+        again, snapshot = await connect(room.id, friend)
+
+        assert request_id not in [m["id"] for m in snapshot["recent_messages"]]
+        assert [m["id"] for m in snapshot["pending_song_requests"]] == [request_id]
+        await close(host, guest, again)
+
 
 # --------------------------------------------------------------------------
 # The host decides
@@ -357,3 +376,18 @@ class TestPlayNext:
         again, snapshot = await connect(room.id, friend)
         assert [item["song"] for item in snapshot["queue"]] == [song_ref(song)]
         await close(host, guest, again)
+
+    async def test_unpublished_songs_leave_the_queue_even_if_none_is_playable(
+        self, listener, friend, musician, go
+    ):
+        room, host, guest = await room_with_two(listener, friend)
+        song = await song_for(musician)
+        await queued(host, guest, song)
+        await sync_to_async(Song.objects.filter(pk=song.pk).update)(is_published=False)
+
+        await send(host, "playback.next")
+
+        assert await error_code(host) == "queue_empty"
+        assert not await sync_to_async(QueuedSong.objects.filter(room_id=room.id).exists)()
+        assert go.calls == []
+        await close(host, guest)

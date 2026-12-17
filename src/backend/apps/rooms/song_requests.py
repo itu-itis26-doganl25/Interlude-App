@@ -8,7 +8,7 @@ next song with next_in_queue (WBS-11.2). Voting was removed in plan v4.
 
 Changes are announced once committed, like services.py (see realtime.py).
 """
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.catalogue.models import Song
 
@@ -54,14 +54,16 @@ def request_song(*, room_id: int, user, song_id) -> ChatMessage:
     if not RoomParticipant.objects.filter(room=room, user=user).exists():
         raise NotParticipant
     song = _published_song(song_id)
-    if ChatMessage.objects.filter(
-        room=room, author=user, kind=ChatMessage.Kind.REQUEST, song=song, request_status=PENDING
-    ).exists():
-        raise AlreadyRequested
-
-    request = ChatMessage.objects.create(
-        room=room, author=user, kind=ChatMessage.Kind.REQUEST, song=song, request_status=PENDING
-    )
+    try:
+        # The constraint rooms_one_pending_request refuses a second pending request, even
+        # when two arrive at the same time. The savepoint keeps the outer transaction usable.
+        with transaction.atomic():
+            request = ChatMessage.objects.create(
+                room=room, author=user, kind=ChatMessage.Kind.REQUEST, song=song,
+                request_status=PENDING,
+            )
+    except IntegrityError:
+        raise AlreadyRequested from None
     transaction.on_commit(lambda: realtime.chat_message(room.id, request))
     return request
 
@@ -105,7 +107,12 @@ def next_in_queue(room: Room) -> Song | None:
     Songs that were unpublished meanwhile are dropped. None when the queue is empty.
     """
     taken, changed = None, False
-    for item in QueuedSong.objects.select_for_update().filter(room=room).select_related("song"):
+    queue = (
+        QueuedSong.objects.select_for_update(of=("self",))  # lock queue rows, not the songs
+        .filter(room=room)
+        .select_related("song")
+    )
+    for item in queue:
         item.delete()
         changed = True
         if item.song.is_published:

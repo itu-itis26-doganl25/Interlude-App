@@ -10,13 +10,14 @@ import {
   playlistErrorMessage,
   getPlayableSongIds,
 } from './api';
-import type { PlaylistDetail } from './api';
+import type { PlaylistChanges, PlaylistDetail } from './api';
 import { SavePlaylistButton } from '../library/SaveButton';
 import { LikeHeart } from '../catalogue/LikeHeart';
 import { AddSongsDialog } from './AddSongs';
 import { CopyLinkButton } from './CopyLinkButton';
 import { Icon } from '../../components/Icon';
-import { ConfirmDialog, PlaylistNameDialog } from './PlaylistDialogs';
+import { ConfirmDialog, PlaylistCover, PlaylistDetailsDialog } from './PlaylistDialogs';
+import type { PlaylistDetailsValues } from './PlaylistDialogs';
 import './playlists.css';
 
 function formatDuration(seconds: number): string {
@@ -51,7 +52,7 @@ function PlaylistDetails({ id }: { id: number }) {
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [dialog, setDialog] = useState<'rename' | 'delete' | 'add' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'delete' | 'add' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
 
@@ -81,8 +82,14 @@ function PlaylistDetails({ id }: { id: number }) {
     session.status === 'authenticated' &&
     String(playlist?.owner.id) === session.userId;
 
-  async function rename(newName: string) {
-    const updated = await playlistApi.update(id, { name: newName });
+  async function saveDetails(values: PlaylistDetailsValues) {
+    if (!playlist) return;
+    const changes: PlaylistChanges = {};
+    if (values.name !== playlist.name) changes.name = values.name;
+    if (values.description !== playlist.description) changes.description = values.description;
+    if (values.cover) changes.cover = values.cover;
+    else if (values.removeCover) changes.remove_cover = true;
+    const updated = await playlistApi.update(id, changes);
     setPlaylist((current) => (current ? { ...current, ...updated } : current));
     setDialog(null);
   }
@@ -170,9 +177,14 @@ function PlaylistDetails({ id }: { id: number }) {
     <section className="playlist-page">
       <Link to={paths.playlists}>Back to my library</Link>
 
-      <header className="playlist-header">
+      <header className="playlist-header playlist-header-with-cover">
+        <PlaylistCover src={playlist.cover_url} className="playlist-header-cover" />
+        <div className="playlist-header-text">
         <span className="playlist-eyebrow">YOUR LIBRARY</span>
         <h1>{playlist.name}</h1>
+        {playlist.description && (
+          <p className="playlist-description">{playlist.description}</p>
+        )}
         <p>
           Created by{' '}
           <Link
@@ -188,6 +200,7 @@ function PlaylistDetails({ id }: { id: number }) {
           {' · '}
           {playableIds.length} playable
         </p>
+        </div>
       </header>
 
       <div className="playlist-form-row">
@@ -224,9 +237,9 @@ function PlaylistDetails({ id }: { id: number }) {
             <button
               className="round-button"
               disabled={busy}
-              onClick={() => setDialog('rename')}
-              aria-label="Rename"
-              data-tooltip="Rename"
+              onClick={() => setDialog('edit')}
+              aria-label="Edit details"
+              data-tooltip="Edit details"
             >
               <Icon name="edit" />
             </button>
@@ -278,13 +291,15 @@ function PlaylistDetails({ id }: { id: number }) {
         )}
       </div>
 
-      {dialog === 'rename' && (
-        <PlaylistNameDialog
-          title="Rename playlist"
+      {dialog === 'edit' && (
+        <PlaylistDetailsDialog
+          title="Edit details"
           submitLabel="Save"
           busyLabel="Saving..."
           initialName={playlist.name}
-          onSubmit={rename}
+          initialDescription={playlist.description}
+          initialCoverUrl={playlist.cover_url}
+          onSubmit={saveDetails}
           onClose={closeDialog}
         />
       )}

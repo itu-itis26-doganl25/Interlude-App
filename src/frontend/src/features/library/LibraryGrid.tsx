@@ -6,6 +6,7 @@ import { links, paths } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import { playlistApi, playlistErrorMessage } from '../playlists/api';
 import type { Playlist } from '../playlists/api';
+import { PlaylistCover } from '../playlists/PlaylistDialogs';
 import '../playlists/playlists.css';
 import { LIBRARY_PAGE_SIZE, libraryApi } from './api';
 import type { LibraryOverview, SavedAlbum, SavedPlaylist } from './api';
@@ -127,7 +128,7 @@ function Card({ entry }: { entry: Entry }) {
   const { playlist } = entry;
   return (
     <Link className="playlist-card" to={links.playlist(String(playlist.id))}>
-      <span className="playlist-art" aria-hidden="true">♫</span>
+      <PlaylistCover src={playlist.cover_url} />
       <h3>{playlist.name}</h3>
       <p>
         {entry.kind === 'own'

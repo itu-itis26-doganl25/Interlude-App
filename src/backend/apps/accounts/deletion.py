@@ -8,8 +8,8 @@ Account deletion (WBS-4.5, FR-63). The rule:
 - Kept but anonymized (SET_NULL): the user's listening events, so play counts and trends stay
   correct; copyright reports the user filed, so open complaints are still reviewed; reports
   the user handled as an admin.
-- Files (avatar; a musician's audio files and covers) are deleted from storage once the
-  database change is committed.
+- Files (avatar, playlist covers; a musician's audio files and covers) are deleted from
+  storage once the database change is committed.
 - Login tokens (JWT) are blacklisted first, so a refresh token issued before cannot be used.
 """
 
@@ -17,6 +17,7 @@ from django.db import transaction
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.catalogue.models import Album, Song
+from apps.playlists.models import Playlist
 
 
 def _stored_files(user) -> list:
@@ -25,6 +26,7 @@ def _stored_files(user) -> list:
     for song in Song.objects.filter(artist=user):
         fields += [song.audio_file, song.cover]
     fields += [album.cover for album in Album.objects.filter(artist=user)]
+    fields += [playlist.cover for playlist in Playlist.objects.filter(owner=user)]
     return [(field.storage, field.name) for field in fields if field]
 
 

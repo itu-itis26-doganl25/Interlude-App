@@ -408,6 +408,13 @@ class RoomConsumer(AsyncWebsocketConsumer):
             participant["online"] = participant["user"]["id"] in online
         data["playback"] = playback_state(room.current_song, room.is_playing)
         data["queue"] = queue_state(room.id)
+        # All pending song requests, also those older than the recent chat (WBS-9.6).
+        data["pending_song_requests"] = ChatMessageSerializer(
+            ChatMessage.objects.filter(
+                room=room, kind=ChatMessage.Kind.REQUEST, request_status=song_requests.PENDING
+            ).select_related("author", "song"),
+            many=True,
+        ).data
         recent = ChatMessage.objects.filter(room=room).select_related("author", "song")
         data["recent_messages"] = ChatMessageSerializer(
             reversed(recent.order_by("-id")[:RECENT_MESSAGES]), many=True
