@@ -5,6 +5,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { Icon } from '../../components/Icon';
+
 import type { RoomSong } from './api';
 import { formatPlaybackTime, songEnded } from './roomMediaConnection';
 import type { RoomMediaState } from './roomMediaConnection';
@@ -113,31 +115,37 @@ export function RoomHostControls({
       <div className="room-host-buttons">
         <button
           type="button"
-          className="playlist-button playlist-button-primary"
+          className="round-button round-button-play"
+          aria-label={playing ? 'Pause' : 'Play'}
+          data-tooltip={playing ? 'Pause' : 'Play'}
           disabled={!connected || !hasSong}
           onClick={() => command(playing ? 'playback.pause' : 'playback.play')}
         >
-          {playing ? 'Pause' : 'Play'}
+          <Icon name={playing ? 'pause' : 'play'} className="icon-filled" />
         </button>
 
         <button
           type="button"
-          className="playlist-button"
+          className="round-button"
+          aria-label="Play next"
+          data-tooltip="Play next in queue"
           disabled={!connected || queueLength === 0}
           onClick={() => command('playback.next')}
         >
-          Play next
+          <Icon name="skip-next" className="icon-filled" />
         </button>
 
         <button
           type="button"
-          className="playlist-button"
+          className="round-button"
+          aria-label="Play a song"
+          data-tooltip="Play a song"
           aria-expanded={picking}
           aria-controls={searchId}
           disabled={!connected}
           onClick={() => setPicking((open) => !open)}
         >
-          Play a song
+          <Icon name="search" />
         </button>
       </div>
 

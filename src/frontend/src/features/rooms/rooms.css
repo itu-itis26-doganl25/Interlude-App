@@ -1379,11 +1379,26 @@ body:has(.room-song-dialog[open]) {
   accent-color: var(--accent);
 }
 
-.room-host-buttons,
+.room-host-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .room-host-search {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* The panel is a grid with a 40px icon column: give everything below the
+   title the full width. */
+.room-detail-page .room-now-playing > :not(.feature-icon):not(h2):not(.room-now-playing-title) {
+  grid-column: 1 / -1;
+}
+
+.room-detail-page .room-now-playing > .playlist-button {
+  justify-self: start;
 }
 
 .room-host-search input {
