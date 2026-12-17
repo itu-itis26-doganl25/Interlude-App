@@ -108,6 +108,9 @@ function PlaylistPicker({ submitLabel, add }: {
   const [selected, setSelected] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [name, setName] = useState('');
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
 
@@ -136,7 +139,7 @@ function PlaylistPicker({ submitLabel, add }: {
   }, [page, revision]);
 
   async function submit() {
-    if (!selected || busy) return;
+    if (!selected || busy || creating) return;
 
     setBusy(true);
     setError('');
@@ -148,6 +151,42 @@ function PlaylistPicker({ submitLabel, add }: {
       setError(playlistErrorMessage(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function createAndAdd() {
+    const trimmedName = name.trim();
+    if (!trimmedName || busy || creating) return;
+
+    setCreating(true);
+    setError('');
+    setFeedback('');
+
+    let created = false;
+
+    try {
+      const playlist = await playlistApi.create(trimmedName);
+      created = true;
+
+      setData((current) => current ? {
+        ...current,
+        results: [
+          playlist,
+          ...current.results.filter((item) => item.id !== playlist.id),
+        ],
+      } : current);
+
+      setSelected(String(playlist.id));
+      setName('');
+      setShowCreate(false);
+
+      const message = await add(playlist.id);
+      setFeedback(`Playlist created. ${message}`);
+    } catch (err) {
+      const message = playlistErrorMessage(err);
+      setError(created ? `Playlist created, but adding failed. ${message}` : message);
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -163,7 +202,7 @@ function PlaylistPicker({ submitLabel, add }: {
                 Choose a playlist
                 <select
                   value={selected}
-                  disabled={busy}
+                  disabled={busy || creating}
                   onChange={(event) => {
                     setSelected(event.target.value);
                     setFeedback('');
@@ -181,7 +220,7 @@ function PlaylistPicker({ submitLabel, add }: {
               <button
                 className="playlist-button"
                 type="button"
-                disabled={!selected || busy}
+                disabled={!selected || busy || creating}
                 onClick={submit}
               >
                 {busy ? 'Adding...' : submitLabel}
@@ -191,7 +230,7 @@ function PlaylistPicker({ submitLabel, add }: {
                 <button
                   className="playlist-button"
                   type="button"
-                  disabled={!data.previous || busy}
+                  disabled={!data.previous || busy || creating}
                   onClick={() => setPage((value) => value - 1)}
                 >
                   Previous
@@ -200,7 +239,7 @@ function PlaylistPicker({ submitLabel, add }: {
                 <button
                   className="playlist-button"
                   type="button"
-                  disabled={!data.next || busy}
+                  disabled={!data.next || busy || creating}
                   onClick={() => setPage((value) => value + 1)}
                 >
                   Next
@@ -219,12 +258,60 @@ function PlaylistPicker({ submitLabel, add }: {
           <button
             className="playlist-button"
             type="button"
-            disabled={busy}
+            disabled={busy || creating}
             onClick={() => setRevision((value) => value + 1)}
           >
             Refresh playlists
           </button>
         </>
+      )}
+
+      {!loading && data && (
+        <div className="playlist-picker-create">
+          {showCreate ? (
+            <>
+              <label>
+                New playlist name
+                <input
+                  type="text"
+                  value={name}
+                  disabled={creating}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="My new playlist"
+                />
+              </label>
+
+              <div className="playlist-picker-create-actions">
+                <button
+                  className="playlist-button"
+                  type="button"
+                  disabled={!name.trim() || busy || creating}
+                  onClick={() => void createAndAdd()}
+                >
+                  {creating ? 'Creating...' : 'Create and add'}
+                </button>
+
+                <button
+                  className="playlist-button"
+                  type="button"
+                  disabled={creating}
+                  onClick={() => setShowCreate(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              className="playlist-button"
+              type="button"
+              disabled={busy || creating}
+              onClick={() => setShowCreate(true)}
+            >
+              + Create new playlist
+            </button>
+          )}
+        </div>
       )}
 
       {feedback && <p role="status">{feedback}</p>}
