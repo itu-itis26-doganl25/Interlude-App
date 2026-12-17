@@ -187,9 +187,10 @@ async function inRoom(
 }
 
 async function openPanel() {
+  // Participants see "Request a song"; the host sees "Add to queue".
   fireEvent.click(
     await screen.findByRole('button', {
-      name: /Request a song/,
+      name: /Request a song|Add to queue/,
     }),
   );
 
@@ -316,6 +317,46 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
     expect(within(chat).getByText('Waiting for host')).toBeInTheDocument();
     expect(within(chat).queryByRole('button', { name: /^(Approve|Reject) / }))
       .not.toBeInTheDocument();
+  });
+
+  it('lets the host add a song straight to the queue instead of requesting it', async () => {
+    const socket = await inRoom(hostRoom);
+    expect(screen.queryByRole('button', { name: /Request a song/ })).not.toBeInTheDocument();
+    const panel = await openPanel();
+
+    fireEvent.change(within(panel).getByRole('searchbox'), { target: { value: 'Test' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Search' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Add Test Song to queue' }));
+
+    expect(socket.sent('queue.add')).toEqual([
+      { type: 'queue.add', payload: { song_id: song.id } },
+    ]);
+    expect(socket.sent('song_request.create')).toEqual([]);
+
+    socket.emit('queue.changed', {
+      queue: [{ ...queueItem, requested_by: hostRoom.host }],
+    });
+    expect(await within(queuePanel()).findByText('1. Test Song')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Song requests' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('tells the host why a song could not be added to the queue', async () => {
+    const socket = await inRoom(hostRoom);
+    const panel = await openPanel();
+
+    fireEvent.change(within(panel).getByRole('searchbox'), { target: { value: 'Test' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Search' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Add Test Song to queue' }));
+
+    socket.emit('error', {
+      code: 'song_unavailable',
+      message: "This song can't be added to the queue.",
+      action: 'queue.add',
+    });
+    expect(await within(panel).findByText("This song can't be added to the queue."))
+      .toBeInTheDocument();
   });
 
   it('allows the host to reject a request without adding it to the queue', async () => {

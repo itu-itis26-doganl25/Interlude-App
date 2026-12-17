@@ -96,6 +96,8 @@ export function RoomChat({
   const atBottomRef = useRef(true);
   const sentCountRef = useRef(pending.length);
   const filledRef = useRef(false);
+  const lastTopRef = useRef(0);
+
   const items: Item[] = [
     ...messages.map((message) => ({ key: `m${message.id}`, at: message.created_at, message })),
     ...joinRequests.map((request) => ({ key: `j${request.id}`, at: request.created_at, request })),
@@ -108,6 +110,21 @@ export function RoomChat({
   const [shownFrom, setShownFrom] = useState<string | null>(null);
   if (shownFrom === null && newestAt !== null) setShownFrom(newestAt);
   const fresh = (at: string) => shownFrom !== null && at > shownFrom;
+
+  const hasList = items.length > 0 || pending.length > 0;
+  // Stay pinned to the newest message when the list grows after we scrolled
+  // (a sent message replaced by the server's copy, wrapped text, the enter
+  // animation), as long as you have not scrolled up yourself.
+  useEffect(() => {
+    const log = logRef.current;
+    const list = log?.querySelector('ol');
+    if (!log || !list || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current) log.scrollTop = log.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [hasList]);
 
   // Follow new messages, like a chat app: scroll only the message list (not
   // the page), and only if you were already at the bottom or just sent one, so
@@ -152,8 +169,16 @@ export function RoomChat({
         aria-label="Room chat"
         className="room-chat-log"
         onScroll={(event) => {
+          // Only scrolling up yourself stops the chat from following new
+          // messages; the smooth scroll down to them passes through
+          // positions above the bottom and must not count.
           const log = event.currentTarget;
-          atBottomRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+          if (log.scrollHeight - log.scrollTop - log.clientHeight < 40) {
+            atBottomRef.current = true;
+          } else if (log.scrollTop < lastTopRef.current) {
+            atBottomRef.current = false;
+          }
+          lastTopRef.current = log.scrollTop;
         }}
       >
         {items.length === 0 && pending.length === 0 ? (

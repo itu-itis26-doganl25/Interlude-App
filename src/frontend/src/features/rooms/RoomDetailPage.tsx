@@ -108,6 +108,23 @@ function RoomDetailContent({
   const [songRequestMessages, setSongRequestMessages] =
     useState<ChatMessage[]>([]);
   const pendingSongAction = useRef<PendingSongAction | null>(null);
+  // The host's "Add to queue": done when the queue shows one more of the song.
+  const pendingQueueAdd = useRef<{
+    songId: number;
+    before: number;
+    resolve: () => void;
+    reject: (error: Error) => void;
+    timeout: number;
+  } | null>(null);
+
+  const finishQueueAdd = useCallback((error?: string) => {
+    const action = pendingQueueAdd.current;
+    if (!action) return;
+    pendingQueueAdd.current = null;
+    window.clearTimeout(action.timeout);
+    if (error) action.reject(new Error(error));
+    else action.resolve();
+  }, []);
 
   const finishSongAction = useCallback((error?: string) => {
     const action = pendingSongAction.current;
@@ -417,7 +434,10 @@ function RoomDetailContent({
 
       case 'queue.changed':
         if (Array.isArray(payload.queue)) {
-          setQueue(payload.queue as QueuedSong[]);
+          const next = payload.queue as QueuedSong[];
+          setQueue(next);
+          const adding = pendingQueueAdd.current;
+          if (adding && countSong(next, adding.songId) > adding.before) finishQueueAdd();
         }
         break;
 
@@ -433,6 +453,11 @@ function RoomDetailContent({
         const message = typeof payload.message === 'string'
           ? payload.message
           : undefined;
+
+        if (action === 'queue.add') {
+          finishQueueAdd(message ?? 'Unable to add this song to the queue.');
+          break;
+        }
 
         const songAction = pendingSongAction.current;
 
@@ -497,6 +522,7 @@ function RoomDetailContent({
 
   function handleSocketClose(code: number) {
     finishSongAction('Room connection was closed.');
+    finishQueueAdd('Room connection was closed.');
     setOutgoing([]);
     setRequests([]);
     setDecisionId(null);
@@ -547,12 +573,16 @@ function RoomDetailContent({
   useEffect(() => {
     if (socketStatus !== 'connected') {
       finishSongAction('Room connection is unavailable.');
+      finishQueueAdd('Room connection is unavailable.');
     }
-  }, [socketStatus, finishSongAction]);
+  }, [socketStatus, finishSongAction, finishQueueAdd]);
 
   useEffect(() => {
-    return () => finishSongAction('Room connection was closed.');
-  }, [finishSongAction]);
+    return () => {
+      finishSongAction('Room connection was closed.');
+      finishQueueAdd('Room connection was closed.');
+    };
+  }, [finishSongAction, finishQueueAdd]);
 
   function sendSongAction(
     type: string,
@@ -607,6 +637,33 @@ function RoomDetailContent({
         message.song?.id === song.id &&
         String(message.author?.id) === userId,
     );
+  }
+
+  function handleAddToQueue(song: RoomSong): Promise<void> {
+    if (!isHost) {
+      return Promise.reject(new Error('Only the host can add songs to the queue.'));
+    }
+    if (socketStatus !== 'connected') {
+      return Promise.reject(new Error('Room connection is unavailable.'));
+    }
+    if (pendingQueueAdd.current) {
+      return Promise.reject(new Error('Please wait for the song to be added.'));
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      pendingQueueAdd.current = {
+        songId: song.id,
+        before: countSong(queue, song.id),
+        resolve,
+        reject,
+        timeout: window.setTimeout(() => {
+          finishQueueAdd('No confirmation received. Check the queue before retrying.');
+        }, 10000),
+      };
+      if (!send('queue.add', { song_id: song.id })) {
+        finishQueueAdd('Room connection is unavailable.');
+      }
+    });
   }
 
   function handleSongDecision(
@@ -1153,7 +1210,8 @@ function RoomDetailContent({
                   isHost={isHost}
                   connected={socketStatus === 'connected'}
                     searchSongs={searchRequestSongs}
-                  onRequest={handleRequestSong}
+                  onRequest={isHost ? handleAddToQueue : handleRequestSong}
+                  addsToQueue={isHost}
                   onDecision={handleSongDecision}
                   />
               )}
@@ -1166,6 +1224,11 @@ function RoomDetailContent({
   );
 }
 
+
+/** How many times a song is in the room queue. */
+function countSong(queue: QueuedSong[], songId: number): number {
+  return queue.filter((item) => item.song.id === songId).length;
+}
 
 /** Messages by id, oldest first, without duplicates. */
 function mergeMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessage[] {

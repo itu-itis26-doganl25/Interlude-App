@@ -14,6 +14,11 @@ interface SongRequestsPanelProps {
   connected: boolean;
   searchSongs?: (query: string) => Promise<RoomSong[]>;
   onRequest?: (song: RoomSong) => Promise<void>;
+  /**
+   * The host does not request songs: onRequest adds them straight to the
+   * queue, and the buttons say so.
+   */
+  addsToQueue?: boolean;
   onDecision?: (
     requestId: number,
     decision: 'approve' | 'reject',
@@ -26,6 +31,7 @@ export function SongRequestsPanel({
   connected,
   searchSongs,
   onRequest,
+  addsToQueue = false,
   onDecision,
   compact = false,
 }: SongRequestsPanelProps) {
@@ -43,7 +49,9 @@ export function SongRequestsPanel({
   const pending = requests.filter((message) => message.request_status === 'pending');
   const history = requests.filter((message) => message.request_status !== 'pending');
   const pendingCount = pending.length;
-  const requestLabel = searchSongs && !onRequest ? 'Browse songs' : 'Request a song';
+  const requestLabel = searchSongs && !onRequest
+    ? 'Browse songs'
+    : addsToQueue ? 'Requests' : 'Request a song';
 
   // The pop-up (compact mode) gives focus back to its button when it closes.
   useEffect(() => {
@@ -89,7 +97,9 @@ export function SongRequestsPanel({
       setSongs([]);
       setSearched(false);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to request this song.');
+      setError(err instanceof Error
+        ? err.message
+        : addsToQueue ? 'Unable to add this song to the queue.' : 'Unable to request this song.');
     } finally {
       setBusy(false);
     }
@@ -208,6 +218,7 @@ export function SongRequestsPanel({
               <SongRequestLibrary
                 disabled={!connected || !onRequest || busy}
                 onRequest={(song) => void requestSong(song)}
+                addsToQueue={addsToQueue}
               />
             ) : (
               <form className="song-requests-search" onSubmit={search}>
@@ -242,10 +253,10 @@ export function SongRequestsPanel({
                         type="button"
                         className="playlist-button"
                         disabled={busy || !connected || !onRequest}
-                        aria-label={`Request ${song.title}`}
+                        aria-label={addsToQueue ? `Add ${song.title} to queue` : `Request ${song.title}`}
                         onClick={() => void requestSong(song)}
                       >
-                        Request
+                        {addsToQueue ? 'Add' : 'Request'}
                       </button>
                     </li>
                   ))}
@@ -282,8 +293,6 @@ export function SongRequestsPanel({
   return (
     <>
       <section className="room-panel room-song-requests-card" aria-label="Song request controls">
-        <h2>Requests</h2>
-        <p>{pendingCount} pending · {history.length} decided</p>
         <button
           ref={triggerRef}
           type="button"
@@ -296,6 +305,7 @@ export function SongRequestsPanel({
         >
           {requestLabel}{pendingCount > 0 ? ` (${pendingCount})` : ''}
         </button>
+        <p>{pendingCount} pending · {history.length} decided</p>
       </section>
       {/* Same pop-up as "Create a playlist", on <body> so it covers the whole app. */}
       {expanded && createPortal(

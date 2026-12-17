@@ -51,6 +51,11 @@ function sized(log: HTMLElement) {
   return log;
 }
 
+function scrollTo(log: HTMLElement, top: number) {
+  log.scrollTop = top;
+  fireEvent.scroll(log);
+}
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('Chat scrolling', () => {
@@ -72,18 +77,29 @@ describe('Chat scrolling', () => {
   it('leaves you where you are while you read older messages', () => {
     const { rerender } = render(chat([message(1)]));
     const log = sized(screen.getByRole('log', { name: 'Room chat' }));
-    log.scrollTop = 100;
-    fireEvent.scroll(log);
+    scrollTo(log, 800); // at the bottom
+    scrollTo(log, 100); // then up, to read
 
     rerender(chat([message(1), message(2)]));
     expect(log.scrollTop).toBe(100);
   });
 
+  it('keeps following while the smooth scroll is still on its way down', () => {
+    const { rerender } = render(chat([message(1)]));
+    const log = sized(screen.getByRole('log', { name: 'Room chat' }));
+    // Positions reported part-way through the glide to the bottom.
+    scrollTo(log, 300);
+    scrollTo(log, 600);
+
+    rerender(chat([message(1), message(2)]));
+    expect(log.scrollTop).toBe(1000);
+  });
+
   it('always shows your own message once you send it', () => {
     const { rerender } = render(chat([message(1)]));
     const log = sized(screen.getByRole('log', { name: 'Room chat' }));
-    log.scrollTop = 100;
-    fireEvent.scroll(log);
+    scrollTo(log, 800);
+    scrollTo(log, 100);
 
     rerender(chat([message(1)], [{ clientId: 'c1', text: 'hi' }]));
     expect(log.scrollTop).toBe(1000);

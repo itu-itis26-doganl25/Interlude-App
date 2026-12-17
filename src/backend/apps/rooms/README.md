@@ -103,6 +103,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `song_request.approve` | `{request_id}` | Host only: add the requested song to the room queue |
 | `song_request.reject` | `{request_id}` | Host only: turn the request down |
 | `playback.next` | `{}` | Host only: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
+| `queue.add` | `{song_id}` | Host only: add a published song to the end of the queue, without a request |
 
 **Server → client**
 
@@ -301,6 +302,10 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
 {"queue": [{"id": 4, "song": {"id": 12, "title": "Night Shift"},
             "requested_by": {"id": 9, "username": "mert"}, "added_at": "2026-12-16T18:00:00Z"}]}
 ```
+
+- The host does not request songs: `queue.add {song_id}` puts one straight at the end of the
+  queue (`requested_by` is the host). Everyone gets `queue.changed`. Errors: `not_host`,
+  `song_unavailable` (not found or not published), `not_found` (room closed).
 
 - A user has at most one pending request per song, enforced by a database constraint
   (`rooms_one_pending_request`), so simultaneous requests cannot slip through. Requests

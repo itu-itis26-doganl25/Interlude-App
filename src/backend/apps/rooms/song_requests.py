@@ -101,6 +101,24 @@ def decide_song_request(*, room_id: int, request_id, host, approve: bool) -> Cha
 
 
 @transaction.atomic
+def add_to_queue(*, room_id: int, host, song_id) -> QueuedSong:
+    """
+    The host adds a song to the end of the queue directly: they decide what plays,
+    so they do not request it. Raises Room.DoesNotExist, RoomClosed, NotHost or
+    SongUnavailable.
+    """
+    room = Room.objects.select_for_update().get(pk=room_id)
+    if not room.is_active:
+        raise RoomClosed
+    if room.host_id != host.id:
+        raise NotHost
+    song = _published_song(song_id)
+    item = QueuedSong.objects.create(room=room, song=song, requested_by=host)
+    transaction.on_commit(lambda: realtime.queue_changed(room.id))
+    return item
+
+
+@transaction.atomic
 def next_in_queue(room: Room) -> Song | None:
     """
     Take the first playable song off the room's queue; playback.play_next starts it.

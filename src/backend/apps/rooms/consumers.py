@@ -212,6 +212,18 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
             await self._error("not_a_participant", "Join the room to request songs.")
 
+    async def on_queue_add(self, payload):
+        try:
+            await database_sync_to_async(song_requests.add_to_queue)(
+                room_id=self.room_id, host=self.user, song_id=_field(payload, "song_id")
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can add songs to the queue.")
+        except song_requests.SongUnavailable:
+            await self._error("song_unavailable", "This song can't be added to the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     async def on_song_request_approve(self, payload):
         await self._decide_song(payload, approve=True)
 
@@ -342,6 +354,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "song_request.create": on_song_request,
         "song_request.approve": on_song_request_approve,
         "song_request.reject": on_song_request_reject,
+        "queue.add": on_queue_add,
     }
 
     # ----------------------------------------------------------------------
