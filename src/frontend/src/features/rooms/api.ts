@@ -148,5 +148,6 @@ export interface QueuedSong {
 export interface RoomSnapshot extends RoomDetail {
   queue?: QueuedSong[];
   pending_requests?: JoinRequest[];
+  pending_song_requests?: ChatMessage[];
   recent_messages?: ChatMessage[];
 }

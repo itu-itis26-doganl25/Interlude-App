@@ -79,7 +79,7 @@ The SongRequestsPanel supports:
 | `chat.message` | Receive a new song request |
 | `song_request.updated` | Update the request status |
 | `queue.changed` | Update the room queue |
-| `room.snapshot` | Restore room and queue state |
+| `room.snapshot` | Restore room, queue and all `pending_song_requests`, including requests outside recent chat |
 
 Submission and moderation actions wait for server confirmation.
 Backend errors, connection failures and confirmation timeouts are handled.

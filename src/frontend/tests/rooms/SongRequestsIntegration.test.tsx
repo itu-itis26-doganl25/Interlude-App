@@ -139,6 +139,9 @@ async function inRoom(
   detail: RoomDetail = room,
   messages: ChatMessage[] = [],
   queue: QueuedSong[] = [],
+  pendingSongRequests: ChatMessage[] = messages.filter(
+    (message) => message.kind === 'request' && message.request_status === 'pending',
+  ),
 ) {
   fetchMock.mockResolvedValueOnce(
     new Response(JSON.stringify(detail), {
@@ -176,6 +179,7 @@ async function inRoom(
   socket.emit('room.snapshot', {
     ...detail,
     recent_messages: messages,
+    pending_song_requests: pendingSongRequests,
     queue,
   });
 
@@ -362,6 +366,74 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 
     expect(within(queuePanel()).queryByText('1. Test Song'))
       .not.toBeInTheDocument();
+  });
+
+  it('restores pending requests outside recent chat without duplicates', async () => {
+    const olderRequest: ChatMessage = {
+      ...request,
+      id: 99,
+      song: { id: 11, title: 'Earlier Song' },
+    };
+
+    const socket = await inRoom(
+      hostRoom, [request], [], [olderRequest, request],
+    );
+    const panel = await openPanel();
+
+    expect(within(panel).getByText('Earlier Song')).toBeInTheDocument();
+    expect(within(panel).getAllByRole('button', { name: 'Approve' }))
+      .toHaveLength(2);
+
+    socket.emit('song_request.updated', {
+      message: { ...olderRequest, request_status: 'rejected' },
+    });
+
+    expect(await within(panel).findByText('Rejected')).toBeInTheDocument();
+    expect(within(panel).getAllByRole('button', { name: 'Approve' }))
+      .toHaveLength(1);
+  });
+
+  it('replaces stale pending requests with the authoritative reconnect snapshot', async () => {
+    const socket = await inRoom(hostRoom, [request]);
+    await openPanel();
+
+    const olderRequest: ChatMessage = {
+      ...request,
+      id: 99,
+      song: { id: 11, title: 'Earlier Song' },
+    };
+
+    socket.serverClose(1006);
+
+    await waitFor(() => {
+      expect(MockWebSocket.instances).toHaveLength(2);
+    }, { timeout: 3000 });
+
+    await waitFor(() => {
+      expect(screen.getByText('Room connection: connected'))
+        .toBeInTheDocument();
+    });
+
+    MockWebSocket.instances[1].emit('room.snapshot', {
+      ...hostRoom,
+      recent_messages: [{
+        ...request,
+        id: 200,
+        kind: 'text',
+        text: 'Recent chat message',
+        song: null,
+        request_status: null,
+      }],
+      pending_song_requests: [olderRequest],
+      queue: [],
+    });
+
+    const panel = screen.getByRole('region', { name: 'Song requests' });
+
+    expect(await within(panel).findByText('Earlier Song')).toBeInTheDocument();
+    expect(within(panel).queryByText('Test Song')).not.toBeInTheDocument();
+    expect(within(panel).getAllByRole('button', { name: 'Approve' }))
+      .toHaveLength(1);
   });
 
   it('handles a disconnect while waiting for song request confirmation', async () => {

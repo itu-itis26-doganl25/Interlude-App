@@ -103,6 +103,8 @@ function RoomDetailContent({
   // Chat (WBS-10.2)
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [queue, setQueue] = useState<QueuedSong[]>([]);
+  const [songRequestMessages, setSongRequestMessages] =
+    useState<ChatMessage[]>([]);
   const pendingSongAction = useRef<PendingSongAction | null>(null);
 
   const finishSongAction = useCallback((error?: string) => {
@@ -194,6 +196,18 @@ function RoomDetailContent({
 
         setRoom(snapshot);
         setQueue(snapshot.queue ?? []);
+
+        // Pending requests are authoritative and independent of chat history.
+        const recentRequests = (snapshot.recent_messages ?? [])
+          .filter((message) => message.kind === 'request');
+
+        const pendingRequests = snapshot.pending_song_requests
+          ?? recentRequests.filter((message) => message.request_status === 'pending');
+
+        setSongRequestMessages(mergeMessages(
+          recentRequests.filter((message) => message.request_status !== 'pending'),
+          pendingRequests,
+        ));
         setRequests(snapshot.pending_requests ?? []);
         if (Array.isArray(snapshot.recent_messages)) {
           const recent = snapshot.recent_messages;
@@ -315,6 +329,7 @@ function RoomDetailContent({
       case 'room.closed':
         finishSongAction('This room is no longer available.');
         setQueue([]);
+        setSongRequestMessages([]);
         setPending(null);
         setRoom(null);
         setRequests([]);
@@ -332,6 +347,10 @@ function RoomDetailContent({
         }
         setMessages((current) => mergeMessages(current, [message]));
 
+        if (message.kind === 'request') {
+          setSongRequestMessages((current) => mergeMessages(current, [message]));
+        }
+
         if (pendingSongAction.current?.matches(message)) {
           finishSongAction();
         }
@@ -344,7 +363,14 @@ function RoomDetailContent({
 
         if (message?.kind !== 'request' || typeof message.id !== 'number') break;
 
-        setMessages((current) => mergeMessages(current, [message]));
+        setSongRequestMessages((current) => mergeMessages(current, [message]));
+
+        // Update loaded chat messages without inserting old requests into chat.
+        setMessages((current) =>
+          current.some((item) => item.id === message.id)
+            ? mergeMessages(current, [message])
+            : current,
+        );
 
         if (pendingSongAction.current?.matches(message)) {
           finishSongAction();
@@ -953,7 +979,13 @@ function RoomDetailContent({
               {isParticipant && (
                 <SongRequestsPanel
                   compact
-                  messages={messages}
+                  messages={mergeMessages(
+                    messages.filter(
+                      (message) => message.kind === 'request'
+                        && message.request_status !== 'pending',
+                    ),
+                    songRequestMessages,
+                  )}
                   isHost={isHost}
                   connected={socketStatus === 'connected'}
                     searchSongs={searchRequestSongs}
