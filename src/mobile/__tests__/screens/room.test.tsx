@@ -390,17 +390,20 @@ describe('Room screen: listeners and whisper', () => {
     expect(room.sendChat).toHaveBeenCalledWith('public');
   });
 
-  it('discards the draft when the whisper target leaves', async () => {
+  it('keeps a whisper private when its target leaves', async () => {
     mockUseRoom();
     await render(<RoomScreen />);
     await startWhisper();
     await fireEvent.changeText(input(), 'a secret');
     const room = mockUseRoom({ members: [makeMember(me)] });
     await screen.rerender(<RoomScreen />);
-    expect(screen.queryByText('Whisper to melis')).toBeNull();
-    expect(input()).toHaveDisplayValue('');
-    expect(screen.getByText('melis left the room. Your whisper was discarded.')).toBeOnTheScreen();
+    expect(screen.getByText('Whisper to melis')).toBeOnTheScreen();
+    expect(screen.getByText('melis left the room.')).toBeOnTheScreen();
+    await fireEvent(input(), 'submitEditing');
+    expect(screen.getByText('melis left the room. Your whisper was not sent.')).toBeOnTheScreen();
+    expect(input()).not.toHaveDisplayValue('');
     expect(room.sendChat).not.toHaveBeenCalled();
+    expect(room.whisper).not.toHaveBeenCalled();
   });
 });
 

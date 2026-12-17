@@ -76,6 +76,7 @@ describe('apiRoomService', () => {
   it.each([
     [404, 'room_private', 'room_private'],
     [404, 'not_found', 'room_not_found'],
+    [403, 'room_banned', 'room_banned'],
     [409, 'room_full', 'room_full'],
   ])('turns %d %s into %s', async (status, code, expected) => {
     const { server, rooms } = setup();

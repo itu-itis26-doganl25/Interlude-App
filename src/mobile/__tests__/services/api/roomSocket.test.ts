@@ -142,11 +142,16 @@ describe('room socket', () => {
     t.connection.send({ type: 'add_song', songId: '11' });
     t.connection.send({ type: 'resolve_join', requestId: '9', approve: false });
     t.connection.send({ type: 'whisper', toUserId: '2', text: 'psst' });
+    t.connection.send({ type: 'kick', userId: '2' });
+    t.connection.send({ type: 'ban', userId: '2' });
 
     expect(t.sent()).toEqual([
       { type: 'chat.send', payload: { text: 'hi' } },
       { type: 'playback.load', payload: { song_id: 11 } },
       { type: 'join_request.decline', payload: { request_id: 9 } },
+      { type: 'chat.whisper', payload: { to: 2, text: 'psst' } },
+      { type: 'participant.kick', payload: { user_id: 2 } },
+      { type: 'participant.ban', payload: { user_id: 2 } },
     ]);
   });
 
@@ -252,5 +257,33 @@ describe('room socket', () => {
     t.sound({ playing: false, positionMs: 0, durationMs: 200_000, songId: '11' });
 
     expect(t.sent()).toContainEqual({ type: 'playback.next', payload: {} });
+  });
+
+  it('reads a whisper with its recipient', async () => {
+    const t = setup();
+    await t.connect();
+    await t.receive('chat.message', { message: chat({ kind: 'whisper', recipient: user(2) }) });
+
+    expect(t.events.at(-1)).toMatchObject({
+      type: 'message',
+      message: { kind: 'whisper', to: { id: '2', displayName: 'u2' } },
+    });
+  });
+
+  it.each([
+    [false, 'kicked'],
+    [true, 'banned'],
+  ])('tells a removed user (banned: %s)', async (banned, type) => {
+    const t = setup();
+    await t.connect();
+    await t.receive('room.removed', { banned });
+    expect(t.events.at(-1)).toEqual({ type });
+  });
+
+  it('leaves the chat line about a removal to the server', async () => {
+    const t = setup();
+    await t.connect();
+    await t.receive('participant.left', { user: user(2), reason: 'kicked' });
+    expect(t.events.map((e) => e.type)).toEqual(['snapshot', 'member_left']);
   });
 });
