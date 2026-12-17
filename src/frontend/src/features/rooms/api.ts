@@ -15,6 +15,8 @@ export interface RoomSong {
 export interface RoomParticipant {
   user: RoomUser;
   joined_at: string;
+  /** The host made them a co-host: they control the music too. */
+  is_cohost?: boolean;
 }
 
 export interface Room {

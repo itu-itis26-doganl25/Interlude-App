@@ -184,6 +184,13 @@ function RoomDetailContent({
     ? String(room.host.id) === userId
     : false;
 
+  // Co-hosts control the music like the host: playback, the queue and song
+  // requests. Moderation (kick, ban, join requests, invite) stays with the host.
+  const isCohost = room?.participants.some(
+    (participant) => String(participant.user.id) === userId && participant.is_cohost,
+  ) ?? false;
+  const controlsMusic = isHost || isCohost;
+
   // The person you are whispering to is no longer in the room. The whisper
   // stays selected (and unsent) until you stop it yourself, so a private draft
   // never goes to everyone by accident (WBS-10.5).
@@ -338,6 +345,25 @@ function RoomDetailContent({
         break;
       }
 
+      case 'participant.cohost': {
+        const user = payload.user as RoomUser | undefined;
+
+        if (!user) break;
+
+        const cohost = payload.is_cohost === true;
+        setRoom((current) =>
+          current
+            ? {
+                ...current,
+                participants: current.participants.map((item) =>
+                  item.user.id === user.id ? { ...item, is_cohost: cohost } : item,
+                ),
+              }
+            : current,
+        );
+        break;
+      }
+
       case 'host.changed': {
         const host = payload.host as RoomUser | undefined;
 
@@ -348,6 +374,10 @@ function RoomDetailContent({
             ? {
                 ...current,
                 host,
+                // The new host has every power; they stop being a co-host.
+                participants: current.participants.map((item) =>
+                  item.user.id === host.id ? { ...item, is_cohost: false } : item,
+                ),
                 invite_token: current.host.id === host.id
                   ? current.invite_token
                   : null,
@@ -649,8 +679,8 @@ function RoomDetailContent({
   }
 
   function handleAddToQueue(song: RoomSong): Promise<void> {
-    if (!isHost) {
-      return Promise.reject(new Error('Only the host can add songs to the queue.'));
+    if (!controlsMusic) {
+      return Promise.reject(new Error('Only the host and co-hosts can add songs to the queue.'));
     }
     if (socketStatus !== 'connected') {
       return Promise.reject(new Error('Room connection is unavailable.'));
@@ -678,7 +708,7 @@ function RoomDetailContent({
   // The host reorders the queue (WBS-9.6). The list changes when Django's
   // queue.changed arrives, so a refused move never shows a wrong order.
   function moveInQueue(itemId: number, to: number) {
-    if (!isHost) return;
+    if (!controlsMusic) return;
     if (send('queue.move', { item_id: itemId, to })) setActionError('');
     else setActionError('Room connection is unavailable. Please try again.');
   }
@@ -687,8 +717,8 @@ function RoomDetailContent({
     requestId: number,
     decision: 'approve' | 'reject',
   ): Promise<void> {
-    if (!isHost) {
-      return Promise.reject(new Error('Only the host can decide requests.'));
+    if (!controlsMusic) {
+      return Promise.reject(new Error('Only the host and co-hosts can decide requests.'));
     }
 
     return sendSongAction(
@@ -788,6 +818,15 @@ function RoomDetailContent({
   }
 
   // Kick and ban (WBS-10.5, FR-62): host only; the server confirms with participant.left.
+  // The host makes someone a co-host or takes it back. The tag changes when
+  // Django's participant.cohost arrives.
+  function handleCohost(user: RoomUser, cohost: boolean) {
+    if (!isHost) return;
+    setMenuFor(null);
+    if (send('participant.cohost', { user_id: user.id, cohost })) setActionError('');
+    else setActionError('Room connection is unavailable. Please try again.');
+  }
+
   function handleRemove(user: RoomUser, ban: boolean) {
     if (!isHost) return;
     setMenuFor(null);
@@ -1074,10 +1113,11 @@ function RoomDetailContent({
               roomName={room.name}
               enabled={userId !== null && isParticipant}
               fallbackSong={room.current_song}
-              host={isHost ? {
+              host={controlsMusic ? {
                 queueLength: queue.length,
                 connected: socketStatus === 'connected',
                 onCommand: send,
+                autoAdvance: isHost,
               } : undefined}
             />
 
@@ -1108,7 +1148,7 @@ function RoomDetailContent({
                   whisperLeft={whisperLeft}
                   onStopWhisper={() => setWhisperTo(null)}
                   onWhisper={startWhisper}
-                  onSongDecision={isHost ? handleSongDecision : undefined}
+                  onSongDecision={controlsMusic ? handleSongDecision : undefined}
                 />
               ) : (
                 <p className="room-panel room-chat-locked">Join the room to chat.</p>
@@ -1127,7 +1167,7 @@ function RoomDetailContent({
                 </p>
 
                 <ul className="room-participants" aria-label="Participants">
-                  {room.participants.map(({ user }) => {
+                  {room.participants.map(({ user, is_cohost: cohost }) => {
                     const isMe = String(user.id) === userId;
                     const connected = socketStatus === 'connected';
                     return (
@@ -1142,6 +1182,9 @@ function RoomDetailContent({
 
                         {user.id === room.host.id && (
                           <span className="room-host-tag">Host</span>
+                        )}
+                        {user.id !== room.host.id && cohost && (
+                          <span className="room-host-tag room-cohost-tag">Co-host</span>
                         )}
 
                         {isParticipant && !isMe && (
@@ -1171,6 +1214,17 @@ function RoomDetailContent({
                             </button>
                             {isHost && (
                               <>
+                                <button
+                                  type="button"
+                                  className="room-participant-action"
+                                  aria-label={cohost
+                                    ? `Remove ${user.username} as co-host`
+                                    : `Make ${user.username} a co-host`}
+                                  disabled={!connected}
+                                  onClick={() => handleCohost(user, !cohost)}
+                                >
+                                  {cohost ? 'Remove co-host' : 'Make co-host'}
+                                </button>
                                 <button
                                   type="button"
                                   className="room-participant-action"
@@ -1217,7 +1271,7 @@ function RoomDetailContent({
                               </small>
                             )}
                           </span>
-                          {isHost && queue.length > 1 && (
+                          {controlsMusic && queue.length > 1 && (
                             <span className="room-queue-move">
                               <button
                                 type="button"
@@ -1256,11 +1310,11 @@ function RoomDetailContent({
                     ),
                     songRequestMessages,
                   )}
-                  isHost={isHost}
+                  isHost={controlsMusic}
                   connected={socketStatus === 'connected'}
                     searchSongs={searchRequestSongs}
-                  onRequest={isHost ? handleAddToQueue : handleRequestSong}
-                  addsToQueue={isHost}
+                  onRequest={controlsMusic ? handleAddToQueue : handleRequestSong}
+                  addsToQueue={controlsMusic}
                   onDecision={handleSongDecision}
                   />
               )}

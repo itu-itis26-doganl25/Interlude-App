@@ -15,7 +15,7 @@ from apps.catalogue.models import Song
 
 from . import realtime
 from .models import ChatMessage, QueuedSong, Room, RoomParticipant
-from .services import NotHost, NotParticipant, RoomClosed
+from .services import NotHost, NotParticipant, RoomClosed, controls_music
 
 PENDING = "pending"
 QUEUED = "queued"
@@ -92,7 +92,7 @@ def decide_song_request(*, room_id: int, request_id, host, approve: bool) -> Cha
     room = Room.objects.select_for_update().get(pk=room_id)
     if not room.is_active:
         raise RoomClosed
-    if room.host_id != host.id:
+    if not controls_music(room, host):
         raise NotHost
     request = ChatMessage.objects.select_related("author", "song").get(
         pk=request_id, room=room, kind=ChatMessage.Kind.REQUEST
@@ -124,7 +124,7 @@ def add_to_queue(*, room_id: int, host, song_id) -> QueuedSong:
     room = Room.objects.select_for_update().get(pk=room_id)
     if not room.is_active:
         raise RoomClosed
-    if room.host_id != host.id:
+    if not controls_music(room, host):
         raise NotHost
     song = _published_song(song_id)
     item = _queue_song(room, song, host)
@@ -146,7 +146,7 @@ def move_in_queue(*, room_id: int, host, item_id, to) -> None:
     room = Room.objects.select_for_update().get(pk=room_id)
     if not room.is_active:
         raise RoomClosed
-    if room.host_id != host.id:
+    if not controls_music(room, host):
         raise NotHost
 
     queue = list(QueuedSong.objects.filter(room=room).select_related("song"))

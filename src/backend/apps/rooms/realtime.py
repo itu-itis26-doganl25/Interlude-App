@@ -63,6 +63,15 @@ def participant_left(room_id: int, user, *, new_host=None, closed=False, reason=
     })
 
 
+def cohost_changed(room_id: int, user, is_cohost: bool) -> None:
+    """The host made someone a co-host, or took it back."""
+    _send(group_name(room_id), {
+        "type": "room.cohost",
+        "user": user_ref(user),
+        "is_cohost": is_cohost,
+    })
+
+
 def join_request_created(room, request) -> None:
     """Tell the host (only) that someone is waiting."""
     _send(group_name(room.id), {

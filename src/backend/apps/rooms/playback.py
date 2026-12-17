@@ -2,7 +2,7 @@
 Room playback control (WBS-11.2, FR-32-FR-34).
 
 The host controls playback on the room WebSocket; the consumer calls these
-functions. Each one checks that the user is the room's current host (FR-34)
+functions. Each one checks that the user is the room's host or a co-host (FR-34)
 and that there is something to play, then sends the command to the Go media
 server, which streams the audio to everyone over WebRTC. Commands that open
 the audio (load, play, seek) carry a fresh stream URL, because stream URLs
@@ -20,7 +20,7 @@ from apps.catalogue.streaming import AudioUnavailable, StorageUnavailable, strea
 
 from . import media, realtime, song_requests
 from .models import Room
-from .services import NotHost, RoomClosed
+from .services import NotHost, RoomClosed, controls_music
 
 
 class SongUnavailable(Exception):
@@ -65,7 +65,7 @@ def _host_room(room_id: int, user) -> Room:
     )
     if not room.is_active:
         raise RoomClosed
-    if room.host_id != user.id:
+    if not controls_music(room, user):
         raise NotHost
     if not media.is_configured():
         raise media.MediaServerError("MEDIA_SERVER_SECRET is not set")

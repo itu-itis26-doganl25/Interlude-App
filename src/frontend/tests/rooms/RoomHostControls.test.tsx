@@ -170,6 +170,15 @@ describe('RoomHostControls', () => {
     expect(onCommand).toHaveBeenCalledWith('playback.next');
   });
 
+  it('leaves moving on to the host when it is a co-host\'s page', () => {
+    const nearEnd = { ...playing, position: 199.5 };
+    const { rerender } = render(controls({ state: nearEnd, queueLength: 1, autoAdvance: false }));
+    rerender(controls({
+      state: { ...nearEnd, playing: false, position: 0 }, queueLength: 1, autoAdvance: false,
+    }));
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+
   it('does not move on when the queue is empty or the host paused', () => {
     const nearEnd = { ...playing, position: 199.5 };
     const { rerender } = render(controls({ state: nearEnd }));

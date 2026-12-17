@@ -1,6 +1,6 @@
 // Host playback controls for the room (WBS-11.2, FR-32–FR-34): play, pause,
-// seek, choose a song and play the next queued one. Django checks that the
-// sender is the host; this only hides the controls from everyone else.
+// seek, choose a song and play the next queued one. The host and co-hosts get
+// them; Django checks the sender, this only hides them from everyone else.
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -21,6 +21,11 @@ interface RoomHostControlsProps {
   queueLength: number;
   connected: boolean;
   onCommand: RoomCommand;
+  /**
+   * Play the next queued song when one ends. Only the host's page does it:
+   * if every co-host's page did, each would skip a song.
+   */
+  autoAdvance?: boolean;
 }
 
 export function RoomHostControls({
@@ -29,6 +34,7 @@ export function RoomHostControls({
   queueLength,
   connected,
   onCommand,
+  autoAdvance = true,
 }: RoomHostControlsProps) {
   const [seekDraft, setSeekDraft] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
@@ -45,8 +51,8 @@ export function RoomHostControls({
   useEffect(() => {
     const prev = previous.current;
     previous.current = state;
-    if (queueLength > 0 && songEnded(prev, state)) onCommand('playback.next');
-  }, [state, queueLength, onCommand]);
+    if (autoAdvance && queueLength > 0 && songEnded(prev, state)) onCommand('playback.next');
+  }, [state, queueLength, onCommand, autoAdvance]);
 
   const hasSong = song !== null;
   const playing = state?.playing ?? false;

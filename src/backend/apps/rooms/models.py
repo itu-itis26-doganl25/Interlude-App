@@ -49,6 +49,10 @@ class RoomParticipant(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_memberships"
     )
     joined_at = models.DateTimeField(auto_now_add=True)
+    is_cohost = models.BooleanField(
+        default=False,
+        help_text="The host made them a co-host: they control the music too.",
+    )
 
     class Meta:
         # Join order decides who becomes host when the host leaves (FR-28).

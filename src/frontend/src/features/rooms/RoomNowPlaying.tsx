@@ -23,11 +23,13 @@ interface RoomNowPlayingProps {
   enabled: boolean;
   /** The room's song from Django, shown until the media server says otherwise. */
   fallbackSong: RoomSong | null;
-  /** Given only to the host: shows the playback controls. */
+  /** Given only to the host and co-hosts: shows the playback controls. */
   host?: {
     queueLength: number;
     connected: boolean;
     onCommand: RoomCommand;
+    /** Play the next song when one ends: only one page may do it (the host's). */
+    autoAdvance?: boolean;
   };
 }
 

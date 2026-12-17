@@ -181,7 +181,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         try:
             await database_sync_to_async(command)(room_id=self.room_id, user=self.user, **fields)
         except services.NotHost:
-            await self._error("not_host", "Only the host controls playback.")
+            await self._error("not_host", "Only the host and co-hosts control playback.")
         except playback.SongUnavailable:
             await self._error("song_unavailable", "This song can't be played in a room.")
         except playback.NothingLoaded:
@@ -218,7 +218,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
                 room_id=self.room_id, host=self.user, song_id=_field(payload, "song_id")
             )
         except services.NotHost:
-            await self._error("not_host", "Only the host can add songs to the queue.")
+            await self._error("not_host", "Only the host and co-hosts can add songs to the queue.")
         except song_requests.SongUnavailable:
             await self._error("song_unavailable", "This song can't be added to the queue.")
         except (Room.DoesNotExist, services.RoomClosed):
@@ -231,7 +231,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
                 item_id=_field(payload, "item_id"), to=_field(payload, "to"),
             )
         except services.NotHost:
-            await self._error("not_host", "Only the host can reorder the queue.")
+            await self._error("not_host", "Only the host and co-hosts can reorder the queue.")
         except song_requests.InvalidPosition:
             await self._error("message_invalid", "Give the new position as a number.")
         except QueuedSong.DoesNotExist:
@@ -254,7 +254,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
                 room_id=self.room_id, request_id=request_id, host=self.user, approve=approve
             )
         except services.NotHost:
-            await self._error("not_host", "Only the host can do this.")
+            await self._error("not_host", "Only the host and co-hosts can answer song requests.")
         except song_requests.AlreadyDecided:
             await self._error("already_decided", "This request was already answered.")
         except song_requests.SongUnavailable:
@@ -342,6 +342,27 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed):
             await self._error("not_found", "This room is no longer available.")
 
+    # Co-hosts (host only): they control the music too.
+    async def on_cohost(self, payload):
+        user_id = _field(payload, "user_id")
+        cohost = _field(payload, "cohost")
+        if not _is_id(user_id):
+            return await self._error("not_found", "That person is not in the room.")
+        if not isinstance(cohost, bool):
+            return await self._error("message_invalid", "Say whether they are a co-host.")
+        try:
+            await database_sync_to_async(services.set_cohost)(
+                room_id=self.room_id, host=self.user, user_id=user_id, cohost=cohost
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can choose co-hosts.")
+        except services.CannotRemoveSelf:
+            await self._error("message_invalid", "You are the host already.")
+        except services.NotParticipant:
+            await self._error("not_found", "That person is not in the room.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     def _flooding(self) -> bool:
         """True if this message would go over the limit; otherwise count it."""
         now = time.monotonic()
@@ -358,6 +379,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "chat.whisper": on_whisper,
         "participant.kick": on_kick,
         "participant.ban": on_ban,
+        "participant.cohost": on_cohost,
         "room.leave": on_leave,
         "join_request.approve": on_approve,
         "join_request.decline": on_decline,
@@ -409,6 +431,11 @@ class RoomConsumer(AsyncWebsocketConsumer):
             if event["new_host"]["id"] == self.user.id:
                 # You are the host now: a fresh snapshot brings the pending requests.
                 await self._send("room.snapshot", await self._snapshot())
+
+    async def room_cohost(self, event):
+        await self._send("participant.cohost", {
+            "user": event["user"], "is_cohost": event["is_cohost"],
+        })
 
     async def room_playback(self, event):
         await self._send("playback.changed", {"song": event["song"], "playing": event["playing"]})

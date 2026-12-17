@@ -1371,6 +1371,39 @@ body:has(.song-requests-popup) {
   gap: 10px;
 }
 
+/* The host's buttons sit in the header, right of "Now playing" and the song;
+   the seek bar and notices go full width below. */
+.room-detail-page [aria-labelledby="now-playing-title"]:has(.room-host-controls) {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+
+.room-detail-page .room-now-playing > #now-playing-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.room-detail-page .room-now-playing > .room-now-playing-title {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.room-detail-page .room-now-playing > .room-host-controls {
+  display: contents;
+}
+
+.room-detail-page .room-host-controls > .room-host-buttons {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+
+.room-detail-page .room-host-controls > :not(.room-host-buttons) {
+  grid-column: 1 / -1;
+}
+
+.room-detail-page .room-host-controls > .room-now-playing-progress {
+  margin: 10px 0 0;
+}
+
 /* The panel is a grid with a 40px icon column: give everything below the
    title the full width. */
 .room-detail-page .room-now-playing > :not(.feature-icon):not(h2):not(.room-now-playing-title) {
@@ -1639,4 +1672,12 @@ body:has(.song-requests-popup) {
   margin: 8px 0 0;
   color: #c2a8ff;
   font-size: .9rem;
+}
+
+/* Co-hosts control the music: a lighter tag than the host's. */
+.room-host-tag.room-cohost-tag {
+  background: transparent;
+  border: 1px solid #4a3a68;
+  color: #c2a8ff;
+  padding: 5px 9px;
 }

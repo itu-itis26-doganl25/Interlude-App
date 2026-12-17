@@ -100,11 +100,12 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `participant.kick` | `{user_id}` | Host only: remove someone; they may join again. See [Kick and ban](#kick-and-ban-wbs-105-fr-62) |
 | `participant.ban` | `{user_id}` | Host only: remove someone for good (this room only) |
 | `song_request.create` | `{song_id}` | Participants: request a published song; see [Song requests](#song-requests-wbs-96-fr-58) |
-| `song_request.approve` | `{request_id}` | Host only: add the requested song to the room queue |
-| `song_request.reject` | `{request_id}` | Host only: turn the request down |
-| `playback.next` | `{}` | Host only: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
-| `queue.add` | `{song_id}` | Host only: add a published song to the end of the queue, without a request |
-| `queue.move` | `{item_id, to}` | Host only: move a queued song to index `to` (0 = plays next) |
+| `song_request.approve` | `{request_id}` | Host and co-hosts: add the requested song to the room queue |
+| `song_request.reject` | `{request_id}` | Host and co-hosts: turn the request down |
+| `playback.next` | `{}` | Host and co-hosts: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
+| `queue.add` | `{song_id}` | Host and co-hosts: add a published song to the end of the queue, without a request |
+| `queue.move` | `{item_id, to}` | Host and co-hosts: move a queued song to index `to` (0 = plays next) |
+| `participant.cohost` | `{user_id, cohost}` | Host only: make a participant a co-host (`cohost: true`) or take it back. See [Co-hosts](#co-hosts) |
 
 **Server → client**
 
@@ -117,6 +118,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `participant.left` | `{user, reason?}` | Someone left: explicitly, or by not coming back in time. `reason` is `kicked` or `banned` only when the host removed them |
 | `room.removed` | `{banned}` | The host kicked or banned you; the socket then closes with 4403 |
 | `host.changed` | `{host}` | Follows `participant.left` when the host left |
+| `participant.cohost` | `{user, is_cohost}` | The host made someone a co-host, or took it back |
 | `room.closed` | `{}` | The last participant left; the socket then closes with 4404 |
 | `chat.message` | `{message}` | A new chat message, yours included (whispers: only their two parties) |
 | `pong` | `{}` | Reply to `ping` |
@@ -172,8 +174,9 @@ requests in their fresh snapshot; if the room closes, every waiting person is de
 
 ### Playback (WBS-11.2, FR-32–FR-34)
 
-The host controls the room's audio on this socket. Django checks that the
-sender is the current host (FR-34) and that the song can be played, then sends
+The host and co-hosts (see [Co-hosts](#co-hosts)) control the room's audio on
+this socket. Django checks that the sender is the current host or a co-host
+(FR-34) and that the song can be played, then sends
 the command to the Go media server (`src/server`), which streams the audio to
 every listener over WebRTC.
 
@@ -263,6 +266,23 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
   history endpoint leave out whispers between other people.
 - Errors: `not_found` (`to` is not a user id, or that person is not in the
   room), `message_invalid` (bad text, or a whisper to yourself), `slow_down`.
+
+### Co-hosts
+
+- A room has one host and any number of co-hosts. Participants in the snapshot
+  carry `is_cohost`; people who join start as `false`.
+- The host sends `participant.cohost {user_id, cohost: true|false}`. Everyone gets
+  `participant.cohost {user, is_cohost}` and a system message ("mert is now a
+  co-host"). Sending what is already true changes nothing.
+- Co-hosts control the music like the host: the `playback.*` commands, `queue.add`,
+  `queue.move` and approving or rejecting song requests. Kick, ban, join requests,
+  the invite link and choosing co-hosts stay with the host.
+- When the host leaves, the co-host who joined earliest becomes host (and stops
+  being a co-host); with no co-hosts, the earliest participant does, as before.
+  A co-host who leaves or is removed is not a co-host when they come back.
+- Errors: `not_host`, `not_found` (that person is not in the room, or the room
+  closed), `message_invalid` (`cohost` is not true or false, or the host named
+  themselves).
 
 ### Kick and ban (WBS-10.5, FR-62)
 
