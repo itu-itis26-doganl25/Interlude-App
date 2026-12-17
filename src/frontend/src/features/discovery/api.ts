@@ -32,6 +32,15 @@ export interface DiscoveryAlbum {
   updated_at: string;
 }
 
+/**
+ * A genre on the search page and its published songs. Listed most played first,
+ * but play counts are not sent (FR-39: only musicians see their own figures).
+ */
+export interface PopularGenre {
+  name: string;
+  song_count: number;
+}
+
 /** GET /api/analytics/browse/: up to 10 of each. */
 export interface BrowseFeed {
   rooms: Room[];
@@ -44,4 +53,6 @@ export const discoveryApi = {
   browse: () => api.get<BrowseFeed>('/analytics/browse/'),
   /** The signed-in user's own last 10 distinct songs, last played first. */
   recentlyPlayed: () => api.get<DiscoverySong[]>('/analytics/recently-played/'),
+  /** Up to 12 genres with published songs, most played in the last 30 days first. */
+  popularGenres: () => api.get<PopularGenre[]>('/analytics/popular-genres/'),
 };

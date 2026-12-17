@@ -109,6 +109,25 @@ class SongQuerySet(models.QuerySet):
             return qs
         return qs.filter(models.Q(is_published=True) | models.Q(artist=user))
 
+    def with_play_count(self):
+        """
+        Adds `play_count`: all plays of the song that count under the FR-36 rule
+        (the same rule as trending), as a subquery like `like_count`.
+        """
+        from apps.analytics.models import ListeningEvent  # analytics imports this module
+        from apps.analytics.services import counted_play
+
+        plays = (
+            ListeningEvent.objects.filter(counted_play(), song=models.OuterRef("pk"))
+            .order_by()
+            .values("song")
+            .annotate(c=models.Count("*"))
+            .values("c")
+        )
+        return self.annotate(
+            play_count=Coalesce(models.Subquery(plays, output_field=models.IntegerField()), 0)
+        )
+
     def with_like_info(self, user):
         """
         Adds `like_count` and `is_liked` (for this user) as subqueries, so a

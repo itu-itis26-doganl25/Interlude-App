@@ -29,6 +29,7 @@ function mockApi() {
       const none = { count: 0, results: [] };
       return json({ query: q, songs: { count: 1, results: [song] }, albums: none, artists: none, rooms: none, users: none });
     }
+    if (url.pathname === '/api/analytics/popular-genres/') return json([]);
     return json({ count: 0, next: null, previous: null, results: [] });
   });
   vi.stubGlobal('fetch', mock);
@@ -154,7 +155,7 @@ describe('Top-bar search box (WBS-7.2)', { timeout: 15_000 }, () => {
 
     fireEvent.change(box(), { target: { value: '' } });
     await waitFor(() => expect(where(router)).toBe('/search'));
-    expect(screen.getByText(/Use the search bar above/)).toBeInTheDocument();
+    expect(await screen.findByText(/Use the search bar above/)).toBeInTheDocument();
   });
 
   it('keeps a "See all" section and starts again from page 1', async () => {

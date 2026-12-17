@@ -25,6 +25,7 @@ from .serializers import (
     HistoryItemSerializer,
     ListenerStatsSerializer,
     ListeningEventSerializer,
+    PopularGenreSerializer,
     SongStatsSerializer,
     StatsQuerySerializer,
     StudioQuerySerializer,
@@ -231,6 +232,19 @@ class TrendingView(APIView):
     @extend_schema(responses=DiscoverySongSerializer(many=True))
     def get(self, request: Request) -> Response:
         return Response(DiscoverySongSerializer(discovery.trending(), many=True).data)
+
+
+class PopularGenresView(APIView):
+    """
+    Search page default: up to 12 genres, most played in the last 30 days first.
+    Only the order reflects plays; the numbers are not returned (FR-39).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=PopularGenreSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        return Response(PopularGenreSerializer(discovery.popular_genres(), many=True).data)
 
 
 class HistoryPagination(CursorPagination):

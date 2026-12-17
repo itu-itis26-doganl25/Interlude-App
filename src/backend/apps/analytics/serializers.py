@@ -198,6 +198,17 @@ class UpNextQuerySerializer(serializers.Serializer):
         return ids
 
 
+class PopularGenreSerializer(serializers.Serializer):
+    """
+    A genre on the search page: its name and published song count. The play count
+    only sets the order and is never sent (FR-39): for a genre with one song it
+    would be that song's plays, which only its musician may see. Same as trending/.
+    """
+
+    name = serializers.CharField()
+    song_count = serializers.IntegerField()
+
+
 class DiscoverySongSerializer(serializers.ModelSerializer):
     """Read-only song card for discovery lists (WBS-7.3). Never includes the audio file."""
 

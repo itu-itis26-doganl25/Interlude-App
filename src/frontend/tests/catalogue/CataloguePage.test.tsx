@@ -143,6 +143,38 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(last.searchParams.get('page')).toBe('1');
   });
 
+  it('sorts songs by popularity (most played first)', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    expect(within(sort).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['Newest', 'Most popular', 'Title A–Z']);
+    fireEvent.change(sort, { target: { value: '-play_count' } });
+
+    await waitFor(() => expect(location()).toBe('/catalogue?sort=-play_count'));
+    await waitFor(() => expect(listCalls(mock, '/api/catalogue/songs/').at(-1)!
+      .searchParams.get('ordering')).toBe('-play_count'));
+  });
+
+  it('opens the songs of a genre when a song row genre is clicked', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag', { genres: ['rock', 'jazz'] })])) });
+    openAt('/catalogue?filter=air&page=2');
+    const row = within(await screen.findByRole('list', { name: 'Songs' })).getByRole('listitem');
+
+    expect(within(row).getByRole('link', { name: 'rock' })).toHaveAttribute('href', '/catalogue?genre=rock');
+    fireEvent.click(within(row).getByRole('link', { name: 'jazz' }));
+
+    // A fresh list of that genre: the old text filter and page are dropped.
+    await waitFor(() => expect(location()).toBe('/catalogue?genre=jazz'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveValue('jazz'));
+    const last = listCalls(mock, '/api/catalogue/songs/').at(-1)!;
+    expect(last.searchParams.get('genre')).toBe('jazz');
+    expect(last.searchParams.has('search')).toBe(false);
+    expect(last.searchParams.get('page')).toBe('1');
+  });
+
   it('applies the filter at once on Enter and removes it when the box is cleared', async () => {
     const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
     openAt('/catalogue');
@@ -207,15 +239,18 @@ describe('Catalogue page (WBS-7.2)', () => {
 
     expect(await screen.findByText('Song on page 1')).toBeInTheDocument();
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    // A button that cannot be used is hidden: no Previous on the first page.
+    expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Song on page 2')).toBeInTheDocument();
     expect(location()).toBe('/catalogue?page=2');
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Song on page 3')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
     expect(listCalls(mock, '/api/catalogue/songs/').map((u) => u.searchParams.get('page')))
       .toEqual(['1', '2', '3']);
   });

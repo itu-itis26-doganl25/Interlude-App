@@ -66,13 +66,39 @@ afterEach(() => {
 });
 
 describe('Search page (WBS-7.2)', () => {
-  it('asks for a search when there is no query, without calling the API', () => {
-    const mock = mockSearch(() => json(overview({})));
+  it('shows popular genres when there is no query, without searching', async () => {
+    const mock = mockSearch(() => json([
+      { name: 'Rock', song_count: 4 },
+      { name: 'Jazz', song_count: 1 },
+    ]));
     openAt('/search');
 
     expect(screen.getByRole('heading', { name: 'Search music', level: 1 })).toBeInTheDocument();
-    expect(screen.getByText(/Use the search bar above to find songs/)).toBeInTheDocument();
-    expect(mock).not.toHaveBeenCalled();
+    const grid = await screen.findByRole('region', { name: 'Popular genres' });
+    const tiles = within(grid).getAllByRole('link');
+    expect(tiles.map((tile) => tile.textContent)).toEqual(['Rock4 songs', 'Jazz1 song']);
+    expect(screen.queryByText(/Use the search bar above to find songs/)).not.toBeInTheDocument();
+    expect(calls(mock).map((url) => url.pathname)).toEqual(['/api/analytics/popular-genres/']);
+  });
+
+  it('opens the catalogue filtered by a genre', async () => {
+    mockSearch(() => json([{ name: 'Hip-Hop & Rap', song_count: 2 }]));
+    openAt('/search');
+
+    fireEvent.click(await screen.findByRole('link', { name: /Hip-Hop & Rap/ }));
+
+    expect(location()).toBe('/catalogue?genre=Hip-Hop+%26+Rap');
+  });
+
+  it.each([
+    ['there are no genres yet', () => json([])],
+    ['the genres fail to load', () => json({ detail: 'boom' }, 500)],
+  ])('only shows the hint when %s', async (_case, respond) => {
+    mockSearch(respond);
+    openAt('/search');
+
+    expect(await screen.findByText(/Use the search bar above to find songs/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Popular genres' })).not.toBeInTheDocument();
   });
 
   it('shows every section with results, in page order, with links', async () => {
