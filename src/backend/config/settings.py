@@ -172,6 +172,9 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
+     # A password change ends every access token at once, not only when it expires (FR-62):
+    # tokens carry a hash of the password hash, which is checked on every request.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 # --------------------------------------------------------------------------

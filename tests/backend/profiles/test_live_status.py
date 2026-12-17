@@ -261,12 +261,12 @@ class TestPrivacySetting:
     def test_on_by_default(self, api_client, me):
         response = api_client.get(PRIVACY)
         assert response.status_code == 200
-        assert response.data == {"show_listening_now": True}
+        assert response.data["show_listening_now"] is True
 
     def test_turn_it_off_and_on(self, api_client, me):
         response = api_client.patch(PRIVACY, {"show_listening_now": False}, format="json")
         assert response.status_code == 200
-        assert response.data == {"show_listening_now": False}
+        assert response.data["show_listening_now"] is False
         me.refresh_from_db()
         assert me.show_listening_now is False
         api_client.patch(PRIVACY, {"show_listening_now": True}, format="json")

@@ -150,9 +150,15 @@ class ProfileSerializer(serializers.Serializer):
                 services.albums(user), many=True, context=ctx
             ).data
         else:
-            data["recently_played"] = SongCardSerializer(
-                services.recently_played_songs(user), many=True, context=ctx
-            ).data
+            # Hidden from others when the person turned it off (WBS-4.6); you always see your own.
+            # An empty list, not a missing key, so the response keeps the same shape.
+            shows_history = user == viewer or user.show_recently_played
+            data["recently_played"] = (
+                SongCardSerializer(services.recently_played_songs(user),
+                                    many=True, context=ctx).data
+                if shows_history
+                else []
+            )
             data["followed_artists"] = [
                 person_card(artist, following, ctx["request"])
                 for artist, following in services.followed_artists(user, viewer)
@@ -261,9 +267,23 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
 
 class PrivacySettingsSerializer(serializers.Serializer):
-    """GET/PATCH /api/me/privacy/: what others may see (WBS-10.3)."""
+    """
+    GET/PATCH /api/me/privacy/: the account's settings (WBS-10.3, WBS-4.6, FR-62).
+    Besides what others may see, it holds the playback preferences.
+    """
 
-    show_listening_now = serializers.BooleanField()
+    show_listening_now = serializers.BooleanField(
+        help_text="Friends see the song you are playing now."
+    )
+    show_recently_played = serializers.BooleanField(
+        help_text="Others see your recently played songs on your profile."
+    )
+    autoplay = serializers.BooleanField(
+        help_text="Keep playing similar songs when the queue ends."
+    )
+    data_saver = serializers.BooleanField(
+        help_text="Use less mobile data: no prefetching of upcoming songs."
+    )
 
     def update(self, user, validated_data):
         for field, value in validated_data.items():

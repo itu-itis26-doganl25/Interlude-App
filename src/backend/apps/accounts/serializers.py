@@ -151,3 +151,62 @@ class DeleteAccountSerializer(serializers.Serializer):
         if not self.context["request"].user.check_password(value):
             raise serializers.ValidationError("Incorrect password.")
         return value
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """POST /api/auth/password/: the current password, then a new one (FR-62)."""
+
+    current_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+    new_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+
+    def validate_current_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Incorrect password.")
+        return value
+
+    def validate(self, attrs):
+        if attrs["new_password"] == attrs["current_password"]:
+            raise serializers.ValidationError(
+                {"new_password": "Choose a password different from your current one."}
+            )
+        # The same rules as registration (length, common passwords, similar to the username).
+        try:
+            validate_password(attrs["new_password"], user=self.context["request"].user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)}) from exc
+        return attrs
+
+
+class NewTokensSerializer(serializers.Serializer):
+    """The mobile app's new token pair after a password change."""
+
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+
+
+class ChangeEmailSerializer(serializers.Serializer):
+    """POST /api/auth/email/: a new address, confirmed with the password (FR-62)."""
+
+    email = serializers.EmailField()
+    password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+
+    def validate_email(self, value):
+        email = value.strip().lower()
+        user = self.context["request"].user
+        if email == user.email:
+            raise serializers.ValidationError("This is already your e-mail address.")
+        # Same rule as registration: addresses are unique regardless of case.
+        if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+            raise serializers.ValidationError("A user with this e-mail already exists.")
+        return email
+
+    def validate_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Incorrect password.")
+        return value

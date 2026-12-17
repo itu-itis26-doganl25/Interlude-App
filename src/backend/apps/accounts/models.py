@@ -76,6 +76,11 @@ class User(AbstractUser):
     links = models.JSONField(default=list, blank=True)  # musicians: [{"label", "url"}]
     # Privacy (WBS-10.3): whether friends see what this person is listening to now.
     show_listening_now = models.BooleanField(default=True)
+    # Settings (WBS-4.6, FR-62): whether others see this person's recently played songs.
+    show_recently_played = models.BooleanField(default=True)
+    # Playback preferences, kept on the account so every device starts the same way.
+    autoplay = models.BooleanField(default=True)
+    data_saver = models.BooleanField(default=False)
     # Set when an admin removes this user's content for copyright (WBS-3.3). The account is
     # deactivated with it and can never be reactivated (FR-11, UC-22 E2).
     copyright_banned_at = models.DateTimeField(null=True, blank=True)

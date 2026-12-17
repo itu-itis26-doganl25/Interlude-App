@@ -16,7 +16,8 @@ Live status (WBS-10.3, Kağan; see live_status.py):
 `now_playing` on friends and on a friend's profile: null, or
 {"song": <song card>, "room": null | {"visibility": "public", "id", "name"}
                                     | {"visibility": "private"}}
-GET/PATCH /api/me/privacy/  {"show_listening_now": bool}, default true
+GET/PATCH /api/me/privacy/  settings (WBS-4.6): show_listening_now, show_recently_played,
+                            autoplay (default true), data_saver (default false)
 """
 
 # --- UI ve mobil entegrasyon notları (WBS-4.4 web arayüzü, WBS-14.3 mobil) ---
@@ -39,8 +40,9 @@ GET/PATCH /api/me/privacy/  {"show_listening_now": bool}, default true
 #   - Canlı itme yok: ekran açılınca / aşağı çekince listeyi yeniden iste.
 #   - Profil yanıtında da now_playing var; sadece arkadaşlara dolu, diğerlerine null.
 # Gizlilik (/api/me/privacy/):
-#   - GET -> {"show_listening_now": true}; PATCH aynı alanla. Mobil
-#     PrivacySettings.showListeningNow buna eşlenir. showRecentlyPlayed henüz yok.
+#   - GET -> {"show_listening_now", "show_recently_played", "autoplay", "data_saver"};
+#     PATCH bunlardan istediğini. Mobil PrivacySettings.showListeningNow ve
+#     showRecentlyPlayed buna eşlenir; autoplay/data_saver cihazlar arası ayar için.
 # Mobil userService eşlemesi (src/mobile/src/services/userService.ts):
 #   setFollowing -> follow/ (POST|DELETE), getConnections -> followers/ | following/,
 #   getFriends -> /api/me/friends/, getProfile -> follower_count, following_count,
