@@ -1,0 +1,118 @@
+// The chat follows new messages by scrolling its own list, never the page.
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import type { ChatMessage } from '../../src/features/rooms/api';
+import { RoomChat } from '../../src/features/rooms/RoomChat';
+import type { PendingChatMessage } from '../../src/features/rooms/RoomChat';
+
+const author = { id: 9, username: 'mert' };
+
+function message(id: number): ChatMessage {
+  return {
+    id,
+    kind: 'text',
+    author,
+    recipient: null,
+    text: `message ${id}`,
+    song: null,
+    request_status: null,
+    created_at: new Date(Date.UTC(2026, 11, 17, 10, 0, id)).toISOString(),
+  } as ChatMessage;
+}
+
+function chat(messages: ChatMessage[], pending: PendingChatMessage[] = []) {
+  return (
+    <RoomChat
+      messages={messages}
+      pending={pending}
+      joinRequests={[]}
+      userId="7"
+      connected
+      draft=""
+      notice=""
+      canLoadEarlier={false}
+      loadingEarlier={false}
+      canApprove
+      deciding={false}
+      onDraftChange={vi.fn()}
+      onSend={vi.fn()}
+      onLoadEarlier={vi.fn()}
+      onDecide={vi.fn()}
+    />
+  );
+}
+
+/** Gives the jsdom log a size: 1000px of messages in a 200px box. */
+function sized(log: HTMLElement) {
+  Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 });
+  Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 });
+  return log;
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('Chat scrolling', () => {
+  it('scrolls the message list, not the page, when a message arrives', () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    const { rerender } = render(chat([message(1)]));
+    const log = sized(screen.getByRole('log', { name: 'Room chat' }));
+
+    rerender(chat([message(1), message(2)]));
+    expect(log.scrollTop).toBe(1000);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('leaves you where you are while you read older messages', () => {
+    const { rerender } = render(chat([message(1)]));
+    const log = sized(screen.getByRole('log', { name: 'Room chat' }));
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+
+    rerender(chat([message(1), message(2)]));
+    expect(log.scrollTop).toBe(100);
+  });
+
+  it('always shows your own message once you send it', () => {
+    const { rerender } = render(chat([message(1)]));
+    const log = sized(screen.getByRole('log', { name: 'Room chat' }));
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+
+    rerender(chat([message(1)], [{ clientId: 'c1', text: 'hi' }]));
+    expect(log.scrollTop).toBe(1000);
+  });
+});
+
+describe('Arriving messages', () => {
+  it('slide in only when they arrive, not when the chat first fills', () => {
+    const { rerender } = render(chat([message(1), message(2)]));
+    expect(screen.getByText('message 1').closest('li')).not.toHaveClass('room-chat-new');
+
+    rerender(chat([message(1), message(2), message(3)]));
+    expect(screen.getByText('message 3').closest('li')).toHaveClass('room-chat-new');
+    expect(screen.getByText('message 2').closest('li')).not.toHaveClass('room-chat-new');
+  });
+
+  it('do not animate older messages loaded from history', () => {
+    const { rerender } = render(chat([message(5)]));
+    rerender(chat([message(1), message(5)]));
+    expect(screen.getByText('message 1').closest('li')).not.toHaveClass('room-chat-new');
+  });
+
+  it('animate your own message once, while it is being sent', () => {
+    const { rerender } = render(chat([message(1)]));
+    rerender(chat([message(1)], [{ clientId: 'c1', text: 'hi there' }]));
+    expect(screen.getByText('hi there').closest('li')).toHaveClass('room-chat-new');
+
+    const mine = { ...message(2), author: { id: 7, username: 'listener' }, text: 'hi there' };
+    rerender(chat([message(1), mine]));
+    expect(screen.getByText('hi there').closest('li')).not.toHaveClass('room-chat-new');
+  });
+});

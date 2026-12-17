@@ -715,10 +715,6 @@
   margin-top: 8px;
 }
 
-.room-chat-end {
-  height: 0;
-}
-
 .room-chat-notice {
   margin: 0;
   color: #ffb4c0;
@@ -1385,3 +1381,37 @@ body:has(.song-requests-popup) {
   justify-self: start;
 }
 
+
+/* New chat messages slide in; the list scrolls smoothly to them. */
+.room-chat-log {
+  scroll-behavior: smooth;
+}
+
+.room-chat-new {
+  animation: room-chat-enter .28s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.room-chat-own.room-chat-new {
+  transform-origin: bottom right;
+}
+
+@keyframes room-chat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-chat-log {
+    scroll-behavior: auto;
+  }
+
+  .room-chat-new {
+    animation: none;
+  }
+}

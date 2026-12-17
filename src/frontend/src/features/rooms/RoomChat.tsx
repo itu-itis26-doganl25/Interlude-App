@@ -91,16 +91,39 @@ export function RoomChat({
     }
   }
 
-  const endRef = useRef<HTMLLIElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  // True while the list is scrolled to its newest message.
+  const atBottomRef = useRef(true);
+  const sentCountRef = useRef(pending.length);
+  const filledRef = useRef(false);
   const items: Item[] = [
     ...messages.map((message) => ({ key: `m${message.id}`, at: message.created_at, message })),
     ...joinRequests.map((request) => ({ key: `j${request.id}`, at: request.created_at, request })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const newest = items.length ? items[items.length - 1].key : '';
 
-  // Follow new messages, like a chat app.
+  // Only messages that arrive while you watch slide in: not the ones already
+  // there when the chat first fills (the snapshot), nor older pages you load.
+  const newestAt = items.length ? items[items.length - 1].at : null;
+  const [shownFrom, setShownFrom] = useState<string | null>(null);
+  if (shownFrom === null && newestAt !== null) setShownFrom(newestAt);
+  const fresh = (at: string) => shownFrom !== null && at > shownFrom;
+
+  // Follow new messages, like a chat app: scroll only the message list (not
+  // the page), and only if you were already at the bottom or just sent one, so
+  // reading older messages is not interrupted.
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' });
+    const log = logRef.current;
+    const sent = pending.length > sentCountRef.current;
+    sentCountRef.current = pending.length;
+    if (!log || !(atBottomRef.current || sent)) return;
+    // Jump straight to the end when the chat first fills; glide after that.
+    const first = !filledRef.current;
+    if (first) log.style.scrollBehavior = 'auto';
+    log.scrollTop = log.scrollHeight;
+    if (first) log.style.scrollBehavior = '';
+    if (newest) filledRef.current = true;
+    atBottomRef.current = true;
   }, [newest, pending.length]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -123,13 +146,25 @@ export function RoomChat({
         </button>
       )}
 
-      <div role="log" aria-label="Room chat" className="room-chat-log">
+      <div
+        ref={logRef}
+        role="log"
+        aria-label="Room chat"
+        className="room-chat-log"
+        onScroll={(event) => {
+          const log = event.currentTarget;
+          atBottomRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+        }}
+      >
         {items.length === 0 && pending.length === 0 ? (
           <p className="room-chat-empty">No messages yet. Say hi!</p>
         ) : (
           <ol>
             {items.map((item) => ('request' in item ? (
-              <li key={item.key} className="room-chat-card">
+              <li
+                key={item.key}
+                className={`room-chat-card${fresh(item.at) ? ' room-chat-new' : ''}`}
+              >
                 <span><strong>{item.request.user.username}</strong> wants to join</span>
                 <span className="room-chat-card-actions">
                   <button
@@ -156,6 +191,7 @@ export function RoomChat({
                 message={item.message}
                 userId={userId}
                 onWhisper={onWhisper}
+                fresh={fresh(item.at)}
                 songDecision={onSongDecision && {
                   disabled: !connected || decidingSong !== null,
                   busy: decidingSong === item.message.id,
@@ -167,14 +203,13 @@ export function RoomChat({
             {pending.map((message) => (
               <li
                 key={message.clientId}
-                className={`room-chat-message room-chat-own room-chat-pending${
+                className={`room-chat-message room-chat-own room-chat-pending room-chat-new${
                   message.to ? ' room-chat-whisper' : ''}`}
               >
                 <strong>{message.to ? `You whisper to ${message.to.username}` : 'You'}</strong>
                 <span>{message.text}</span>
               </li>
             ))}
-            <li ref={endRef} aria-hidden="true" className="room-chat-end" />
           </ol>
         )}
       </div>
@@ -238,10 +273,13 @@ function MessageItem({
   userId,
   onWhisper,
   songDecision,
+  fresh = false,
 }: {
   message: ChatMessage;
   userId: string | null;
   onWhisper: (user: RoomUser) => void;
+  /** Arrived while you were watching: slides in. */
+  fresh?: boolean;
   /** Given to the host: Approve / Reject on pending song requests. */
   songDecision?: {
     disabled: boolean;
@@ -251,9 +289,11 @@ function MessageItem({
   };
 }) {
   if (message.kind === 'system' || !message.author) {
-    return <li className="room-chat-system">{message.text}</li>;
+    return <li className={`room-chat-system${fresh ? ' room-chat-new' : ''}`}>{message.text}</li>;
   }
   const own = String(message.author.id) === userId;
+  // Your own message already slid in while it was being sent.
+  const enter = fresh && !own ? ' room-chat-new' : '';
   const name = own ? 'You' : message.author.username;
 
   if (message.kind === 'whisper') {
@@ -262,7 +302,7 @@ function MessageItem({
       ? `You whisper to ${message.recipient?.username ?? 'someone'}`
       : `${author.username} whispers to you`;
     return (
-      <li className={`room-chat-message room-chat-whisper${own ? ' room-chat-own' : ''}`}>
+      <li className={`room-chat-message room-chat-whisper${own ? ' room-chat-own' : ''}${enter}`}>
         <strong>{label}</strong>
         <span>{message.text}</span>
         {!own && (
@@ -281,7 +321,7 @@ function MessageItem({
 
   if (message.kind === 'request') {
     return (
-      <li className="room-chat-message room-chat-request">
+      <li className={`room-chat-message room-chat-request${enter}`}>
         <strong>{`${name} requested`}</strong>
         <span className="room-chat-song">{message.song?.title ?? 'A song'}</span>
         <small>{songDecision?.busy ? 'Updating...' : REQUEST_STATUS[message.request_status ?? 'pending']}</small>
@@ -315,7 +355,7 @@ function MessageItem({
   }
 
   return (
-    <li className={`room-chat-message${own ? ' room-chat-own' : ''}`}>
+    <li className={`room-chat-message${own ? ' room-chat-own' : ''}${enter}`}>
       <strong>{name}</strong>
       <span>{message.text}</span>
     </li>

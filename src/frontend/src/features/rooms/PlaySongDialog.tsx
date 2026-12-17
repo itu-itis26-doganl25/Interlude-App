@@ -79,7 +79,7 @@ export function PlaySongDialog({ connected, onPlay, onClose }: {
       {playError && <p role="alert">{playError}</p>}
 
       {!query.trim() ? (
-        <p>Find a song in the catalogue to play for everyone in the room.</p>
+        <p></p>
       ) : searching && results === null ? (
         <p role="status">Searching...</p>
       ) : searchError ? (
