@@ -42,7 +42,7 @@ describe('shared layout and routing (FR-01)', () => {
     ['/profile/followers', 'Followers'],
     ['/profile/following', 'Following'],
     //['/users/id', 'User profile'],
-    ['/musicians/id/report', 'Report copyright concern'],
+    ['/musicians/id/report', 'Report a copyright concern'],
     ['/tracks/abc', 'Track not found'],
     ['/albums/abc', 'Album not found'],
   ])('listener can navigate to %s', (path, title) => {
