@@ -17,6 +17,7 @@ export const paths = {
   register: '/register',
   profile: '/profile',
   editProfile: '/profile/edit',
+  settings: '/settings',
   followers: '/profile/followers',
   following: '/profile/following',
   userFollowers: '/users/:userId/followers',

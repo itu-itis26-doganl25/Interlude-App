@@ -36,15 +36,14 @@ describe('shared layout and routing (FR-01)', () => {
     ['/catalogue', 'Music catalogue'],
     ['/rooms', 'Listening rooms'],
     ['/rooms/example-room', 'Room not found'],
-    //['/profile', 'My profile'],
     ['/playlists', 'My library'],
     ['/playlists/id', 'Playlist not found'],
     ['/profile/followers', 'Followers'],
     ['/profile/following', 'Following'],
-    //['/users/id', 'User profile'],
     ['/musicians/id/report', 'Report a copyright concern'],
     ['/tracks/abc', 'Track not found'],
     ['/albums/abc', 'Album not found'],
+    ['/settings', 'Settings'],
   ])('listener can navigate to %s', (path, title) => {
     openAt(path);
     expect(screen.getByRole('heading', { name: title, level: 1 })).toBeInTheDocument();
