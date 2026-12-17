@@ -18,6 +18,7 @@ export type RoomErrorCode =
   | 'already_requested'
   | 'song_unavailable'
   | 'media_unavailable'
+  | 'unsupported'
   | 'failed';
 
 export class RoomError extends Error {

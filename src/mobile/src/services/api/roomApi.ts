@@ -16,6 +16,9 @@ function toRoomError(error: unknown): unknown {
   if (error.code === 'room_private') {
     return new RoomError('room_private', 'You need an invite link to join this room.');
   }
+  if (error.code === 'room_banned') {
+    return new RoomError('room_banned', 'You are banned from this room.');
+  }
   if (error.status === 404) return gone();
   if (error.status === 409) return new RoomError('room_full', 'This room is full.');
   return error;

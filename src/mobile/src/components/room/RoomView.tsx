@@ -54,6 +54,7 @@ const COMMAND_ERRORS: Partial<Record<RoomErrorCode, string>> = {
   already_requested: 'You already requested this song.',
   song_unavailable: "This song can't be played in a room.",
   media_unavailable: 'Room audio is not available right now.',
+  unsupported: "The server doesn't support this yet.",
 };
 
 /** One open room. The route decides which room is shown; see app/room/[id]. */
@@ -80,12 +81,9 @@ export function RoomView({ id, invite, startSongId }: Props) {
   const { features } = live;
   const canActOnPeople = features.whisper || (isHost && features.moderation);
 
-  // Adjusted during render, so the private draft is never on screen as a public one.
-  if (whisperTo && isInRoom && !memberIds.has(whisperTo.id)) {
-    setWhisperTo(null);
-    setDraft('');
-    setNotice(`${whisperTo.displayName} left the room. Your whisper was discarded.`);
-  }
+  // The whisper stays selected when its target is gone, so a private draft never
+  // turns into a public message; only cancelling does that.
+  const whisperTargetGone = !!whisperTo && isInRoom && !memberIds.has(whisperTo.id);
 
   // ----- leaving -----
 
@@ -194,6 +192,10 @@ export function RoomView({ id, invite, startSongId }: Props) {
   };
 
   const send = () => {
+    if (whisperTo && whisperTargetGone) {
+      setNotice(`${whisperTo.displayName} left the room. Your whisper was not sent.`);
+      return;
+    }
     const sent = whisperTo ? live.whisper(whisperTo.id, draft) : live.sendChat(draft);
     if (sent) setDraft('');
   };
@@ -380,7 +382,12 @@ export function RoomView({ id, invite, startSongId }: Props) {
 
         {whisperTo ? (
           <View style={styles.whisperBar}>
-            <Text style={styles.whisperText}>{`Whisper to ${whisperTo.displayName}`}</Text>
+            <View>
+              <Text style={styles.whisperText}>{`Whisper to ${whisperTo.displayName}`}</Text>
+              {whisperTargetGone ? (
+                <Text style={styles.gone}>{`${whisperTo.displayName} left the room.`}</Text>
+              ) : null}
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Cancel whisper"
@@ -437,5 +444,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   whisperText: { ...typography.label, color: colors.accent },
+  gone: { ...typography.caption, color: colors.textMuted },
   menu: { paddingHorizontal: spacing.lg, gap: spacing.md },
 });

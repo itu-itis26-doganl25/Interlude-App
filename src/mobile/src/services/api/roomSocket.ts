@@ -1,7 +1,7 @@
 /**
  * The live connection to a room. No expo or react-native imports, so the web can use it too.
- * The protocol is in the backend's apps/rooms/README.md; song requests and the queue
- * follow PR #152 and simply stay empty on a server without it.
+ * The protocol is in the backend's apps/rooms/README.md; whispers, kick and ban follow
+ * PR #156 and answer 'unsupported' on a server without it.
  */
 import type {
   ConnectionStatus,
@@ -13,6 +13,7 @@ import type { RoomAudio, RoomAudioState } from '../roomAudio';
 import type { RoomErrorCode } from '../roomService';
 import type { RoomPlayback, Song } from '@/types/models';
 import { isServerId, toId } from './adapters';
+import { ApiError } from './errors';
 import type { People } from './artistNames';
 import type { PersonRef } from './catalogAdapters';
 import type { HttpClient } from './httpClient';
@@ -41,6 +42,7 @@ const ERRORS: Record<string, RoomErrorCode> = {
   already_requested: 'already_requested',
   song_unavailable: 'song_unavailable',
   media_unavailable: 'media_unavailable',
+  unknown_type: 'unsupported',
 };
 
 export interface Socket {
@@ -255,7 +257,8 @@ export function createSocketRoomConnection({
       case 'participant.left': {
         const user = await toRoomUser(payload.user, people);
         emitLive({ type: 'member_left', userId: user.id });
-        emitLive(system(`${user.displayName} left.`));
+        // For a kick or ban the server writes the chat line itself.
+        if (!payload.reason) emitLive(system(`${user.displayName} left.`));
         return;
       }
       case 'host.changed': {
@@ -267,6 +270,10 @@ export function createSocketRoomConnection({
         emitLive(system(`${host.displayName} is the host now.`));
         return;
       }
+      case 'room.removed':
+        audio?.disconnect();
+        emitLive({ type: payload.banned ? 'banned' : 'kicked' });
+        return;
       case 'room.closed':
         emitLive({ type: 'room_ended' });
         return;
@@ -330,8 +337,10 @@ export function createSocketRoomConnection({
         try {
           await http.request(`rooms/${roomId}/join/`, { method: 'POST', body: {} });
           if (current === generation) retryLater(current);
-        } catch {
-          if (current === generation) emit({ type: 'room_ended' });
+        } catch (error) {
+          if (current !== generation) return;
+          const banned = error instanceof ApiError && error.code === 'room_banned';
+          emit({ type: banned ? 'banned' : 'room_ended' });
         }
       }
       return;
@@ -380,6 +389,15 @@ export function createSocketRoomConnection({
       case 'chat':
         frame('chat.send', { text: command.text });
         return;
+      case 'whisper':
+        frame('chat.whisper', { to: Number(command.toUserId), text: command.text });
+        return;
+      case 'kick':
+        frame('participant.kick', { user_id: Number(command.userId) });
+        return;
+      case 'ban':
+        frame('participant.ban', { user_id: Number(command.userId) });
+        return;
       case 'request_song':
         frame('song_request.create', { song_id: Number(command.songId) });
         return;
@@ -414,12 +432,11 @@ export function createSocketRoomConnection({
         if (isOpen) frame('room.leave');
         else http.request(`rooms/${roomId}/leave/`, { method: 'POST' }).catch(() => {});
         return;
-      // The server has no whisper, kick or ban yet.
     }
   };
 
   return {
-    features: { whisper: false, moderation: false, position: !!audio },
+    features: { whisper: true, moderation: true, position: !!audio },
 
     connect(id) {
       if (!isServerId(id)) return;

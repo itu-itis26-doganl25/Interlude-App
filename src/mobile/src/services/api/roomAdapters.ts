@@ -20,6 +20,8 @@ export interface MessageDto {
   id: number;
   kind: string;
   author: PersonRef | null;
+  /** Whispers only; left out by a server without them. */
+  recipient?: PersonRef | null;
   text: string;
   song: { id: number; title: string } | null;
   request_status: 'pending' | 'queued' | 'rejected' | null;
@@ -60,12 +62,14 @@ export const toRoomPage = async (dto: RoomPageDto, people: People): Promise<Room
 });
 
 export const toMessage = async (dto: MessageDto, people: People): Promise<RoomMessage> => {
-  const kind = dto.kind === 'request' || dto.kind === 'system' ? dto.kind : 'chat';
+  const kind =
+    dto.kind === 'request' || dto.kind === 'system' || dto.kind === 'whisper' ? dto.kind : 'chat';
   return {
     id: toId(dto.id),
     kind,
     author: dto.author && (await toRoomUser(dto.author, people)),
     text: dto.text,
+    ...(dto.recipient && { to: await toRoomUser(dto.recipient, people) }),
     ...(dto.song && { song: toBareSong(dto.song) }),
     ...(dto.request_status && { requestStatus: dto.request_status }),
     sentAt: dto.created_at,
