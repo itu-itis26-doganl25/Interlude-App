@@ -1633,3 +1633,10 @@ body:has(.song-requests-popup) {
     opacity: 1;
   }
 }
+
+/* The host's popup stays open after adding a song: confirm it quietly. */
+.song-requests-added {
+  margin: 8px 0 0;
+  color: #c2a8ff;
+  font-size: .9rem;
+}

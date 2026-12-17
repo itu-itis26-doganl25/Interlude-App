@@ -43,6 +43,7 @@ export function SongRequestsPanel({
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [added, setAdded] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
 
@@ -64,6 +65,7 @@ export function SongRequestsPanel({
   function openPicker() {
     setSource('search');
     setError('');
+    setAdded('');
     setExpanded(true);
   }
 
@@ -90,8 +92,14 @@ export function SongRequestsPanel({
 
     setBusy(true);
     setError('');
+    setAdded('');
     try {
       await onRequest(song);
+      if (addsToQueue) {
+        // The host often queues several songs: stay open on the same results.
+        setAdded(`Added ${song.title} to the queue.`);
+        return;
+      }
       setExpanded(false);
       setSource('search');
       setQuery('');
@@ -182,7 +190,7 @@ export function SongRequestsPanel({
           className="playlist-button playlist-button-primary"
           disabled={compact ? busy : !connected || !searchSongs || busy}
           aria-expanded={expanded}
-          onClick={() => setExpanded((current) => !current)}
+          onClick={() => { setAdded(''); setExpanded((current) => !current); }}
         >
           {expanded ? 'Cancel' : requestLabel}
         </button>
@@ -241,6 +249,7 @@ export function SongRequestsPanel({
                       setSongs([]);
                       setSearched(false);
                       setError('');
+                      setAdded('');
                     }}
                     placeholder="Search songs..."
                   />
@@ -293,6 +302,7 @@ export function SongRequestsPanel({
 
       {error && <p className="room-error" role="alert">{error}</p>}
       {busy && <p role="status">Processing...</p>}
+      {!busy && added && <p className="song-requests-added" role="status">{added}</p>}
     </section>
   );
 
@@ -321,7 +331,7 @@ export function SongRequestsPanel({
           title="Song requests"
           titleId={headingId}
           onClose={() => {
-            if (!busy) setExpanded(false);
+            if (!busy) { setAdded(''); setExpanded(false); }
           }}
           wide
         >

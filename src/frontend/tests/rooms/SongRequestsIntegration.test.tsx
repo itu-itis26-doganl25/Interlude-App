@@ -341,9 +341,11 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
     expect(queued).toHaveTextContent('added by listener');
     expect(within(queuePanel()).getByRole('link', { name: 'Test Song' }))
       .toHaveAttribute('href', `/tracks/${song.id}`);
-    await waitFor(() => {
-      expect(screen.queryByRole('region', { name: 'Song requests' })).not.toBeInTheDocument();
-    });
+    // The popup stays open on the same results, ready for the next song.
+    expect(await within(panel).findByText('Added Test Song to the queue.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Song requests' })).toBeInTheDocument();
+    expect(within(panel).getByRole('searchbox')).toHaveValue('Test');
+    expect(within(panel).getByRole('button', { name: 'Add Test Song to queue' })).toBeEnabled();
   });
 
   it('tells the host why a song could not be added to the queue', async () => {
