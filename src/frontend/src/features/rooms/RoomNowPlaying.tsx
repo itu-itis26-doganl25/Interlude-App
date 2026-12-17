@@ -21,7 +21,6 @@ interface RoomNowPlayingProps {
     queueLength: number;
     connected: boolean;
     onCommand: RoomCommand;
-    searchSongs: (query: string) => Promise<RoomSong[]>;
   };
 }
 

@@ -1089,39 +1089,25 @@
   }
 }
 
-.room-song-dialog {
-  position: fixed;
-  inset: 0;
-  width: min(940px, calc(100vw - 32px));
-  max-width: none;
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: 0;
-  border: 1px solid #403655;
-  border-radius: 20px;
-  background: #171623;
-  color: #f4f2fc;
+/* Song requests pop-up: the playlist dialog (DialogShell), wider for its two columns. */
+.playlist-dialog:has(.song-requests-popup) {
+  width: min(900px, 100%);
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  box-shadow: 0 24px 100px #05040de0;
-  z-index: 120;
 }
 
-.room-song-dialog::backdrop {
-  background: rgba(6, 5, 12, .78);
-}
-
-body:has(.room-song-dialog[open]) {
+body:has(.song-requests-popup) {
   overflow: hidden;
 }
 
-.room-song-dialog .song-requests-content {
+.song-requests-popup .song-requests-content {
   background: transparent;
   border: 0;
-  padding: clamp(18px, 3vw, 30px);
+  padding: 0;
 }
 
-.room-song-dialog .song-requests-header {
+.song-requests-popup .song-requests-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1129,7 +1115,7 @@ body:has(.room-song-dialog[open]) {
   margin-bottom: 20px;
 }
 
-.room-song-dialog .song-requests-header h2 {
+.song-requests-popup .song-requests-header h2 {
   margin: 0;
   font-size: 24px;
 }
@@ -1196,21 +1182,21 @@ body:has(.room-song-dialog[open]) {
   font-size: 12px;
 }
 
-.room-song-dialog .song-requests-search {
+.song-requests-popup .song-requests-search {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 10px;
 }
 
-.room-song-dialog .song-requests-search label {
+.song-requests-popup .song-requests-search label {
   display: grid;
   gap: 7px;
   min-width: 0;
   font-size: 13px;
 }
 
-.room-song-dialog .song-requests-search input {
+.song-requests-popup .song-requests-search input {
   width: 100%;
   min-width: 0;
   padding: 11px 13px;
@@ -1221,17 +1207,17 @@ body:has(.room-song-dialog[open]) {
   border-radius: 10px;
 }
 
-.room-song-dialog .song-requests-search > button {
+.song-requests-popup .song-requests-search > button {
   min-height: 42px;
 }
 
-.room-song-dialog .song-requests-search > ul,
-.room-song-dialog .song-requests-search > p {
+.song-requests-popup .song-requests-search > ul,
+.song-requests-popup .song-requests-search > p {
   grid-column: 1 / -1;
 }
 
-.room-song-dialog .song-picker-results,
-.room-song-dialog .song-requests-list {
+.song-requests-popup .song-picker-results,
+.song-requests-popup .song-requests-list {
   max-height: min(390px, 45dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1240,27 +1226,27 @@ body:has(.room-song-dialog[open]) {
   margin: 8px 0 0;
 }
 
-.room-song-dialog .song-picker-results:empty {
+.song-requests-popup .song-picker-results:empty {
   display: none;
 }
 
-.room-song-dialog .song-picker-results li,
-.room-song-dialog .song-requests-list li {
+.song-requests-popup .song-picker-results li,
+.song-requests-popup .song-requests-list li {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
 }
 
-.room-song-dialog .song-request-info {
+.song-requests-popup .song-request-info {
   flex: 1;
   overflow-wrap: anywhere;
 }
 
-.room-song-dialog .song-request-info p {
+.song-requests-popup .song-request-info p {
   margin: 6px 0;
 }
 
-.room-song-dialog .song-request-actions {
+.song-requests-popup .song-request-actions {
   margin: 0;
   gap: 6px;
 }
@@ -1385,12 +1371,6 @@ body:has(.room-song-dialog[open]) {
   gap: 10px;
 }
 
-.room-host-search {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 /* The panel is a grid with a 40px icon column: give everything below the
    title the full width. */
 .room-detail-page .room-now-playing > :not(.feature-icon):not(h2):not(.room-now-playing-title) {
@@ -1401,12 +1381,3 @@ body:has(.room-song-dialog[open]) {
   justify-self: start;
 }
 
-.room-host-search input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: inherit;
-}

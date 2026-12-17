@@ -2,8 +2,10 @@
 // automatic "next song" when one ends.
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { catalogueApi } from '../../src/features/catalogue/api';
+import type { Page, Song } from '../../src/features/catalogue/api';
 import { RoomHostControls } from '../../src/features/rooms/RoomHostControls';
 import { RoomNowPlaying } from '../../src/features/rooms/RoomNowPlaying';
 import { songEnded } from '../../src/features/rooms/roomMediaConnection';
@@ -18,7 +20,18 @@ const playing: RoomMediaState = {
 };
 
 const onCommand = vi.fn(() => true);
-const searchSongs = vi.fn(async () => [{ id: 9, title: 'Dawn' }]);
+
+function catalogueSong(id: number, title: string, isPublished = true): Song {
+  return {
+    id, title, artist: { id: 2, username: 'Slowdive' }, album: null, album_title: null,
+    track_number: null, genres: [], cover: null, duration_seconds: 245,
+    is_published: isPublished, like_count: 0, is_liked: false, created_at: '2026-12-01T00:00:00Z',
+  };
+}
+
+function page(results: Song[]): Page<Song> {
+  return { count: results.length, next: null, previous: null, results };
+}
 
 function controls(props: Partial<Parameters<typeof RoomHostControls>[0]> = {}) {
   return (
@@ -28,7 +41,6 @@ function controls(props: Partial<Parameters<typeof RoomHostControls>[0]> = {}) {
       queueLength={0}
       connected
       onCommand={onCommand}
-      searchSongs={searchSongs}
       {...props}
     />
   );
@@ -37,7 +49,13 @@ function controls(props: Partial<Parameters<typeof RoomHostControls>[0]> = {}) {
 beforeEach(() => {
   onCommand.mockReset();
   onCommand.mockReturnValue(true);
-  searchSongs.mockClear();
+  vi.spyOn(catalogueApi, 'songs').mockResolvedValue(
+    page([catalogueSong(9, 'Dawn'), catalogueSong(10, 'Draft', false)]),
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('RoomHostControls', () => {
@@ -71,16 +89,46 @@ describe('RoomHostControls', () => {
     expect(onCommand).toHaveBeenCalledWith('playback.next', {});
   });
 
-  it('searches for a song and loads it', async () => {
+  it('searches for a song as you type and loads it', async () => {
     render(controls());
     fireEvent.click(screen.getByRole('button', { name: 'Play a song' }));
     fireEvent.change(screen.getByLabelText('Search songs to play'), { target: { value: 'da' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Play Dawn' }));
-    expect(searchSongs).toHaveBeenCalledWith('da');
+    expect(catalogueApi.songs).toHaveBeenCalledWith({ search: 'da', pageSize: 8 });
+    expect(screen.queryByRole('button', { name: 'Play Draft' })).not.toBeInTheDocument();
     expect(onCommand).toHaveBeenCalledWith('playback.load', { song_id: 9 });
-    expect(screen.queryByLabelText('Search songs to play')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens the song search as a popup that × or Escape closes', () => {
+    render(controls());
+    fireEvent.click(screen.getByRole('button', { name: 'Play a song' }));
+    expect(screen.getByRole('dialog', { name: 'Play a song' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play a song' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says when no songs match', async () => {
+    vi.mocked(catalogueApi.songs).mockResolvedValue(page([]));
+    render(controls());
+    fireEvent.click(screen.getByRole('button', { name: 'Play a song' }));
+    fireEvent.change(screen.getByLabelText('Search songs to play'), { target: { value: 'zzz' } });
+    expect(await screen.findByText('No songs match “zzz”.')).toBeInTheDocument();
+  });
+
+  it('keeps the popup open when the song could not be sent', async () => {
+    render(controls());
+    fireEvent.click(screen.getByRole('button', { name: 'Play a song' }));
+    fireEvent.change(screen.getByLabelText('Search songs to play'), { target: { value: 'da' } });
+    const play = await screen.findByRole('button', { name: 'Play Dawn' });
+    onCommand.mockReturnValue(false);
+    fireEvent.click(play);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Not connected to the room');
   });
 
   it('cannot play or pause before a song is chosen', () => {
@@ -143,7 +191,7 @@ describe('RoomNowPlaying for the host', () => {
     vi.mocked(useRoomMedia).mockReturnValue({
       status: 'connected', state: playing, blocked: false, startAudio: vi.fn(),
     });
-    const host = { queueLength: 0, connected: true, onCommand, searchSongs };
+    const host = { queueLength: 0, connected: true, onCommand };
 
     const { rerender } = render(
       <RoomNowPlaying roomId="3" enabled fallbackSong={null} host={host} />,

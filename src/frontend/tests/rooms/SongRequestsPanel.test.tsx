@@ -302,10 +302,16 @@ describe('Compact Song Requests layout', () => {
 
     expect(screen.getByRole('searchbox')).toBeTruthy();
 
-    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.getByRole('dialog', { name: 'Song requests' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.getByText('Browse songs')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Browse songs'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('supports catalogue search in compact mode', async () => {

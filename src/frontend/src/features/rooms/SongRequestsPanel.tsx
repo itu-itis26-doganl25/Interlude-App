@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChatMessage, RoomSong } from './api';
+import { DialogShell } from '../playlists/PlaylistDialogs';
 import { SongRequestLibrary } from './SongRequestLibrary';
 
 interface SongRequestsPanelProps {
@@ -35,7 +36,6 @@ export function SongRequestsPanel({
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
 
@@ -45,25 +45,11 @@ export function SongRequestsPanel({
   const pendingCount = pending.length;
   const requestLabel = searchSongs && !onRequest ? 'Browse songs' : 'Request a song';
 
+  // The pop-up (compact mode) gives focus back to its button when it closes.
   useEffect(() => {
     if (!compact || !expanded) return;
-
-    const dialog = dialogRef.current;
     const trigger = triggerRef.current;
-    if (!dialog) return;
-
-    // Native modal provides keyboard focus containment and an inert background.
-    // The open-attribute fallback also supports DOM test environments.
-    const native = typeof dialog.showModal === 'function'
-      && typeof dialog.close === 'function';
-    if (native) dialog.showModal();
-    else dialog.setAttribute('open', '');
-
-    return () => {
-      if (native && dialog.open) dialog.close();
-      else dialog.removeAttribute('open');
-      trigger?.focus();
-    };
+    return () => trigger?.focus();
   }, [compact, expanded]);
 
   function openPicker() {
@@ -170,6 +156,7 @@ export function SongRequestsPanel({
 
   const content = (
     <section className="room-panel song-requests-content" aria-label="Song requests">
+      {!compact && (
       <div className="song-requests-header">
         <h2 id={headingId}>Song requests</h2>
         <button
@@ -182,6 +169,7 @@ export function SongRequestsPanel({
           {expanded ? 'Cancel' : requestLabel}
         </button>
       </div>
+      )}
 
       {!compact && <p>{pendingCount} pending in loaded messages</p>}
 
@@ -309,19 +297,18 @@ export function SongRequestsPanel({
           {requestLabel}{pendingCount > 0 ? ` (${pendingCount})` : ''}
         </button>
       </section>
+      {/* Same pop-up as "Create a playlist", on <body> so it covers the whole app. */}
       {expanded && createPortal(
-        <dialog
-          ref={dialogRef}
-          className="room-song-dialog"
-          aria-modal="true"
-          aria-labelledby={headingId}
-          onCancel={(event) => {
-            event.preventDefault();
+        <DialogShell
+          title="Song requests"
+          titleId={headingId}
+          onClose={() => {
             if (!busy) setExpanded(false);
           }}
+          wide
         >
-          {content}
-        </dialog>,
+          <div className="song-requests-popup">{content}</div>
+        </DialogShell>,
         document.body,
       )}
     </>
