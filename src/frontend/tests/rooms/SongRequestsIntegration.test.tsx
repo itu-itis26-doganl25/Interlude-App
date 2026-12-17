@@ -637,3 +637,8 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
       .toBeDisabled();
   });
 });
+
+// Room audio has its own tests (useRoomMedia.test.ts); keep it off the network here.
+vi.mock('../../src/features/rooms/useRoomMedia', () => ({
+  useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
+}));

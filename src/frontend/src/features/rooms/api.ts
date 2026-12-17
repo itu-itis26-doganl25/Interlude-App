@@ -106,6 +106,10 @@ export const roomsApi = {
   leave: (id: string | number) =>
     api.post<void>(`rooms/${id}/leave/`),
 
+  /** A fresh media server token for the room's audio (participants only). */
+  mediaToken: (id: string | number) =>
+    api.post<MediaAccess>(`rooms/${id}/media-token/`),
+
   /** Older chat messages, newest first (WBS-10.2). */
   messages: (id: string | number, before?: number) =>
     api.get<ChatHistory>(`rooms/${id}/messages/`, { query: { before } }),

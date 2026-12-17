@@ -30,6 +30,7 @@ import type {
 import { ApiError } from '../../lib/api/client';
 import { useRoomSocket } from './useRoomSocket';
 import { RoomInvitePanel } from './RoomInvitePanel';
+import { RoomNowPlaying } from './RoomNowPlaying';
 import type { RoomSocketMessage } from './useRoomSocket';
 
 interface PendingSongAction {
@@ -398,6 +399,19 @@ function RoomDetailContent({
           finishSongAction();
         }
 
+        break;
+      }
+
+      case 'playback.changed': {
+        // The host loaded, played or paused a song (WBS-11.2).
+        const song = payload.song as RoomSong | null | undefined;
+        if (song !== undefined && (song === null || typeof song.id === 'number')) {
+          setRoom((current) =>
+            current
+              ? { ...current, current_song: song && { id: song.id, title: song.title } }
+              : current,
+          );
+        }
         break;
       }
 
@@ -981,20 +995,17 @@ function RoomDetailContent({
           {pending === null && (
           <div className="room-detail-grid">
             <div className="room-main">
-            <section
-              className="room-panel"
-              aria-labelledby="now-playing-title"
-            >
-              <span className="feature-icon feature-icon-lavender">
-                <Icon name="music" />
-              </span>
-
-              <h2 id="now-playing-title">Now playing</h2>
-
-              <p>
-                {room.current_song?.title ?? 'No track playing'}
-              </p>
-            </section>
+            <RoomNowPlaying
+              roomId={roomId}
+              enabled={userId !== null && isParticipant}
+              fallbackSong={room.current_song}
+              host={isHost ? {
+                queueLength: queue.length,
+                connected: socketStatus === 'connected',
+                onCommand: send,
+                searchSongs: searchRequestSongs,
+              } : undefined}
+            />
 
 
 

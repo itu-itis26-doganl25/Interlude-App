@@ -1334,3 +1334,64 @@ body:has(.room-song-dialog[open]) {
     margin-top: auto;
   }
 }
+
+/* Now playing with room audio (#101) */
+.room-now-playing-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-now-playing-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-now-playing-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.room-now-playing-status {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+/* Host playback controls (WBS-11.2) */
+.room-host-controls {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.room-host-controls input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.room-host-buttons,
+.room-host-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.room-host-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}

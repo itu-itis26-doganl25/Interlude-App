@@ -310,3 +310,8 @@ describe('Join requests in the chat (host)', () => {
     expect(screen.queryByRole('heading', { name: /Join requests/ })).not.toBeInTheDocument();
   });
 });
+
+// Room audio has its own tests (useRoomMedia.test.ts); keep it off the network here.
+vi.mock('../../src/features/rooms/useRoomMedia', () => ({
+  useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
+}));

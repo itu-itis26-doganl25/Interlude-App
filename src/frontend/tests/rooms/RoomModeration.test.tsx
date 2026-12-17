@@ -412,3 +412,53 @@ describe('Kick and ban', () => {
     );
   });
 });
+
+// Room audio has its own tests (useRoomMedia.test.ts); keep it off the network here.
+vi.mock('../../src/features/rooms/useRoomMedia', () => ({
+  useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
+}));
+
+// --------------------------------------------------------------------------
+// Room playback (WBS-11.2, FR-34): host controls on the room page
+// --------------------------------------------------------------------------
+describe('Room playback', () => {
+  it('shows the song the host loaded and lets the host control it', async () => {
+    const socket = await inRoom(myRoom);
+    expect(screen.getByText('No track playing')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+
+    socket.emit('playback.changed', {
+      song: { id: 4, title: 'Midnight', duration_seconds: 200 },
+      playing: false,
+    });
+    expect(screen.getByText('Midnight')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(socket.sent('playback.play')).toEqual([{ type: 'playback.play', payload: {} }]);
+  });
+
+  it('hides the controls from other participants', async () => {
+    const socket = await inRoom(room);
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    expect(screen.getByText('Midnight')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play a song' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Play|Pause)$/ })).not.toBeInTheDocument();
+  });
+
+  it('clears the song when the room stops playing', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    socket.emit('playback.changed', { song: null, playing: false });
+    expect(screen.getByText('No track playing')).toBeInTheDocument();
+  });
+
+  it('tells the host why a song cannot be played', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('error', {
+      code: 'song_unavailable',
+      message: "This song can't be played in a room.",
+      action: 'playback.load',
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent("This song can't be played in a room.");
+  });
+});
