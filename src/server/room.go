@@ -54,6 +54,7 @@ type Room struct {
 	stop     context.CancelFunc // stops the running stream
 	done     chan struct{}      // closed when the running stream has exited
 	peers    map[*Peer]struct{}
+	removed  map[string]time.Time // user id -> when the host removed them (WBS-10.5)
 	nextID   int
 	targetMs float64 // shared delay every listener aligns to; 0 until someone reports
 }
@@ -62,6 +63,7 @@ type Room struct {
 type Peer struct {
 	id      int
 	name    string // username from the media token
+	user    string // user id (the token's sub); empty in -dev mode
 	pc      *webrtc.PeerConnection
 	dc      *webrtc.DataChannel // set once the listener's data channel opens
 	delayMs *float64            // how far behind the server this listener hears now
@@ -116,6 +118,7 @@ func newRoom(trackPath string, duration time.Duration) (*Room, error) {
 		source:   trackPath,
 		duration: duration,
 		peers:    map[*Peer]struct{}{},
+		removed:  map[string]time.Time{},
 	}, nil
 }
 
@@ -128,7 +131,11 @@ func (r *Room) HandleOffer(w http.ResponseWriter, req *http.Request, who *Claims
 		http.Error(w, "invalid offer", http.StatusBadRequest)
 		return
 	}
-	answer, err := r.addPeer(offer, who.Name)
+	if r.wasRemoved(who) {
+		http.Error(w, "removed from this room", http.StatusForbidden)
+		return
+	}
+	answer, err := r.addPeer(offer, who.Name, who.Subject)
 	if err != nil {
 		log.Printf("offer failed: %v", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -137,7 +144,7 @@ func (r *Room) HandleOffer(w http.ResponseWriter, req *http.Request, who *Claims
 	writeJSON(w, answer)
 }
 
-func (r *Room) addPeer(offer webrtc.SessionDescription, name string) (*webrtc.SessionDescription, error) {
+func (r *Room) addPeer(offer webrtc.SessionDescription, name, user string) (*webrtc.SessionDescription, error) {
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{ICEServers: iceServers})
 	if err != nil {
 		return nil, err
@@ -160,7 +167,7 @@ func (r *Room) addPeer(offer webrtc.SessionDescription, name string) (*webrtc.Se
 
 	r.mu.Lock()
 	r.nextID++
-	p := &Peer{id: r.nextID, name: name, pc: pc}
+	p := &Peer{id: r.nextID, name: name, user: user, pc: pc}
 	r.peers[p] = struct{}{}
 	r.mu.Unlock()
 
@@ -222,6 +229,39 @@ func (r *Room) removePeer(p *Peer) {
 	}
 }
 
+// Remove disconnects every listener of this user and refuses the media tokens
+// they were given until now (WBS-10.5: the host kicked or banned them). A token
+// issued later, after a kicked user joined again, still works.
+func (r *Room) Remove(user string) {
+	r.mu.Lock()
+	r.removed[user] = time.Now()
+	var gone []*Peer
+	for p := range r.peers {
+		if p.user == user {
+			gone = append(gone, p)
+		}
+	}
+	r.mu.Unlock()
+	for _, p := range gone {
+		r.removePeer(p)
+	}
+}
+
+// wasRemoved reports whether this token was issued before its user was removed.
+// Token times are whole seconds, so a token from the same second counts as old.
+func (r *Room) wasRemoved(who *Claims) bool {
+	if who.Subject == "" {
+		return false
+	}
+	r.mu.Lock()
+	at, ok := r.removed[who.Subject]
+	r.mu.Unlock()
+	if !ok {
+		return false
+	}
+	return who.IssuedAt == nil || !who.IssuedAt.After(at.Truncate(time.Second))
+}
+
 // HandleControl applies a host command: {"action": "play" | "pause" | "seek", "position": seconds}.
 // HandleControl runs a playback command from Django (or the -dev host page).
 // Commands that open the audio may carry a fresh stream URL, because Django's
@@ -234,6 +274,7 @@ func (r *Room) HandleControl(w http.ResponseWriter, req *http.Request) {
 		Song     *Song   `json:"song"`     // load
 		Duration float64 `json:"duration"` // load: seconds, 0 if unknown
 		Play     bool    `json:"play"`     // load: start right away
+		User     string  `json:"user"`     // remove: the user id to disconnect
 	}
 	if err := json.NewDecoder(req.Body).Decode(&cmd); err != nil {
 		http.Error(w, "invalid command", http.StatusBadRequest)
@@ -270,6 +311,12 @@ func (r *Room) HandleControl(w http.ResponseWriter, req *http.Request) {
 		}
 	case "pause":
 		r.Pause()
+	case "remove":
+		if cmd.User == "" {
+			http.Error(w, "remove needs a user", http.StatusBadRequest)
+			return
+		}
+		r.Remove(cmd.User)
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 		return

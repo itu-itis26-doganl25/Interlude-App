@@ -236,16 +236,66 @@ describe('Whispers', () => {
     expect(screen.getByText('Whispering to mert')).toBeInTheDocument();
   });
 
-  it('stops whispering when that person leaves', async () => {
+  it('never sends a private draft to everyone when that person leaves', async () => {
     const socket = await inRoom();
     optionsFor('mert');
     fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    fireEvent.change(input(), { target: { value: 'just between us' } });
 
     socket.emit('participant.left', { user: guest });
-    expect(screen.queryByText('Whispering to mert')).not.toBeInTheDocument();
+    expect(screen.getByText('mert left the room')).toBeInTheDocument();
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(socket.sent('chat.send')).toEqual([]);
+    expect(socket.sent('chat.whisper')).toEqual([]);
+    expect(input()).toHaveValue('just between us');
     expect(screen.getByRole('status', { name: 'Chat notice' })).toHaveTextContent(
-      'mert left the room.',
+      'mert left the room. Your whisper was not sent.',
     );
+  });
+
+  it('writes to everyone again only after you stop whispering yourself', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    socket.emit('participant.left', { user: guest });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop whispering' }));
+    type('hello all');
+    expect(socket.sent('chat.send')).toEqual([
+      { type: 'chat.send', payload: { text: 'hello all', client_id: 'c1' } },
+    ]);
+  });
+
+  it('can whisper again if that person comes back', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    socket.emit('participant.left', { user: guest });
+    socket.emit('participant.joined', { user: guest, joined_at: '2026-12-05T11:00:00Z', online: false });
+
+    type('welcome back');
+    expect(socket.sent('chat.whisper')).toEqual([
+      { type: 'chat.whisper', payload: { to: 9, text: 'welcome back', client_id: 'c1' } },
+    ]);
+  });
+
+  it('notices a whisper partner who left while you were reconnecting', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    socket.emit('room.snapshot', {
+      ...room,
+      participants: room.participants.filter(({ user }) => user.id !== guest.id),
+      participant_count: 2,
+      recent_messages: [],
+    });
+
+    type('still there?');
+    expect(socket.sent('chat.whisper')).toEqual([]);
+    expect(socket.sent('chat.send')).toEqual([]);
+    expect(input()).toHaveValue('still there?');
   });
 
   it('takes the text back if that person is no longer in the room', async () => {

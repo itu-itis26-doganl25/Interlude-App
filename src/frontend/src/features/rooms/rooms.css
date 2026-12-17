@@ -648,6 +648,11 @@
   font-size: 12px;
 }
 
+.room-chat-whisper-left {
+  border-color: #f0aebe;
+  color: #f0aebe;
+}
+
 .room-chat-whisper-stop {
   width: 24px;
   height: 24px;

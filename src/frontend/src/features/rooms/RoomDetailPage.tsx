@@ -138,6 +138,12 @@ function RoomDetailContent({
     ? String(room.host.id) === userId
     : false;
 
+  // The person you are whispering to is no longer in the room. The whisper
+  // stays selected (and unsent) until you stop it yourself, so a private draft
+  // never goes to everyone by accident (WBS-10.5).
+  const whisperLeft = whisperTo !== null && room !== null &&
+    !room.participants.some((participant) => participant.user.id === whisperTo.id);
+
   useEffect(() => {
     let active = true;
 
@@ -255,11 +261,6 @@ function RoomDetailContent({
         const user = payload.user as RoomUser | undefined;
 
         if (!user) break;
-
-        if (whisperTo?.id === user.id) {
-          setWhisperTo(null);
-          setChatNotice(`${user.username} left the room.`);
-        }
 
         setRoom((current) => {
           if (!current) return current;
@@ -460,6 +461,11 @@ function RoomDetailContent({
           'Secret commands: /snow, /rain, /stars, /flowers, /fireflies, /bubbles, /lofi, /party, /fireworks, /newyear, /surprise, /off'
         );
         return;
+    }
+
+    if (whisperTo && whisperLeft) {
+      setChatNotice(`${whisperTo.username} left the room. Your whisper was not sent.`);
+      return;
     }
 
     nextClientId.current += 1;
@@ -801,6 +807,7 @@ function RoomDetailContent({
                   onLoadEarlier={handleLoadEarlier}
                   onDecide={handleDecision}
                   whisperTo={whisperTo}
+                  whisperLeft={whisperLeft}
                   onStopWhisper={() => setWhisperTo(null)}
                   onWhisper={startWhisper}
                 />

@@ -15,7 +15,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.rooms import services
+from apps.rooms import media, services
 from apps.rooms.models import ChatMessage, JoinRequest, RoomBan, RoomParticipant
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.django_db(transaction=True)]
@@ -34,6 +34,28 @@ def realtime_settings(settings):
 
 def _user(name):
     return User.objects.create_user(name, f"{name}@example.com", "pw-123456!")
+
+
+@pytest.fixture
+def go(monkeypatch, settings):
+    """Stands in for the Go media server; records every command sent to it."""
+    settings.MEDIA_SERVER_URL = "http://media.test"
+    settings.MEDIA_SERVER_SECRET = "s" * 40
+
+    class FakeMediaServer:
+        def __init__(self):
+            self.calls = []
+            self.down = False
+
+        def send_control(self, room_id, command):
+            if self.down:
+                raise media.MediaServerError("connection refused")
+            self.calls.append((room_id, command))
+            return {}
+
+    fake = FakeMediaServer()
+    monkeypatch.setattr(media, "send_control", fake.send_control)
+    return fake
 
 
 @pytest.fixture
@@ -370,3 +392,53 @@ class TestService:
 
         with pytest.raises(services.RoomClosed):
             await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=True)
+
+
+# --------------------------------------------------------------------------
+# Room audio: a removed user loses the WebRTC stream too (review on #156)
+# --------------------------------------------------------------------------
+class TestRoomAudio:
+    @pytest.mark.parametrize("ban", [False, True])
+    async def test_the_media_server_disconnects_them(self, listener, spammer, go, ban):
+        room = await create_room(host=listener, name="Room")
+        await join_room(room_id=room.id, user=spammer)
+
+        await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=ban)
+        assert go.calls == [(room.id, {"action": "remove", "user": str(spammer.id)})]
+
+    async def test_over_the_socket_too(self, listener, spammer, go):
+        room, (host, bad) = await room_with(listener, spammer)
+
+        await send(host, "participant.ban", user_id=spammer.id)
+        await closed_with(bad)
+        assert go.calls == [(room.id, {"action": "remove", "user": str(spammer.id)})]
+        await close_all(host)
+
+    async def test_they_are_removed_even_if_the_media_server_is_down(self, listener, spammer, go):
+        go.down = True
+        room = await create_room(host=listener, name="Room")
+        await join_room(room_id=room.id, user=spammer)
+
+        await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=True)
+        assert not await is_participant(room, spammer)
+        assert await is_banned(room, spammer)
+
+    async def test_nothing_is_sent_without_a_media_server(self, listener, spammer, go, settings):
+        settings.MEDIA_SERVER_SECRET = ""
+        room = await create_room(host=listener, name="Room")
+        await join_room(room_id=room.id, user=spammer)
+
+        await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=False)
+        assert go.calls == []
+
+    async def test_they_cannot_get_a_new_media_token(self, listener, spammer):
+        room = await create_room(host=listener, name="Room")
+        await join_room(room_id=room.id, user=spammer)
+        await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=False)
+
+        client = APIClient()
+        client.force_authenticate(spammer)
+        response = await sync_to_async(client.post)(
+            reverse("rooms:room-media-token", args=[room.id])
+        )
+        assert response.status_code in (403, 404)

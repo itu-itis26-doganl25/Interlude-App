@@ -14,6 +14,7 @@ both take the last place or both become host.
 Changes are announced to the room's open sockets once they are committed, so
 a client never hears about something that was rolled back.
 """
+import logging
 import secrets
 
 from django.conf import settings
@@ -21,8 +22,10 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from . import realtime
+from . import media, realtime
 from .models import ChatMessage, JoinRequest, Room, RoomBan, RoomParticipant
+
+logger = logging.getLogger(__name__)
 
 
 class RoomClosed(Exception):
@@ -217,7 +220,8 @@ def leave_room(*, room_id: int, user) -> Room:
 def remove_participant(*, room_id: int, host, user_id: int, ban: bool) -> None:
     """
     The host kicks (`ban=False`, they may come back) or bans (they may not) a
-    participant (WBS-10.5, FR-62). Their sockets are told and closed.
+    participant (WBS-10.5, FR-62). Their sockets are told and closed, and the
+    media server drops their audio and the media tokens they already have.
     Raises Room.DoesNotExist, RoomClosed, NotHost, CannotRemoveSelf or NotParticipant.
     """
     room = Room.objects.select_for_update().get(pk=room_id)
@@ -238,7 +242,19 @@ def remove_participant(*, room_id: int, host, user_id: int, ban: bool) -> None:
         RoomBan.objects.get_or_create(room=room, user=user)
     reason = "banned" if ban else "kicked"
     transaction.on_commit(lambda: realtime.participant_left(room.id, user, reason=reason))
+    transaction.on_commit(lambda: _cut_audio(room.id, user.id))
     _post_system(room, f"{user.username} was {'banned' if ban else 'removed'} by the host")
+
+
+def _cut_audio(room_id: int, user_id: int) -> None:
+    """Disconnect a removed user from the room's audio (WebRTC) and void their tokens."""
+    if not media.is_configured():
+        return
+    try:
+        media.send_control(room_id, {"action": "remove", "user": str(user_id)})
+    except media.MediaServerError as exc:
+        # They are out of the room either way; their token expires within minutes.
+        logger.warning("could not remove user %s from room %s audio: %s", user_id, room_id, exc)
 
 
 def clean_message_text(text) -> str:

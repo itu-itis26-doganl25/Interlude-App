@@ -42,6 +42,7 @@ export function RoomChat({
   onLoadEarlier,
   onDecide,
   whisperTo = null,
+  whisperLeft = false,
   onStopWhisper = () => {},
   onWhisper = () => {},
 }: {
@@ -63,6 +64,8 @@ export function RoomChat({
   onDecide: (requestId: number, decision: 'approve' | 'decline') => void;
   /** Who the next message is whispered to; null sends to everyone. */
   whisperTo?: RoomUser | null;
+  /** That person left: nothing is sent until the whisper is stopped. */
+  whisperLeft?: boolean;
   onStopWhisper?: () => void;
   onWhisper?: (user: RoomUser) => void;
 }) {
@@ -153,8 +156,12 @@ export function RoomChat({
       )}
 
       {whisperTo && (
-        <div className="room-chat-whisper-bar">
-          <span>{`Whispering to ${whisperTo.username}`}</span>
+        <div className={`room-chat-whisper-bar${whisperLeft ? ' room-chat-whisper-left' : ''}`}>
+          <span>
+            {whisperLeft
+              ? `${whisperTo.username} left the room`
+              : `Whispering to ${whisperTo.username}`}
+          </span>
           <button
             type="button"
             className="room-chat-whisper-stop"
