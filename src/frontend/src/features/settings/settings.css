@@ -1,0 +1,41 @@
+/* Settings page (WBS-4.6). Form fields reuse the profile edit styles (profiles.css). */
+
+.settings-sections { display: flex; flex-direction: column; max-width: 620px; }
+.settings-section {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 22px 0; border-top: 1px solid var(--border);
+}
+.settings-section h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.settings-current { margin: 0; color: #aaa5bd; font-size: 13px; line-height: 1.6; }
+.settings-current strong { color: #f1ebff; }
+
+.settings-form { gap: 14px; }
+.settings-form > .button,
+.settings-actions { align-self: flex-start; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Switches: a checkbox drawn as a toggle; role="switch" tells screen readers. */
+.settings-switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 4px 0; }
+.settings-switch-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.settings-switch-text label { color: #f4f2fc; font-size: 14px; font-weight: 650; cursor: pointer; }
+.settings-switch-text small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.settings-switch input {
+  appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0;
+  border-radius: 999px; background: #3a3450; cursor: pointer; transition: background .15s;
+}
+.settings-switch input::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: #ede5f8; transition: transform .15s;
+}
+.settings-switch input:checked { background: #c2a8ff; }
+.settings-switch input:checked::after { transform: translateX(18px); background: #24163a; }
+.settings-switch input:focus-visible { outline: 2px solid #d1baff; outline-offset: 3px; }
+.settings-switch input:disabled { opacity: .6; cursor: wait; }
+
+/* Danger zone */
+.settings-danger h2 { color: #f8c7d1; }
+.settings-check { display: flex; align-items: flex-start; gap: 10px; color: #ddd6ee; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.settings-check input { margin-top: 3px; }
+.settings-danger-button { background: #f2afbe; color: #3a1622; }
+.settings-danger-button:hover:not(:disabled) { background: #f8c7d1; }
+.settings-danger-button:disabled { opacity: .5; cursor: not-allowed; }

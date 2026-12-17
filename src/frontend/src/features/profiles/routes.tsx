@@ -6,11 +6,13 @@ import './profiles.css';
 import { Route } from 'react-router-dom';
 import { paths } from '../../app/paths';
 import { ReportPage } from '../moderation/ReportPage';
+import { SettingsPage } from '../settings/SettingsPage';
 
 // Ownership: auth and profiles developer. Layout and authorization guards are shared.
 export const profileRoutes = [
   <Route key="profile" path={paths.profile} element={<ProfilePage />} />,
   <Route key="edit-profile" path={paths.editProfile} element={<EditProfilePage />} />,
+  <Route key="settings" path={paths.settings} element={<SettingsPage />} />,
   <Route key="followers" path={paths.followers} element={<FollowListPage kind="followers" />} />,
   <Route key="following" path={paths.following} element={<FollowListPage kind="following" />} />,
   <Route key="user-followers" path={paths.userFollowers} element={<FollowListPage kind="followers" />} />,
