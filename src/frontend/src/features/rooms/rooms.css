@@ -154,8 +154,34 @@
   white-space: nowrap;
 }
 
-.room-participants .room-participant-name + .room-host-tag {
+.room-participants .room-participant-person + .room-host-tag {
   margin-left: 0;
+}
+
+/* Picture and name together open the person's profile. */
+.room-participant-person {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.room-participant-person .avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+}
+
+.room-participant-person:hover,
+.room-participant-person:focus-visible {
+  text-decoration: none;
+}
+
+.room-participant-person:hover .room-participant-name,
+.room-participant-person:focus-visible .room-participant-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .room-participants li:has(.room-participant-actions) {

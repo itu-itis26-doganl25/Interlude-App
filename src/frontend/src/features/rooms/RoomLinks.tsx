@@ -8,16 +8,17 @@ import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
 import type { RoomSong, RoomUser } from './api';
 
-export function RoomUserLink({ user, userId, children }: {
+export function RoomUserLink({ user, userId, children, className }: {
   user: RoomUser;
   /** The signed-in user's id: their own name goes to their profile page. */
   userId: string | null;
   children?: ReactNode;
+  className?: string;
 }) {
   const own = String(user.id) === userId;
   return (
     <Link
-      className="room-link"
+      className={className ? `room-link ${className}` : 'room-link'}
       to={own ? paths.profile : links.user(String(user.id))}
       target="_blank"
       rel="noopener"

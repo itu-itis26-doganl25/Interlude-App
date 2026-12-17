@@ -5,6 +5,9 @@ import { api } from '../../lib/api/client';
 export interface RoomUser {
   id: number;
   username: string;
+  /** Sent for participants (the list shows their picture). */
+  display_name?: string;
+  avatar_url?: string | null;
 }
 
 export interface RoomSong {

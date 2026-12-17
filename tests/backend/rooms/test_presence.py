@@ -117,6 +117,11 @@ def user_ref(user):
     return {"id": user.id, "username": user.username}
 
 
+def person_ref(user):
+    """A participant: also their name and picture, for the participant list."""
+    return {**user_ref(user), "display_name": user.display_name, "avatar_url": None}
+
+
 def online_of(snapshot):
     return {p["user"]["username"]: p["online"] for p in snapshot["participants"]}
 
@@ -199,7 +204,7 @@ class TestPresence:
         await join_room(room_id=room.id, user=friend)
         socket, snapshot = await connect(room.id, listener)
         assert [p["user"] for p in snapshot["participants"]] == [
-            user_ref(listener), user_ref(friend),
+            person_ref(listener), person_ref(friend),
         ]
         # The friend joined over REST but has no socket open yet.
         assert online_of(snapshot) == {"listener1": True, "friend1": False}
@@ -375,7 +380,7 @@ class TestRestBroadcasts:
         response = await rest(friend, "post", f"/api/rooms/{room.id}/join/")
         assert response.status_code == 200
         joined = await next_of(host_socket, "participant.joined")
-        assert joined["user"] == user_ref(friend)
+        assert joined["user"] == person_ref(friend)
         assert joined["online"] is False
         await host_socket.disconnect()
 

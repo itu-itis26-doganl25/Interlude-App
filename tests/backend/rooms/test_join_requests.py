@@ -88,6 +88,11 @@ def user_ref(user):
     return {"id": user.id, "username": user.username}
 
 
+def person_ref(user):
+    """A participant: also their name and picture, for the participant list."""
+    return {**user_ref(user), "display_name": user.display_name, "avatar_url": None}
+
+
 @sync_to_async
 def private_room(host, *, auto_approve=False):
     return services.create_room(
@@ -229,7 +234,7 @@ class TestDecision:
         assert await next_of(host, "join_request.resolved") == {
             "request_id": request["id"], "outcome": "approved",
         }
-        assert (await next_of(host, "participant.joined"))["user"] == user_ref(friend)
+        assert (await next_of(host, "participant.joined"))["user"] == person_ref(friend)
         assert await next_of(host, "participant.online") == {"user": user_ref(friend)}
         assert await pending_count() == 0
         await joiner.disconnect()

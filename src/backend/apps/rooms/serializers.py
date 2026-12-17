@@ -3,6 +3,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from apps.accounts.serializers import avatar_url
 from apps.catalogue.models import Song
 
 from .models import ChatMessage, JoinRequest, QueuedSong, Room, RoomParticipant
@@ -15,6 +16,19 @@ class RoomUserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ParticipantUserSerializer(RoomUserSerializer):
+    """A person in the participant list: also their name and picture, for the avatar."""
+
+    avatar_url = serializers.SerializerMethodField()
+
+    class Meta(RoomUserSerializer.Meta):
+        fields = RoomUserSerializer.Meta.fields + ["display_name", "avatar_url"]
+        read_only_fields = fields
+
+    def get_avatar_url(self, user) -> str | None:
+        return avatar_url(user, self.context.get("request"))
+
+
 class RoomSongSerializer(serializers.ModelSerializer):
     class Meta:
         model = Song
@@ -23,7 +37,7 @@ class RoomSongSerializer(serializers.ModelSerializer):
 
 
 class ParticipantSerializer(serializers.ModelSerializer):
-    user = RoomUserSerializer(read_only=True)
+    user = ParticipantUserSerializer(read_only=True)
 
     class Meta:
         model = RoomParticipant

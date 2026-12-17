@@ -28,6 +28,12 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           ws: true,
         },
+        // Uploaded files in local development. Room socket messages carry them as
+        // /media/... paths (no request to make them absolute); Azure gives full URLs.
+        '/media': {
+          target: env.DEV_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+        },
       },
     },
     test: {
