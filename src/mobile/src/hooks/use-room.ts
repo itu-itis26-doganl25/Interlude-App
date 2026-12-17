@@ -70,7 +70,7 @@ const END_TOLERANCE_MS = 2000;
 /** `offsetMs` is how far the server clock is ahead of the device clock. */
 function positionOf(playback: RoomPlayback | null, offsetMs: number): number {
   if (!playback?.song) return 0;
-  const position = playback.isPlaying
+  const position = playback.isPlaying && playback.audible !== false
     ? playback.positionMs + Date.now() + offsetMs - Date.parse(playback.updatedAt)
     : playback.positionMs;
   return Math.min(Math.max(position, 0), playback.song.durationMs);
@@ -192,7 +192,8 @@ export function useRoom(
     const syncListen = () => {
       const { status, playback } = stateRef.current;
       // Without a position nothing is heard here, so nothing is counted.
-      const audible = features.position && status === 'live' && playback?.isPlaying;
+      const audible =
+        features.position && status === 'live' && playback?.isPlaying && playback.audible !== false;
       tracker.hear(audible ? playback.song : null);
     };
 

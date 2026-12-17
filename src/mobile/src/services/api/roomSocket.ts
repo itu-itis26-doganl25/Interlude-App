@@ -117,6 +117,8 @@ export function createSocketRoomConnection({
   let song: Song | null = null;
   let playing = false;
   let heard: RoomAudioState | null = null;
+  /** False until the media server speaks, and again when its connection drops. */
+  let audible = false;
   let queueLength = 0;
   /** Songs the host picked while something was playing: requested, then approved at once. */
   const ownPicks = new Set<string>();
@@ -137,7 +139,14 @@ export function createSocketRoomConnection({
 
   const playbackNow = (positionMs: number): RoomPlayback => {
     const now = new Date().toISOString();
-    return { song, isPlaying: playing, positionMs, updatedAt: now, serverTime: now };
+    return {
+      song,
+      isPlaying: playing,
+      positionMs,
+      updatedAt: now,
+      serverTime: now,
+      ...(audio && { audible: audible && heard?.songId === song?.id }),
+    };
   };
 
   const toPlayback = async (dto: SongDto | null, isPlaying: boolean): Promise<RoomPlayback> => {
@@ -153,7 +162,12 @@ export function createSocketRoomConnection({
   /** Within this much of the end, a stop means the song is over. */
   const END_MS = 2000;
 
-  const hearAudio = (state: RoomAudioState) => {
+  const hearAudio = (state: RoomAudioState | null) => {
+    audible = !!state;
+    if (!state) {
+      if (song) emit({ type: 'play_state', playback: playbackNow(heard?.positionMs ?? 0) });
+      return;
+    }
     // The socket announces the song; until then this is about another one.
     if (!song || state.songId !== song.id) return;
     const previous = heard?.songId === song.id ? heard : null;
@@ -169,17 +183,6 @@ export function createSocketRoomConnection({
       previous.durationMs - previous.positionMs <= END_MS;
     if (ended && isHost && queueLength > 0) frame('playback.next');
   };
-
-  const system = (text: string): RoomEvent => ({
-    type: 'message',
-    message: {
-      id: `system-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      kind: 'system',
-      author: null,
-      text,
-      sentAt: new Date().toISOString(),
-    },
-  });
 
   /** Turns one server message into events. `emitLive` drops them after a disconnect. */
   const handle = async (type: string, payload: any, emitLive: (event: RoomEvent) => void) => {
@@ -250,14 +253,11 @@ export function createSocketRoomConnection({
       case 'participant.joined': {
         const user = await toRoomUser(payload.user, people);
         emitLive({ type: 'member_joined', member: { user, joinedAt: payload.joined_at } });
-        emitLive(system(`${user.displayName} joined.`));
         return;
       }
       case 'participant.left': {
         const user = await toRoomUser(payload.user, people);
         emitLive({ type: 'member_left', userId: user.id });
-        // For a kick or ban the server writes the chat line itself.
-        if (!payload.reason) emitLive(system(`${user.displayName} left.`));
         return;
       }
       case 'host.changed': {
@@ -266,7 +266,6 @@ export function createSocketRoomConnection({
         // A new host gets a snapshot right after.
         isHost = false;
         emitLive({ type: 'host_changed', hostId: host.id, hostName: host.displayName });
-        emitLive(system(`${host.displayName} is the host now.`));
         return;
       }
       case 'room.removed':
@@ -461,6 +460,7 @@ export function createSocketRoomConnection({
       socket?.close();
       audio?.disconnect();
       heard = null;
+      audible = false;
       song = null;
       socket = null;
       report('closed');

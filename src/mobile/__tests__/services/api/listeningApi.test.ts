@@ -117,6 +117,13 @@ describe('getHistory', () => {
     });
   });
 
+  it('marks a listen that happened in a room', async () => {
+    const { server, listening } = setup();
+    server.json(200, { next: null, results: [{ ...item, context: 'room' }] });
+    const page = await listening.getHistory();
+    expect(page.items[0].inRoom).toBe(true);
+  });
+
   it('asks for the page at a cursor', async () => {
     const { server, listening } = setup();
     server.json(200, { next: null, results: [] });

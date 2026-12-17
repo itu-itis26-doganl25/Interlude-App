@@ -586,6 +586,17 @@ describe('useRoom: listening reports', () => {
     ]);
   });
 
+  it('neither counts nor advances a song that cannot be heard', async () => {
+    const hook = await goLive(
+      makeRoomState({ playback: makePlayback({ positionMs: 1000, audible: false }) }),
+    );
+    await wait(10_000);
+    expect(hook.result.current.positionMs).toBe(1000);
+    await leave(hook);
+    expect(listening.reportStart).not.toHaveBeenCalled();
+    expect(listening.report).not.toHaveBeenCalled();
+  });
+
   it('reports the heard time, not the song position', async () => {
     const hook = await goLive(
       makeRoomState({ playback: makePlayback({ positionMs: 60_000 }) }),

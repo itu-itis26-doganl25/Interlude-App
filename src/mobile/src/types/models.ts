@@ -82,6 +82,8 @@ export interface RoomMessage {
 export interface RoomPlayback {
   song: Song | null; isPlaying: boolean;
   positionMs: number; updatedAt: string; serverTime: string;
+  /** false: the song is not coming out of this device, so nothing advances or counts. */
+  audible?: boolean;
 }
 
 export interface RoomState {

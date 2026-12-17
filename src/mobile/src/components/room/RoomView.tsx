@@ -344,7 +344,7 @@ export function RoomView({ id, invite, startSongId }: Props) {
           positionMs={live.positionMs}
           isHost={isHost}
           disabled={isReconnecting}
-          showProgress={features.position}
+          showProgress={features.position && playback?.audible !== false}
           onPlayPause={live.playPause}
           onSkip={live.skip}
         />

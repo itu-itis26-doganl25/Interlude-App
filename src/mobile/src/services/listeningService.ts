@@ -21,6 +21,8 @@ export interface HistoryEntry {
   id: string;
   song: Song;
   roomId: string | null;
+  /** For a server that says it was in a room but not in which. */
+  inRoom?: boolean;
   startedAt: string;
   durationListenedMs: number;
   skipped: boolean;

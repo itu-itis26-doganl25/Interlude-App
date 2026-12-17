@@ -19,7 +19,7 @@ import { distinctSongs, formatTimeOfDay, groupHistory, type HistoryRow } from '@
 const ART_SIZE = 48;
 
 function subtitleOf({ entry, count }: HistoryRow): string {
-  return [entry.song.artistName, entry.roomId ? 'In a room' : null, count > 1 ? `×${count}` : null]
+  return [entry.song.artistName, entry.roomId || entry.inRoom ? 'In a room' : null, count > 1 ? `×${count}` : null]
     .filter(Boolean)
     .join(' · ');
 }

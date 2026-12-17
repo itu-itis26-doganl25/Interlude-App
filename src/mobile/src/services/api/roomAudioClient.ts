@@ -43,7 +43,7 @@ export function createWebRtcRoomAudio({
   fetch?: typeof globalThis.fetch;
 }): RoomAudio {
   let roomId = '';
-  let listener: (state: RoomAudioState) => void = () => {};
+  let listener: (state: RoomAudioState | null) => void = () => {};
   let peer: AudioPeer | null = null;
   /** Grows on every new attempt and on disconnect; older work is dropped. */
   let generation = 0;
@@ -64,6 +64,7 @@ export function createWebRtcRoomAudio({
 
   const retryLater = () => {
     drop();
+    listener(null);
     const delay = RETRY_MS[Math.min(retries, RETRY_MS.length - 1)];
     retries += 1;
     retryTimer = setTimeout(() => void start(), delay);

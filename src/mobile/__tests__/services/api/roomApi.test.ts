@@ -135,4 +135,12 @@ describe('apiRoomService', () => {
     const [message] = await rooms.getMessages('4');
     expect(message.song).toMatchObject({ id: '12', artistName: makeSong().artistName });
   });
+
+  it('reads every page of rooms', async () => {
+    const { server, rooms, requests } = setup();
+    server.json(200, { next: 'x', results: [page()] });
+    server.json(200, { next: null, results: [page({ id: 5 })] });
+    await expect(rooms.listRooms()).resolves.toHaveLength(2);
+    expect(requests()).toEqual(['GET rooms/?page=1', 'GET rooms/?page=2']);
+  });
 });

@@ -13,7 +13,8 @@ import {
   type RoomPageDto,
 } from './roomAdapters';
 
-const LIST_SIZE = 50;
+/** A bound, so a very long list cannot keep the screen loading. */
+const MAX_PAGES = 5;
 
 const gone = () => new RoomError('room_not_found', 'This room no longer exists.');
 
@@ -56,9 +57,14 @@ export function createApiRoomService(
 
   return {
     async listRooms() {
-      const { results } = await http.request<{ results: RoomPageDto[] }>('rooms/', {
-        query: { page_size: LIST_SIZE },
-      });
+      const results: RoomPageDto[] = [];
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const body = await http.request<{ next?: string | null; results: RoomPageDto[] }>('rooms/', {
+          query: { page },
+        });
+        results.push(...body.results);
+        if (!body.next) break;
+      }
       const rooms = await mapLimit(results, REQUEST_LIMIT, (dto) => toRoomPage(dto, people));
       return rooms.sort((a, b) => b.listenerCount - a.listenerCount);
     },

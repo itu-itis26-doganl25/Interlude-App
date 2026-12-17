@@ -129,9 +129,7 @@ describe('room socket', () => {
       'snapshot',
       'message',
       'member_joined',
-      'message',
       'member_left',
-      'message',
     ]);
   });
 
@@ -297,5 +295,17 @@ describe('room socket', () => {
     expect(t.events.at(-1)).toMatchObject({
       message: { song: { id: '12', title: 'Song 12', artistName: makeSong().artistName } },
     });
+  });
+
+  it('is not audible until the room audio speaks, or after it drops', async () => {
+    const t = setup({ withAudio: true });
+    await t.connect({ playback: { song: { id: 11, title: 'x' }, playing: true } });
+    expect(t.events[0]).toMatchObject({ state: { playback: { audible: false } } });
+
+    t.sound({ playing: true, positionMs: 5000, durationMs: 200_000, songId: '11' });
+    expect(t.events.at(-1)).toMatchObject({ playback: { audible: true, positionMs: 5000 } });
+
+    t.sound(null as never);
+    expect(t.events.at(-1)).toMatchObject({ playback: { audible: false, positionMs: 5000 } });
   });
 });

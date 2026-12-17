@@ -111,6 +111,17 @@ describe('room audio', () => {
     expect(t.peers).toHaveLength(2);
   });
 
+  it('says so when the sound is lost', async () => {
+    const t = setup();
+    const onState = jest.fn();
+    t.answer();
+    t.audio.connect('4', onState);
+    await flush();
+    t.peers[0].fail();
+
+    expect(onState).toHaveBeenLastCalledWith(null);
+  });
+
   it('stops for good when disconnected', async () => {
     const t = setup();
     t.answer();

@@ -55,6 +55,7 @@ export function createApiListeningService(http: HttpClient, artistNames: ArtistN
             id: toId(item.id),
             song,
             roomId: null,
+            inRoom: item.context === 'room',
             startedAt: item.played_at,
             // The server keeps neither of these for its history.
             durationListenedMs: song.durationMs,
