@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -54,7 +55,8 @@ type Room struct {
 	stop     context.CancelFunc // stops the running stream
 	done     chan struct{}      // closed when the running stream has exited
 	peers    map[*Peer]struct{}
-	removed  map[string]time.Time // user id -> when the host removed them (WBS-10.5)
+	id       int          // Django room id
+	revoked  *Revocations // users removed by the host (WBS-10.5), shared by all rooms
 	nextID   int
 	targetMs float64 // shared delay every listener aligns to; 0 until someone reports
 }
@@ -118,7 +120,7 @@ func newRoom(trackPath string, duration time.Duration) (*Room, error) {
 		source:   trackPath,
 		duration: duration,
 		peers:    map[*Peer]struct{}{},
-		removed:  map[string]time.Time{},
+		revoked:  newRevocations(),
 	}, nil
 }
 
@@ -131,11 +133,11 @@ func (r *Room) HandleOffer(w http.ResponseWriter, req *http.Request, who *Claims
 		http.Error(w, "invalid offer", http.StatusBadRequest)
 		return
 	}
-	if r.wasRemoved(who) {
+	answer, err := r.addPeer(offer, who)
+	if errors.Is(err, errRemoved) {
 		http.Error(w, "removed from this room", http.StatusForbidden)
 		return
 	}
-	answer, err := r.addPeer(offer, who.Name, who.Subject)
 	if err != nil {
 		log.Printf("offer failed: %v", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -144,7 +146,13 @@ func (r *Room) HandleOffer(w http.ResponseWriter, req *http.Request, who *Claims
 	writeJSON(w, answer)
 }
 
-func (r *Room) addPeer(offer webrtc.SessionDescription, name, user string) (*webrtc.SessionDescription, error) {
+// errRemoved: the host removed this user, and their token is from before that.
+var errRemoved = errors.New("removed from this room")
+
+func (r *Room) addPeer(offer webrtc.SessionDescription, who *Claims) (*webrtc.SessionDescription, error) {
+	if r.revoked.Revoked(r.id, who) {
+		return nil, errRemoved // refuse early, before any WebRTC work
+	}
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{ICEServers: iceServers})
 	if err != nil {
 		return nil, err
@@ -165,9 +173,17 @@ func (r *Room) addPeer(offer webrtc.SessionDescription, name, user string) (*web
 		}
 	}()
 
+	// Check again while holding the lock Remove holds: a removal that happened
+	// since the first check either sees this peer (and closes it) or this
+	// check sees the removal. Nobody slips in between.
 	r.mu.Lock()
+	if r.revoked.Revoked(r.id, who) {
+		r.mu.Unlock()
+		pc.Close()
+		return nil, errRemoved
+	}
 	r.nextID++
-	p := &Peer{id: r.nextID, name: name, user: user, pc: pc}
+	p := &Peer{id: r.nextID, name: who.Name, user: who.Subject, pc: pc}
 	r.peers[p] = struct{}{}
 	r.mu.Unlock()
 
@@ -231,10 +247,11 @@ func (r *Room) removePeer(p *Peer) {
 
 // Remove disconnects every listener of this user and refuses the media tokens
 // they were given until now (WBS-10.5: the host kicked or banned them). A token
-// issued later, after a kicked user joined again, still works.
+// issued later, after a kicked user joined again, still works. Recording the
+// removal and collecting the peers happen under r.mu, like adding a peer.
 func (r *Room) Remove(user string) {
 	r.mu.Lock()
-	r.removed[user] = time.Now()
+	r.revoked.Revoke(r.id, user, time.Now())
 	var gone []*Peer
 	for p := range r.peers {
 		if p.user == user {
@@ -245,21 +262,6 @@ func (r *Room) Remove(user string) {
 	for _, p := range gone {
 		r.removePeer(p)
 	}
-}
-
-// wasRemoved reports whether this token was issued before its user was removed.
-// Token times are whole seconds, so a token from the same second counts as old.
-func (r *Room) wasRemoved(who *Claims) bool {
-	if who.Subject == "" {
-		return false
-	}
-	r.mu.Lock()
-	at, ok := r.removed[who.Subject]
-	r.mu.Unlock()
-	if !ok {
-		return false
-	}
-	return who.IssuedAt == nil || !who.IssuedAt.After(at.Truncate(time.Second))
 }
 
 // HandleControl applies a host command: {"action": "play" | "pause" | "seek", "position": seconds}.

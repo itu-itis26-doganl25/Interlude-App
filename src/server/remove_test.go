@@ -118,3 +118,59 @@ func TestListenersCannotRemoveOthers(t *testing.T) {
 		t.Errorf("status %d, want 403", code)
 	}
 }
+
+// Review on #156: revocation must be atomic with joining, outlive an empty
+// room, and last until the tokens it covers have expired.
+
+func TestRevocationOutlivesAnEmptyRoom(t *testing.T) {
+	rooms, srv := newTestServer(t)
+	issued := time.Now().Add(-5 * time.Second)
+
+	control(t, srv.URL, 1, controlToken(t, 1), map[string]any{"action": "remove", "user": "7"})
+	rooms.reap(time.Now().Add(2*time.Minute), time.Minute) // nobody listening: room 1 closes
+	if _, status := joinWith(t, srv.URL, 1, claimsAs(1, "7", "ayse", issued)); status != http.StatusForbidden {
+		t.Errorf("old token after the room reopened: status %d, want 403", status)
+	}
+}
+
+func TestRevocationsAreKeptUntilTheTokensExpire(t *testing.T) {
+	rev := newRevocations()
+	removed := time.Now()
+	old := &Claims{Room: 1}
+	old.Subject = "7"
+	old.IssuedAt = jwt.NewNumericDate(removed.Add(-time.Second))
+
+	rev.Revoke(1, "7", removed)
+	rev.prune(removed.Add(maxTokenLifetime))
+	if !rev.Revoked(1, old) {
+		t.Error("revocation dropped while the token could still be valid")
+	}
+	rev.prune(removed.Add(revocationRetention + time.Second))
+	if rev.Revoked(1, old) {
+		t.Error("revocation kept after every token it covers has expired")
+	}
+}
+
+func TestRemoveAndJoinCannotInterleave(t *testing.T) {
+	rooms, srv := newTestServer(t)
+	room, _ := rooms.Get(1)
+	issued := time.Now().Add(-5 * time.Second)
+
+	// Joins with a token from before the removal race the removal itself.
+	// Whatever the order, nobody may end up connected with that old token.
+	done := make(chan struct{})
+	for range 6 {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			joinWith(t, srv.URL, 1, claimsAs(1, "7", "ayse", issued))
+		}()
+	}
+	time.Sleep(5 * time.Millisecond)
+	room.Remove("7")
+	for range 6 {
+		<-done
+	}
+	if listenerNames(room)["ayse"] {
+		t.Error("a join with a revoked token slipped in during the removal")
+	}
+}

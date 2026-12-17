@@ -16,6 +16,8 @@ a client never hears about something that was rolled back.
 """
 import logging
 import secrets
+import threading
+import time
 
 from django.conf import settings
 from django.db import transaction
@@ -247,14 +249,34 @@ def remove_participant(*, room_id: int, host, user_id: int, ban: bool) -> None:
 
 
 def _cut_audio(room_id: int, user_id: int) -> None:
-    """Disconnect a removed user from the room's audio (WebRTC) and void their tokens."""
+    """
+    Disconnect a removed user from the room's audio (WebRTC) and void their
+    media tokens. Sent from a background thread and retried with back-off
+    (MEDIA_REMOVE_RETRY_SECONDS), so a media server hiccup neither holds up
+    the host nor leaves the user listening.
+    """
     if not media.is_configured():
         return
-    try:
-        media.send_control(room_id, {"action": "remove", "user": str(user_id)})
-    except media.MediaServerError as exc:
-        # They are out of the room either way; their token expires within minutes.
-        logger.warning("could not remove user %s from room %s audio: %s", user_id, room_id, exc)
+    threading.Thread(
+        target=_send_remove, args=(room_id, user_id), daemon=True,
+        name=f"media-remove-{room_id}-{user_id}",
+    ).start()
+
+
+def _send_remove(room_id: int, user_id: int) -> None:
+    command = {"action": "remove", "user": str(user_id)}
+    waits = [0, *settings.MEDIA_REMOVE_RETRY_SECONDS]
+    for attempt, wait in enumerate(waits, start=1):
+        time.sleep(wait)
+        try:
+            media.send_control(room_id, command)
+            return
+        except media.MediaServerError as exc:
+            level = logging.ERROR if attempt == len(waits) else logging.WARNING
+            logger.log(
+                level, "removing user %s from room %s audio failed (attempt %s of %s): %s",
+                user_id, room_id, attempt, len(waits), exc,
+            )
 
 
 def clean_message_text(text) -> str:

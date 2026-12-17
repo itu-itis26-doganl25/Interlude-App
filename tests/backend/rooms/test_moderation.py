@@ -7,6 +7,8 @@ Protocol: the host sends participant.kick or participant.ban {user_id}. The
 removed user's sockets get room.removed {banned} and close with 4403; everyone
 else gets participant.left {user, reason: "kicked" | "banned"}.
 """
+import asyncio
+
 import pytest
 from asgiref.sync import sync_to_async
 from channels.testing import WebsocketCommunicator
@@ -41,17 +43,29 @@ def go(monkeypatch, settings):
     """Stands in for the Go media server; records every command sent to it."""
     settings.MEDIA_SERVER_URL = "http://media.test"
     settings.MEDIA_SERVER_SECRET = "s" * 40
+    settings.MEDIA_REMOVE_RETRY_SECONDS = (0.01, 0.01, 0.01)
 
     class FakeMediaServer:
         def __init__(self):
             self.calls = []
+            self.attempts = 0
             self.down = False
+            self.fail_first = 0  # refuse this many attempts, then work
 
         def send_control(self, room_id, command):
-            if self.down:
+            self.attempts += 1
+            if self.down or self.attempts <= self.fail_first:
                 raise media.MediaServerError("connection refused")
             self.calls.append((room_id, command))
             return {}
+
+        async def wait_for(self, attempts):
+            """The removal is sent from a background thread: wait for it."""
+            for _ in range(200):
+                if self.attempts >= attempts:
+                    return
+                await asyncio.sleep(0.01)
+            raise AssertionError(f"{self.attempts} attempts, expected {attempts}")
 
     fake = FakeMediaServer()
     monkeypatch.setattr(media, "send_control", fake.send_control)
@@ -404,6 +418,7 @@ class TestRoomAudio:
         await join_room(room_id=room.id, user=spammer)
 
         await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=ban)
+        await go.wait_for(1)
         assert go.calls == [(room.id, {"action": "remove", "user": str(spammer.id)})]
 
     async def test_over_the_socket_too(self, listener, spammer, go):
@@ -411,6 +426,7 @@ class TestRoomAudio:
 
         await send(host, "participant.ban", user_id=spammer.id)
         await closed_with(bad)
+        await go.wait_for(1)
         assert go.calls == [(room.id, {"action": "remove", "user": str(spammer.id)})]
         await close_all(host)
 
@@ -422,6 +438,28 @@ class TestRoomAudio:
         await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=True)
         assert not await is_participant(room, spammer)
         assert await is_banned(room, spammer)
+        await go.wait_for(4)  # the first try and three retries, then it gives up
+        await asyncio.sleep(0.05)
+        assert go.attempts == 4
+
+    async def test_a_failed_removal_is_retried(self, listener, spammer, go):
+        go.fail_first = 2
+        room = await create_room(host=listener, name="Room")
+        await join_room(room_id=room.id, user=spammer)
+
+        await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=False)
+        await go.wait_for(3)
+        assert go.calls == [(room.id, {"action": "remove", "user": str(spammer.id)})]
+
+    async def test_retrying_does_not_hold_up_the_host(self, listener, spammer, go, settings):
+        settings.MEDIA_REMOVE_RETRY_SECONDS = (5, 5, 5)
+        go.down = True
+        room = await create_room(host=listener, name="Room")
+        await join_room(room_id=room.id, user=spammer)
+
+        started = asyncio.get_running_loop().time()
+        await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=False)
+        assert asyncio.get_running_loop().time() - started < 1
 
     async def test_nothing_is_sent_without_a_media_server(self, listener, spammer, go, settings):
         settings.MEDIA_SERVER_SECRET = ""
@@ -429,7 +467,8 @@ class TestRoomAudio:
         await join_room(room_id=room.id, user=spammer)
 
         await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=False)
-        assert go.calls == []
+        await asyncio.sleep(0.05)
+        assert go.attempts == 0
 
     async def test_they_cannot_get_a_new_media_token(self, listener, spammer):
         room = await create_room(host=listener, name="Room")
