@@ -194,12 +194,12 @@ describe('RoomNowPlaying for the host', () => {
     const host = { queueLength: 0, connected: true, onCommand };
 
     const { rerender } = render(
-      <RoomNowPlaying roomId="3" enabled fallbackSong={null} host={host} />,
+      <RoomNowPlaying roomId="3" roomName="Friday" enabled fallbackSong={null} host={host} />,
     );
     expect(screen.getByRole('slider', { name: 'Seek' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Song progress')).not.toBeInTheDocument();
 
-    rerender(<RoomNowPlaying roomId="3" enabled fallbackSong={null} />);
+    rerender(<RoomNowPlaying roomId="3" roomName="Friday" enabled fallbackSong={null} />);
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Song progress')).toBeInTheDocument();

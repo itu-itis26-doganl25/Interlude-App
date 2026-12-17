@@ -421,6 +421,8 @@ vi.mock('../../src/features/rooms/useRoomMedia', () => ({
 // --------------------------------------------------------------------------
 // Room playback (WBS-11.2, FR-34): host controls on the room page
 // --------------------------------------------------------------------------
+const nowPlaying = () => screen.getByRole('region', { name: 'Now playing' });
+
 describe('Room playback', () => {
   it('shows the song the host loaded and lets the host control it', async () => {
     const socket = await inRoom(myRoom);
@@ -431,7 +433,11 @@ describe('Room playback', () => {
       song: { id: 4, title: 'Midnight', duration_seconds: 200 },
       playing: false,
     });
-    expect(screen.getByText('Midnight')).toBeInTheDocument();
+    expect(within(nowPlaying()).getByText('Midnight')).toBeInTheDocument();
+    // The player bar follows the room too (room mode).
+    const bar = screen.getByRole('region', { name: 'Music player' });
+    expect(within(bar).getByText('Midnight')).toBeInTheDocument();
+    expect(within(bar).getByText(`Playing in ${myRoom.name}`)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(socket.sent('playback.play')).toEqual([{ type: 'playback.play', payload: {} }]);
@@ -440,7 +446,7 @@ describe('Room playback', () => {
   it('hides the controls from other participants', async () => {
     const socket = await inRoom(room);
     socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
-    expect(screen.getByText('Midnight')).toBeInTheDocument();
+    expect(within(nowPlaying()).getByText('Midnight')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Play a song' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Play|Pause)$/ })).not.toBeInTheDocument();
   });
@@ -449,7 +455,7 @@ describe('Room playback', () => {
     const socket = await inRoom(myRoom);
     socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
     socket.emit('playback.changed', { song: null, playing: false });
-    expect(screen.getByText('No track playing')).toBeInTheDocument();
+    expect(within(nowPlaying()).getByText('No track playing')).toBeInTheDocument();
   });
 
   it('tells the host why a song cannot be played', async () => {

@@ -12,6 +12,7 @@ import {
   type RoomMediaConnection,
   type RoomMediaState,
 } from './roomMediaConnection';
+import { useRoomVolume } from './roomPlayback';
 
 export type RoomMediaStatus =
   | 'idle'          // not enabled
@@ -36,6 +37,15 @@ export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
   const [status, setStatus] = useState<RoomMediaStatus>('idle');
   const [state, setState] = useState<RoomMediaState | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const { volume, muted } = useRoomVolume();
+
+  // Your own volume for the room (the player bar sets it in room mode).
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+    audio.muted = muted;
+  }, [volume, muted, enabled]);
 
   useEffect(() => {
     if (!enabled) {
@@ -143,13 +153,26 @@ export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
     };
   }, [roomId, enabled]);
 
-  /** Call from a click when `blocked`: browsers only start audio after a user action. */
+  /** Browsers only start audio after a user action: call this from one. */
   const startAudio = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
     setBlocked(false);
     tryPlay(audio, () => setBlocked(true));
   }, []);
+
+  // Autoplay was refused: start the audio on the next click or key press
+  // anywhere on the page, instead of asking for a dedicated button.
+  useEffect(() => {
+    if (!blocked) return;
+    const unlock = () => startAudio();
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('keydown', unlock, true);
+    return () => {
+      document.removeEventListener('pointerdown', unlock, true);
+      document.removeEventListener('keydown', unlock, true);
+    };
+  }, [blocked, startAudio]);
 
   return { status, state, blocked, startAudio };
 }

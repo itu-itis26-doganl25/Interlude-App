@@ -1,0 +1,76 @@
+// The player bar in room mode (WBS-8.2, WBS-11.2): the room's song and
+// progress, read only; volume and mute are the listener's own.
+
+import { Icon } from '../../components/Icon';
+import { formatPlaybackTime } from './roomMediaConnection';
+import { roomPlayback, useRoomVolume } from './roomPlayback';
+import type { RoomPlayback } from './roomPlayback';
+
+const STATUS_TEXT: Partial<Record<RoomPlayback['status'], string>> = {
+  connecting: 'Connecting to room audio...',
+  reconnecting: 'Reconnecting to room audio...',
+  unavailable: 'Room audio is not available right now.',
+};
+
+export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
+  const { volume, muted } = useRoomVolume();
+  const { song, duration } = room;
+  const position = Math.min(room.position, duration || room.position);
+  const statusText = STATUS_TEXT[room.status];
+
+  return (
+    <div className="player-controls player-room-mode">
+      <div className="player-track-info">
+        <span className="player-art" aria-hidden="true">
+          <Icon name="rooms" />
+        </span>
+
+        <div className="player-message">
+          <strong>{song?.title ?? 'Nothing playing in the room'}</strong>
+          <span>Playing in {room.roomName}</span>
+        </div>
+      </div>
+
+      <div className="player-transport">
+        <div className="player-transport-buttons">
+          <span className="player-room-label">
+            {statusText ?? (song ? (room.playing ? 'Room is playing' : 'Paused by the host') : 'Waiting for the host')}
+          </span>
+        </div>
+
+        {song && (
+          <div className="player-progress">
+            <span>{formatPlaybackTime(position)}</span>
+            <progress
+              max={duration || 1}
+              value={duration ? position : 0}
+              aria-label="Room playback position"
+            />
+            <span>{duration ? formatPlaybackTime(duration) : '–:––'}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="player-extras">
+        <button
+          type="button"
+          className="player-control-button"
+          onClick={roomPlayback.toggleMute}
+          aria-label={muted ? 'Unmute' : 'Mute'}
+        >
+          {muted ? 'Unmute' : 'Mute'}
+        </button>
+
+        <input
+          type="range"
+          aria-label="Volume"
+          min={0}
+          max={1}
+          step={0.01}
+          value={muted ? 0 : volume}
+          onChange={(event) => roomPlayback.setVolume(Number(event.target.value))}
+        />
+      </div>
+    </div>
+  );
+}

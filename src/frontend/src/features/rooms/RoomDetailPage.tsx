@@ -997,6 +997,7 @@ function RoomDetailContent({
             <div className="room-main">
             <RoomNowPlaying
               roomId={roomId}
+              roomName={room.name}
               enabled={userId !== null && isParticipant}
               fallbackSong={room.current_song}
               host={isHost ? {

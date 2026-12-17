@@ -11,6 +11,7 @@ import {
   parseRoomMediaState,
   type ConnectRoomMediaOptions,
 } from '../../src/features/rooms/roomMediaConnection';
+import { roomPlayback } from '../../src/features/rooms/roomPlayback';
 import {
   DISCONNECT_GRACE_MS,
   useRoomMedia,
@@ -177,6 +178,34 @@ describe('useRoomMedia', () => {
     await flush();
     unmount();
     expect(closes[1]).toHaveBeenCalled();
+  });
+
+  it('starts blocked audio on the next click anywhere on the page', async () => {
+    const { result } = renderHook(() => useRoomMedia({ roomId: '3', enabled: true }));
+    await flush();
+    act(() => calls[0].onBlocked());
+    expect(result.current.blocked).toBe(true);
+
+    act(() => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
+    expect(result.current.blocked).toBe(false);
+  });
+
+  it('plays the room at your own volume', async () => {
+    renderHook(() => useRoomMedia({ roomId: '3', enabled: true }));
+    await flush();
+    const audio = calls[0].audio;
+
+    act(() => roomPlayback.setVolume(0.25));
+    expect(audio.volume).toBe(0.25);
+    act(() => roomPlayback.toggleMute());
+    expect(audio.muted).toBe(true);
+    act(() => {
+      roomPlayback.toggleMute();
+      roomPlayback.setVolume(1);
+    });
   });
 
   it('lets the user start blocked audio from a click', async () => {
