@@ -14,6 +14,7 @@ export type IconName =
   | 'disc'
   | 'play'
   | 'pause'
+  | 'skip-previous'
   | 'skip-next'
   | 'queue'
   | 'playlist-add'
@@ -41,6 +42,7 @@ const shapes: Record<IconName, ReactNode> = {
   disc: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" /><path d="M6 6c1-1 3-2 5-2" /></>,
   play: <><path d="M8 5v14l11-7z" /></>,
   pause: <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></>,
+  'skip-previous': <><path d="M19 5v14L9 12z" /><path d="M5 5v14" /></>,
   'skip-next': <><path d="M5 5v14l10-7z" /><path d="M19 5v14" /></>,
   queue: <><path d="M4 6h12M4 11h12M4 16h7" /><path d="m15 14 5 3-5 3z" /></>,
   'playlist-add': <><path d="M4 6h11M4 11h11M4 16h7" /><path d="M18 13v7m-3.5-3.5h7" /></>,
