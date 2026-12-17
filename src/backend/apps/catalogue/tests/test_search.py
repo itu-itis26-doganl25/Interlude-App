@@ -115,6 +115,25 @@ class TestSongFilters:
 # Sorting and pagination
 # --------------------------------------------------------------------------
 class TestOrderingAndPagination:
+    def test_search_lists_titles_starting_with_it_first(self, api_client, musician, other_musician):
+        song(musician, "Bored")              # contains "re"
+        song(musician, "Remedy")             # starts with "re"
+        rebirth = Album.objects.create(title="Rebirth", artist=other_musician)
+        song(other_musician, "Alone", album=rebirth)  # only the album matches
+        song(musician, "Red Lights")         # starts with "re"
+        song(musician, "Free")               # contains "re"
+        # Starts with, then contains, then other matches (album); A-Z within each.
+        assert titles(api_client.get(SONGS, {"search": "re", "ordering": "title"})) == [
+            "Red Lights", "Remedy", "Bored", "Free", "Alone",
+        ]
+
+    def test_search_ranking_keeps_the_chosen_order_within_each_group(self, api_client, musician):
+        song(musician, "Rest")
+        song(musician, "Restless")
+        song(musician, "Fresh")
+        # Default newest first, still after the ranking.
+        assert titles(api_client.get(SONGS, {"search": "re"})) == ["Restless", "Rest", "Fresh"]
+
     def test_default_order_is_newest_first(self, api_client, catalogue):
         assert titles(api_client.get(SONGS)) == ["Sunrise", "Red Lights", "Blue Hour"]
 
