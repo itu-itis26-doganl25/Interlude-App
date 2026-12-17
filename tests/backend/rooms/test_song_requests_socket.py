@@ -209,7 +209,9 @@ class TestRequesting:
 
         await send(guest, "song_request.create", song_id=song.id)
 
-        assert await error_code(guest) == "already_requested"
+        error = await next_of(guest, "error")
+        assert error["code"] == "already_requested"
+        assert error["action"] == "song_request.create"
         await close(host, guest)
 
     async def test_pending_requests_stay_in_the_snapshot_after_a_long_chat(
@@ -267,7 +269,9 @@ class TestDeciding:
 
         await send(guest, "song_request.approve", request_id=request_id)
 
-        assert await error_code(guest) == "not_host"
+        error = await next_of(guest, "error")
+        assert error["code"] == "not_host"
+        assert error["action"] == "song_request.approve"
         await none_of(host, "song_request.updated")
         await close(host, guest)
 
@@ -279,7 +283,9 @@ class TestDeciding:
 
         await send(host, "song_request.approve", request_id=request_id)
 
-        assert await error_code(host) == "already_decided"
+        error = await next_of(host, "error")
+        assert error["code"] == "already_decided"
+        assert error["action"] == "song_request.approve"
         await close(host, guest)
 
     @pytest.mark.parametrize("request_id", [999_999, "abc", None])
@@ -356,7 +362,9 @@ class TestPlayNext:
 
         await send(guest, "playback.next")
 
-        assert await error_code(guest) == "not_host"
+        error = await next_of(guest, "error")
+        assert error["code"] == "not_host"
+        assert error["action"] == "playback.next"
         await none_of(guest, "queue.changed")
         assert go.calls == []
         await close(host, guest)
