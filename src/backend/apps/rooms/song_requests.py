@@ -170,6 +170,26 @@ def move_in_queue(*, room_id: int, host, item_id, to) -> None:
 
 
 @transaction.atomic
+def remove_from_queue(*, room_id: int, host, item_id) -> None:
+    """
+    The host or a co-host takes a song out of the queue. The others keep their
+    order (positions may have gaps; only the order counts). Raises
+    Room.DoesNotExist, RoomClosed, NotHost or QueuedSong.DoesNotExist.
+    """
+    if not isinstance(item_id, int) or isinstance(item_id, bool):
+        raise QueuedSong.DoesNotExist
+    room = Room.objects.select_for_update().get(pk=room_id)
+    if not room.is_active:
+        raise RoomClosed
+    if not controls_music(room, host):
+        raise NotHost
+    deleted, _ = QueuedSong.objects.filter(room=room, pk=item_id).delete()
+    if not deleted:
+        raise QueuedSong.DoesNotExist
+    transaction.on_commit(lambda: realtime.queue_changed(room.id))
+
+
+@transaction.atomic
 def next_in_queue(room: Room) -> Song | None:
     """
     Take the first playable song off the room's queue; playback.play_next starts it.

@@ -756,9 +756,28 @@ describe('Reordering the room queue (host)', () => {
     );
   });
 
-  it('shows no move buttons to other participants', async () => {
+  it('shows no move or remove buttons to other participants', async () => {
     await inRoom(room, [], [queueItem, second]);
-    expect(within(queuePanel()).queryByRole('button', { name: /^Move / }))
+    expect(within(queuePanel()).queryByRole('button', { name: /^(Move|Remove) / }))
       .not.toBeInTheDocument();
+  });
+
+  it('lets the host take a song out of the queue', async () => {
+    const socket = await inRoom(hostRoom, [], [queueItem, second]);
+    fireEvent.click(
+      within(queuePanel()).getByRole('button', { name: 'Remove Test Song from the queue' }),
+    );
+    expect(socket.sent('queue.remove')).toEqual([
+      { type: 'queue.remove', payload: { item_id: queueItem.id } },
+    ]);
+
+    socket.emit('queue.changed', { queue: [second] });
+    const rows = within(queuePanel()).getAllByRole('listitem');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Other Song');
+    // One song left: no reordering, but it can still be removed.
+    expect(within(queuePanel()).queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
+    expect(within(queuePanel()).getByRole('button', { name: 'Remove Other Song from the queue' }))
+      .toBeEnabled();
   });
 });

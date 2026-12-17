@@ -246,6 +246,20 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed):
             await self._error("not_found", "This room is no longer available.")
 
+    async def on_queue_remove(self, payload):
+        try:
+            await database_sync_to_async(song_requests.remove_from_queue)(
+                room_id=self.room_id, host=self.user, item_id=_field(payload, "item_id"),
+            )
+        except services.NotHost:
+            await self._error(
+                "not_host", "Only the host and co-hosts can remove songs from the queue."
+            )
+        except QueuedSong.DoesNotExist:
+            await self._error("not_found", "That song is no longer in the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     async def on_song_request_approve(self, payload):
         await self._decide_song(payload, approve=True)
 
@@ -400,6 +414,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "song_request.reject": on_song_request_reject,
         "queue.add": on_queue_add,
         "queue.move": on_queue_move,
+        "queue.remove": on_queue_remove,
     }
 
     # ----------------------------------------------------------------------

@@ -1681,3 +1681,9 @@ body:has(.song-requests-popup) {
   color: #c2a8ff;
   padding: 5px 9px;
 }
+
+/* Take a song out of the queue. */
+.room-queue-remove:hover:not(:disabled) {
+  border-color: #ff9aa8;
+  color: #ff9aa8;
+}

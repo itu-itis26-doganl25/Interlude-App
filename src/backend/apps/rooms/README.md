@@ -105,6 +105,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `playback.next` | `{}` | Host and co-hosts: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
 | `queue.add` | `{song_id}` | Host and co-hosts: add a published song to the end of the queue, without a request |
 | `queue.move` | `{item_id, to}` | Host and co-hosts: move a queued song to index `to` (0 = plays next) |
+| `queue.remove` | `{item_id}` | Host and co-hosts: take a song out of the queue |
 | `participant.cohost` | `{user_id, cohost}` | Host only: make a participant a co-host (`cohost: true`) or take it back. See [Co-hosts](#co-hosts) |
 
 **Server → client**
@@ -286,7 +287,7 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
   `participant.cohost {user, is_cohost}` and a system message ("mert is now a
   co-host"). Sending what is already true changes nothing.
 - Co-hosts control the music like the host: the `playback.*` commands, `queue.add`,
-  `queue.move` and approving or rejecting song requests. Kick, ban, join requests,
+  `queue.move`, `queue.remove` and approving or rejecting song requests. Kick, ban, join requests,
   the invite link and choosing co-hosts stay with the host.
 - When the host leaves, the co-host who joined earliest becomes host (and stops
   being a co-host); with no co-hosts, the earliest participant does, as before.
@@ -342,6 +343,9 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
   `id`, `to` its new index in the queue as everyone sees it (0 plays next; past the end means
   last). Everyone gets `queue.changed`. Errors: `not_host`, `not_found` (no such item, or the
   room closed), `message_invalid` (`to` is not a whole number).
+- The host or a co-host takes a song out with `queue.remove {item_id}`; the rest keep their
+  order and everyone gets `queue.changed`. A song from an approved request stays "queued" in
+  the request history. Errors: `not_host`, `not_found` (no such item, or the room closed).
 
 - A user has at most one pending request per song, enforced by a database constraint
   (`rooms_one_pending_request`), so simultaneous requests cannot slip through. Requests

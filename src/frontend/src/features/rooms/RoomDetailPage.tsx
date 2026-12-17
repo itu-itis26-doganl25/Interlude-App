@@ -717,6 +717,13 @@ function RoomDetailContent({
     else setActionError('Room connection is unavailable. Please try again.');
   }
 
+  // Takes a song out of the queue; the list changes when queue.changed arrives.
+  function removeFromQueue(itemId: number) {
+    if (!controlsMusic) return;
+    if (send('queue.remove', { item_id: itemId })) setActionError('');
+    else setActionError('Room connection is unavailable. Please try again.');
+  }
+
   function handleSongDecision(
     requestId: number,
     decision: 'approve' | 'reject',
@@ -1276,25 +1283,38 @@ function RoomDetailContent({
                               </small>
                             )}
                           </span>
-                          {controlsMusic && queue.length > 1 && (
+                          {controlsMusic && (
                             <span className="room-queue-move">
+                              {queue.length > 1 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="room-queue-move-button"
+                                    aria-label={`Move ${item.song.title} up`}
+                                    disabled={index === 0 || socketStatus !== 'connected'}
+                                    onClick={() => moveInQueue(item.id, index - 1)}
+                                  >
+                                    <Icon name="arrow" className="room-queue-arrow-up" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="room-queue-move-button"
+                                    aria-label={`Move ${item.song.title} down`}
+                                    disabled={index === queue.length - 1 || socketStatus !== 'connected'}
+                                    onClick={() => moveInQueue(item.id, index + 1)}
+                                  >
+                                    <Icon name="arrow" className="room-queue-arrow-down" />
+                                  </button>
+                                </>
+                              )}
                               <button
                                 type="button"
-                                className="room-queue-move-button"
-                                aria-label={`Move ${item.song.title} up`}
-                                disabled={index === 0 || socketStatus !== 'connected'}
-                                onClick={() => moveInQueue(item.id, index - 1)}
+                                className="room-queue-move-button room-queue-remove"
+                                aria-label={`Remove ${item.song.title} from the queue`}
+                                disabled={socketStatus !== 'connected'}
+                                onClick={() => removeFromQueue(item.id)}
                               >
-                                <Icon name="arrow" className="room-queue-arrow-up" />
-                              </button>
-                              <button
-                                type="button"
-                                className="room-queue-move-button"
-                                aria-label={`Move ${item.song.title} down`}
-                                disabled={index === queue.length - 1 || socketStatus !== 'connected'}
-                                onClick={() => moveInQueue(item.id, index + 1)}
-                              >
-                                <Icon name="arrow" className="room-queue-arrow-down" />
+                                <Icon name="close" />
                               </button>
                             </span>
                           )}
