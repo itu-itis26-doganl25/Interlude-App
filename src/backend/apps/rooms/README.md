@@ -104,6 +104,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `song_request.reject` | `{request_id}` | Host only: turn the request down |
 | `playback.next` | `{}` | Host only: start the first song in the queue (see [Song requests](#song-requests-wbs-96-fr-58)) |
 | `queue.add` | `{song_id}` | Host only: add a published song to the end of the queue, without a request |
+| `queue.move` | `{item_id, to}` | Host only: move a queued song to index `to` (0 = plays next) |
 
 **Server → client**
 
@@ -306,6 +307,10 @@ Owner: C (Sudenaz). Rules in `song_requests.py`; tests in `test_song_requests.py
 - The host does not request songs: `queue.add {song_id}` puts one straight at the end of the
   queue (`requested_by` is the host). Everyone gets `queue.changed`. Errors: `not_host`,
   `song_unavailable` (not found or not published), `not_found` (room closed).
+- The host reorders the queue with `queue.move {item_id, to}`: `item_id` is the queue item's
+  `id`, `to` its new index in the queue as everyone sees it (0 plays next; past the end means
+  last). Everyone gets `queue.changed`. Errors: `not_host`, `not_found` (no such item, or the
+  room closed), `message_invalid` (`to` is not a whole number).
 
 - A user has at most one pending request per song, enforced by a database constraint
   (`rooms_one_pending_request`), so simultaneous requests cannot slip through. Requests

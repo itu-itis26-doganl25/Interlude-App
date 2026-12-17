@@ -172,6 +172,7 @@ class QueuedSong(models.Model):
     """
     A song waiting to be played in a room (WBS-9.6, FR-58). Approving a song request adds
     it at the end; playback takes songs from the front (song_requests.next_in_queue).
+    The host can reorder the queue (song_requests.move_in_queue); `position` keeps it.
     """
 
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="queue")
@@ -181,9 +182,10 @@ class QueuedSong(models.Model):
         related_name="+",
     )
     added_at = models.DateTimeField(auto_now_add=True)
+    position = models.PositiveIntegerField(default=0, help_text="Order in the queue, front first.")
 
     class Meta:
-        ordering = ["id"]
+        ordering = ["position", "id"]
 
     def __str__(self) -> str:
         return f"{self.song} queued in {self.room}"

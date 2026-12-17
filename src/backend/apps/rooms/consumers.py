@@ -25,7 +25,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Count
 
 from . import media, playback, realtime, services, song_requests
-from .models import ChatMessage, JoinRequest, Room, RoomConnection, RoomParticipant
+from .models import ChatMessage, JoinRequest, QueuedSong, Room, RoomConnection, RoomParticipant
 from .serializers import (
     ChatMessageSerializer,
     JoinRequestSerializer,
@@ -224,6 +224,21 @@ class RoomConsumer(AsyncWebsocketConsumer):
         except (Room.DoesNotExist, services.RoomClosed):
             await self._error("not_found", "This room is no longer available.")
 
+    async def on_queue_move(self, payload):
+        try:
+            await database_sync_to_async(song_requests.move_in_queue)(
+                room_id=self.room_id, host=self.user,
+                item_id=_field(payload, "item_id"), to=_field(payload, "to"),
+            )
+        except services.NotHost:
+            await self._error("not_host", "Only the host can reorder the queue.")
+        except song_requests.InvalidPosition:
+            await self._error("message_invalid", "Give the new position as a number.")
+        except QueuedSong.DoesNotExist:
+            await self._error("not_found", "That song is no longer in the queue.")
+        except (Room.DoesNotExist, services.RoomClosed):
+            await self._error("not_found", "This room is no longer available.")
+
     async def on_song_request_approve(self, payload):
         await self._decide_song(payload, approve=True)
 
@@ -355,6 +370,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
         "song_request.approve": on_song_request_approve,
         "song_request.reject": on_song_request_reject,
         "queue.add": on_queue_add,
+        "queue.move": on_queue_move,
     }
 
     # ----------------------------------------------------------------------

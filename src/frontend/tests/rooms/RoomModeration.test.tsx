@@ -458,6 +458,28 @@ describe('Room playback', () => {
     expect(within(nowPlaying()).getByText('No track playing')).toBeInTheDocument();
   });
 
+  it('clears a room audio error once playback works again', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('error', {
+      code: 'media_unavailable',
+      message: 'Room audio is not available right now.',
+      action: 'playback.play',
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Room audio is not available right now.');
+
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    expect(screen.queryByText('Room audio is not available right now.')).not.toBeInTheDocument();
+  });
+
+  it('keeps other errors when playback changes', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('error', {
+      code: 'not_found', message: 'That person is not in the room.', action: 'participant.kick',
+    });
+    socket.emit('playback.changed', { song: { id: 4, title: 'Midnight' }, playing: true });
+    expect(screen.getByText('That person is not in the room.')).toBeInTheDocument();
+  });
+
   it('tells the host why a song cannot be played', async () => {
     const socket = await inRoom(myRoom);
     socket.emit('error', {

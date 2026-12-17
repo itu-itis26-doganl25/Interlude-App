@@ -14,6 +14,7 @@ import {
 import { roomPlayback } from '../../src/features/rooms/roomPlayback';
 import {
   DISCONNECT_GRACE_MS,
+  UNAVAILABLE_RETRY_MS,
   useRoomMedia,
 } from '../../src/features/rooms/useRoomMedia';
 
@@ -151,6 +152,30 @@ describe('useRoomMedia', () => {
     await flush();
     expect(result.current.status).toBe('unavailable');
     expect(connectRoomMedia).not.toHaveBeenCalled();
+  });
+
+  it('keeps checking and recovers when room audio becomes available again', async () => {
+    vi.mocked(roomsApi.mediaToken)
+      .mockRejectedValueOnce(new ApiError(503, 'unavailable'))
+      .mockRejectedValueOnce(new ApiError(503, 'unavailable'));
+    const { result } = renderHook(() => useRoomMedia({ roomId: '3', enabled: true }));
+    await flush();
+    expect(result.current.status).toBe('unavailable');
+
+    // Still down at the next check: the message stays, without flickering.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(UNAVAILABLE_RETRY_MS);
+    });
+    expect(result.current.status).toBe('unavailable');
+    expect(connectRoomMedia).not.toHaveBeenCalled();
+
+    // Back up: it connects by itself.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(UNAVAILABLE_RETRY_MS);
+    });
+    expect(calls).toHaveLength(1);
+    act(() => calls[0].onConnectionState('connected'));
+    expect(result.current.status).toBe('connected');
   });
 
   it('stops for good when no longer allowed in the room', async () => {

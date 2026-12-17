@@ -339,7 +339,6 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
     const queued = await within(queuePanel()).findByRole('listitem');
     expect(queued).toHaveTextContent('Test Song');
     expect(queued).toHaveTextContent('added by listener');
-    expect(queued).toHaveTextContent('Up next');
     expect(within(queuePanel()).getByRole('link', { name: 'Test Song' }))
       .toHaveAttribute('href', `/tracks/${song.id}`);
     await waitFor(() => {
@@ -723,3 +722,41 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
 vi.mock('../../src/features/rooms/useRoomMedia', () => ({
   useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
 }));
+
+describe('Reordering the room queue (host)', () => {
+  const second: QueuedSong = {
+    id: 2,
+    song: { id: 11, title: 'Other Song' },
+    requested_by: guest,
+    added_at: '2026-12-16T12:03:00Z',
+  };
+
+  it('lets the host move songs up and down', async () => {
+    const socket = await inRoom(hostRoom, [], [queueItem, second]);
+    const queue = queuePanel();
+
+    expect(within(queue).getByRole('button', { name: 'Move Test Song up' })).toBeDisabled();
+    expect(within(queue).getByRole('button', { name: 'Move Other Song down' })).toBeDisabled();
+
+    fireEvent.click(within(queue).getByRole('button', { name: 'Move Other Song up' }));
+    expect(socket.sent('queue.move')).toEqual([
+      { type: 'queue.move', payload: { item_id: 2, to: 0 } },
+    ]);
+
+    socket.emit('queue.changed', { queue: [second, queueItem] });
+    const rows = within(queuePanel()).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Other Song');
+    expect(rows[1]).toHaveTextContent('Test Song');
+
+    fireEvent.click(within(queuePanel()).getByRole('button', { name: 'Move Other Song down' }));
+    expect(socket.sent('queue.move')[1]).toEqual(
+      { type: 'queue.move', payload: { item_id: 2, to: 1 } },
+    );
+  });
+
+  it('shows no move buttons to other participants', async () => {
+    await inRoom(room, [], [queueItem, second]);
+    expect(within(queuePanel()).queryByRole('button', { name: /^Move / }))
+      .not.toBeInTheDocument();
+  });
+});

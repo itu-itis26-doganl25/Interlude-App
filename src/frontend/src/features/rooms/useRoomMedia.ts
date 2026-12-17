@@ -19,7 +19,7 @@ export type RoomMediaStatus =
   | 'connecting'
   | 'connected'
   | 'reconnecting'
-  | 'unavailable'   // the media server is not configured or not reachable (503)
+  | 'unavailable'   // the media server is not configured or not reachable (503); retried
   | 'closed';       // not allowed (left the room, room closed): no retry
 
 interface RoomMediaOptions {
@@ -28,6 +28,8 @@ interface RoomMediaOptions {
 }
 
 const MAX_RECONNECT_DELAY = 10_000;
+/** While room audio is unavailable, ask again this often: it may come back. */
+export const UNAVAILABLE_RETRY_MS = 15_000;
 /** A 'disconnected' connection often recovers by itself; give it this long. */
 export const DISCONNECT_GRACE_MS = 5_000;
 const TERMINAL_STATUSES = [401, 403, 404];
@@ -59,6 +61,7 @@ export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
 
     let active = true;
     let attempt = 0;        // reconnects since the last good connection
+    let unavailable = false; // the last answer was 503: keep saying so while retrying
     let generation = 0;     // ignores events from connections we gave up on
     let connection: RoomMediaConnection | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -86,7 +89,7 @@ export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
     async function connect() {
       if (!active) return;
       const mine = ++generation;
-      setStatus(attempt === 0 ? 'connecting' : 'reconnecting');
+      if (!unavailable) setStatus(attempt === 0 ? 'connecting' : 'reconnecting');
 
       // Tokens only last long enough to connect, so get a new one every time.
       let access;
@@ -97,13 +100,22 @@ export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
         if (error instanceof ApiError && TERMINAL_STATUSES.includes(error.status)) {
           setStatus('closed');
         } else if (error instanceof ApiError && error.status === 503) {
+          // Not configured or not reachable right now: try again later, so the
+          // audio comes back by itself once the media server does.
+          unavailable = true;
           setStatus('unavailable');
+          clearTimers();
+          retryTimer = setTimeout(connect, UNAVAILABLE_RETRY_MS);
         } else {
           reconnect();
         }
         return;
       }
       if (!active || mine !== generation) return;
+      if (unavailable) {
+        unavailable = false;
+        setStatus('reconnecting');
+      }
 
       try {
         const opened = await connectRoomMedia({

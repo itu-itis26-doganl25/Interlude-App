@@ -1576,3 +1576,60 @@ body:has(.song-requests-popup) {
   font-weight: 700;
   letter-spacing: .02em;
 }
+
+/* Host only: move a queued song up or down. */
+.room-queue-move {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  opacity: .55;
+  transition: opacity .15s ease;
+}
+
+.room-queue-item:hover .room-queue-move,
+.room-queue-move:focus-within {
+  opacity: 1;
+}
+
+.room-queue-move-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.room-queue-move-button:hover:not(:disabled) {
+  border-color: #c2a8ff;
+  background: rgba(255, 255, 255, .06);
+}
+
+.room-queue-move-button:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+
+.room-queue-move-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The arrow icon points right. */
+.room-queue-arrow-up {
+  transform: rotate(-90deg);
+}
+
+.room-queue-arrow-down {
+  transform: rotate(90deg);
+}
+
+@media (hover: none) {
+  .room-queue-move {
+    opacity: 1;
+  }
+}

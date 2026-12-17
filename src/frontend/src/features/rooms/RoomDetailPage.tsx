@@ -167,6 +167,8 @@ function RoomDetailContent({
   const lastWasWhisperRef = useRef(false);
   // Set when the host kicks or bans us, so the close that follows says why.
   const removedRef = useRef<string | null>(null);
+  // The error banner is from a playback command: the next playback change clears it.
+  const playbackErrorRef = useRef(false);
   // Participant whose Whisper / Kick / Ban buttons are open.
   const [menuFor, setMenuFor] = useState<number | null>(null);
 
@@ -421,7 +423,12 @@ function RoomDetailContent({
       }
 
       case 'playback.changed': {
-        // The host loaded, played or paused a song (WBS-11.2).
+        // The host loaded, played or paused a song (WBS-11.2). Playback works
+        // again, so an earlier playback error no longer applies.
+        if (playbackErrorRef.current) {
+          playbackErrorRef.current = false;
+          setActionError('');
+        }
         const song = payload.song as RoomSong | null | undefined;
         if (song !== undefined && (song === null || typeof song.id === 'number')) {
           setRoom((current) =>
@@ -511,6 +518,7 @@ function RoomDetailContent({
           setDecisionId(null);
         }
 
+        playbackErrorRef.current = action?.startsWith('playback.') ?? false;
         setActionError(
           code === 'room_full'
             ? 'This room is full.'
@@ -665,6 +673,14 @@ function RoomDetailContent({
         finishQueueAdd('Room connection is unavailable.');
       }
     });
+  }
+
+  // The host reorders the queue (WBS-9.6). The list changes when Django's
+  // queue.changed arrives, so a refused move never shows a wrong order.
+  function moveInQueue(itemId: number, to: number) {
+    if (!isHost) return;
+    if (send('queue.move', { item_id: itemId, to })) setActionError('');
+    else setActionError('Room connection is unavailable. Please try again.');
   }
 
   function handleSongDecision(
@@ -1201,6 +1217,28 @@ function RoomDetailContent({
                               </small>
                             )}
                           </span>
+                          {isHost && queue.length > 1 && (
+                            <span className="room-queue-move">
+                              <button
+                                type="button"
+                                className="room-queue-move-button"
+                                aria-label={`Move ${item.song.title} up`}
+                                disabled={index === 0 || socketStatus !== 'connected'}
+                                onClick={() => moveInQueue(item.id, index - 1)}
+                              >
+                                <Icon name="arrow" className="room-queue-arrow-up" />
+                              </button>
+                              <button
+                                type="button"
+                                className="room-queue-move-button"
+                                aria-label={`Move ${item.song.title} down`}
+                                disabled={index === queue.length - 1 || socketStatus !== 'connected'}
+                                onClick={() => moveInQueue(item.id, index + 1)}
+                              >
+                                <Icon name="arrow" className="room-queue-arrow-down" />
+                              </button>
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ol>
