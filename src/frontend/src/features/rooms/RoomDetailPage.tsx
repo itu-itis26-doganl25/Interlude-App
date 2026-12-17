@@ -48,7 +48,7 @@ function roomErrorMessage(error: unknown, fallback: string): string {
       case 'room_full':
         return 'This room is full.';
       case 'room_banned':
-        return 'You cannot join this room.';
+        return 'The host has banned you from this room.';
     }
   }
 
@@ -143,6 +143,13 @@ function RoomDetailContent({
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const nextClientId = useRef(0);
   const lastSentRef = useRef('');
+  // Whispers (WBS-10.5): who the next message goes to, null for everyone.
+  const [whisperTo, setWhisperTo] = useState<RoomUser | null>(null);
+  const lastWasWhisperRef = useRef(false);
+  // Set when the host kicks or bans us, so the close that follows says why.
+  const removedRef = useRef<string | null>(null);
+  // Participant whose Whisper / Kick / Ban buttons are open.
+  const [menuFor, setMenuFor] = useState<number | null>(null);
 
   const userId = session.status === 'authenticated'
     ? String(session.userId)
@@ -155,6 +162,12 @@ function RoomDetailContent({
   const isHost = room
     ? String(room.host.id) === userId
     : false;
+
+  // The person you are whispering to is no longer in the room. The whisper
+  // stays selected (and unsent) until you stop it yourself, so a private draft
+  // never goes to everyone by accident (WBS-10.5).
+  const whisperLeft = whisperTo !== null && room !== null &&
+    !room.participants.some((participant) => participant.user.id === whisperTo.id);
 
   useEffect(() => {
     let active = true;
@@ -328,6 +341,13 @@ function RoomDetailContent({
         break;
       }
 
+      case 'room.removed':
+        // The socket closes with 4403 right after (WBS-10.5).
+        removedRef.current = payload.banned
+          ? 'The host banned you from this room.'
+          : 'The host removed you from this room.';
+        break;
+
       case 'room.closed':
         finishSongAction('This room is no longer available.');
         setQueue([]);
@@ -423,19 +443,25 @@ function RoomDetailContent({
         // Ignore a late error from a finished song request.
         if (action?.startsWith('song_request.')) break;
 
+        // A chat message or whisper that was not posted: take it back into the box.
         if (
           action === 'chat.send' ||
+          action === 'chat.whisper' ||
           (action === undefined && outgoing.length > 0 &&
-            (code === 'slow_down' || code === 'message_invalid'))
+            (code === 'slow_down' || code === 'message_invalid' ||
+              (code === 'not_found' && lastWasWhisperRef.current)))
         ) {
+          lastWasWhisperRef.current = false;
           setOutgoing((current) => current.slice(0, -1));
           setDraft((text) => text || lastSentRef.current);
           setChatNotice(
             code === 'slow_down'
               ? 'You are sending messages too fast. Wait a moment.'
-              : code === 'message_invalid'
-                ? 'Messages must be 1 to 500 characters.'
-                : message ?? 'Unable to send the message.',
+              : code === 'not_found'
+                ? 'That person is no longer in the room.'
+                : code === 'message_invalid'
+                  ? 'Messages must be 1 to 500 characters.'
+                  : message ?? 'Unable to send the message.',
           );
           break;
         }
@@ -477,6 +503,12 @@ function RoomDetailContent({
 
     if (code === 4403) {
       setPending(null);
+
+      if (removedRef.current) {
+        setRoom(null);
+        setError(removedRef.current);
+        return;
+      }
 
       if (cancellingRef.current) return;
 
@@ -639,16 +671,45 @@ function RoomDetailContent({
         return;
     }
 
+    if (whisperTo && whisperLeft) {
+      setChatNotice(`${whisperTo.username} left the room. Your whisper was not sent.`);
+      return;
+    }
+
     nextClientId.current += 1;
     const clientId = `c${nextClientId.current}`;
-    if (!send('chat.send', { text, client_id: clientId })) {
+    const to = whisperTo;
+    const sent = to
+      ? send('chat.whisper', { to: to.id, text, client_id: clientId })
+      : send('chat.send', { text, client_id: clientId });
+    if (!sent) {
       setChatNotice('Not connected. Try again in a moment.');
       return;
     }
     lastSentRef.current = text;
-    setOutgoing((current) => [...current, { clientId, text }]);
+    lastWasWhisperRef.current = to !== null;
+    setOutgoing((current) => [...current, { clientId, text, ...(to ? { to } : {}) }]);
     setDraft('');
     setChatNotice('');
+  }
+
+  function startWhisper(user: RoomUser) {
+    setWhisperTo(user);
+    setMenuFor(null);
+    setChatNotice('');
+  }
+
+  // Kick and ban (WBS-10.5, FR-62): host only; the server confirms with participant.left.
+  function handleRemove(user: RoomUser, ban: boolean) {
+    if (!isHost) return;
+    setMenuFor(null);
+    if (ban && !window.confirm(
+      `Ban ${user.username}? They will not be able to join this room again.`,
+    )) return;
+    setActionError('');
+    if (!send(ban ? 'participant.ban' : 'participant.kick', { user_id: user.id })) {
+      setActionError('Room connection is unavailable. Please try again.');
+    }
   }
 
   async function handleLoadEarlier() {
@@ -958,6 +1019,10 @@ function RoomDetailContent({
                   onSend={handleSendChat}
                   onLoadEarlier={handleLoadEarlier}
                   onDecide={handleDecision}
+                  whisperTo={whisperTo}
+                  whisperLeft={whisperLeft}
+                  onStopWhisper={() => setWhisperTo(null)}
+                  onWhisper={startWhisper}
                 />
               ) : (
                 <p className="room-panel room-chat-locked">Join the room to chat.</p>
@@ -975,20 +1040,74 @@ function RoomDetailContent({
                   {room.participant_count}/{room.capacity} in this room
                 </p>
 
-                <ul className="room-participants">
-                  {room.participants.map(({ user }) => (
-                    <li key={user.id}>
-                      <span className="room-avatar">
-                        <Icon name="user" />
-                      </span>
+                <ul className="room-participants" aria-label="Participants">
+                  {room.participants.map(({ user }) => {
+                    const isMe = String(user.id) === userId;
+                    const connected = socketStatus === 'connected';
+                    return (
+                      <li key={user.id}>
+                        <span className="room-avatar">
+                          <Icon name="user" />
+                        </span>
 
-                      <span>{user.username}</span>
+                        <span className="room-participant-name">{user.username}</span>
 
-                      {user.id === room.host.id && (
-                        <span className="room-host-tag">Host</span>
-                      )}
-                    </li>
-                  ))}
+                        {user.id === room.host.id && (
+                          <span className="room-host-tag">Host</span>
+                        )}
+
+                        {isParticipant && !isMe && (
+                          <button
+                            type="button"
+                            className="room-participant-more"
+                            aria-label={`Options for ${user.username}`}
+                            aria-expanded={menuFor === user.id}
+                            onClick={() => setMenuFor(
+                              (current) => (current === user.id ? null : user.id),
+                            )}
+                          >
+                            ⋯
+                          </button>
+                        )}
+
+                        {isParticipant && !isMe && menuFor === user.id && (
+                          <span className="room-participant-actions">
+                            <button
+                              type="button"
+                              className="room-participant-action"
+                              aria-label={`Whisper to ${user.username}`}
+                              disabled={!connected}
+                              onClick={() => startWhisper(user)}
+                            >
+                              Whisper
+                            </button>
+                            {isHost && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="room-participant-action"
+                                  aria-label={`Kick ${user.username}`}
+                                  disabled={!connected}
+                                  onClick={() => handleRemove(user, false)}
+                                >
+                                  Kick
+                                </button>
+                                <button
+                                  type="button"
+                                  className="room-participant-action room-participant-danger"
+                                  aria-label={`Ban ${user.username}`}
+                                  disabled={!connected}
+                                  onClick={() => handleRemove(user, true)}
+                                >
+                                  Ban
+                                </button>
+                              </>
+                            )}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
 

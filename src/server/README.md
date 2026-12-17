@@ -86,6 +86,7 @@ token gets 403. The reply is the room state.
 | `play` | `url` (optional, fresh) | Resume; 409 if nothing is loaded |
 | `pause` | | Pause (harmless if nothing is loaded) |
 | `seek` | `position` (s), `url` (optional, fresh) | Jump; 409 if nothing is loaded |
+| `remove` | `user` (user id, string) | The host kicked or banned them (WBS-10.5): close their connections and refuse their media tokens issued until now (`iat` up to that second); a later token works. Removals are kept for 10 minutes (`revocations.go`), longer than any token lives, even if the room closes meanwhile; a join is checked again under the room lock, so it can't slip in during a removal |
 
 `url` must be `http(s)`: Django's stream URL, which expires, so play and seek
 bring a fresh one. ffmpeg reads it with reconnects. The state on the data

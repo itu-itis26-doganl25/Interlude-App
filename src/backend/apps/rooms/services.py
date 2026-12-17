@@ -4,6 +4,7 @@ Room membership rules.
 WBS-9.1: FR-26 create, FR-27 join, FR-28 leave.
 WBS-9.3: FR-49 capacity, FR-50/FR-57 invite-only private rooms, FR-65 join approval.
 WBS-10.2: chat messages, including system messages for joins, leaves and host changes.
+WBS-10.5: whispers (FR-61) and the host's kick / ban (FR-62).
 
 The REST views and the WebSocket consumer (WBS-10.1) both call these
 functions, so the rules live in one place. Everything that changes who is in
@@ -13,14 +14,20 @@ both take the last place or both become host.
 Changes are announced to the room's open sockets once they are committed, so
 a client never hears about something that was rolled back.
 """
+import logging
 import secrets
+import threading
+import time
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from . import realtime
-from .models import ChatMessage, JoinRequest, Room, RoomParticipant
+from . import media, realtime
+from .models import ChatMessage, JoinRequest, Room, RoomBan, RoomParticipant
+
+logger = logging.getLogger(__name__)
 
 
 class RoomClosed(Exception):
@@ -49,6 +56,18 @@ class NotHost(Exception):
 
 class RoomNotPrivate(Exception):
     """Public rooms do not have invite tokens."""
+
+
+class Banned(Exception):
+    """The host banned this user from the room (FR-62)."""
+
+
+class CannotRemoveSelf(Exception):
+    """The host tried to kick or ban themselves (they can leave instead)."""
+
+
+class CannotWhisperSelf(Exception):
+    """A whisper addressed to its own sender."""
 
 
 @transaction.atomic
@@ -109,13 +128,15 @@ def join_room(*, room_id: int, user, invite: str | None = None, approved: bool =
     the room. `approved=True` skips both checks: the host has said yes.
 
     Returns the Room, or a JoinRequest while waiting for approval.
-    Raises Room.DoesNotExist, RoomClosed, RoomPrivate or RoomFull.
+    Raises Room.DoesNotExist, RoomClosed, Banned, RoomPrivate or RoomFull.
     """
     room = Room.objects.select_for_update().get(pk=room_id)
     if not room.is_active:
         raise RoomClosed
     if RoomParticipant.objects.filter(room=room, user=user).exists():
         return room
+    if RoomBan.objects.filter(room=room, user=user).exists():
+        raise Banned
     if room.is_private and not approved and not invite_matches(room, invite):
         raise RoomPrivate
     if room.participants.count() >= settings.ROOM_CAPACITY:
@@ -197,6 +218,67 @@ def leave_room(*, room_id: int, user) -> Room:
     return room
 
 
+@transaction.atomic
+def remove_participant(*, room_id: int, host, user_id: int, ban: bool) -> None:
+    """
+    The host kicks (`ban=False`, they may come back) or bans (they may not) a
+    participant (WBS-10.5, FR-62). Their sockets are told and closed, and the
+    media server drops their audio and the media tokens they already have.
+    Raises Room.DoesNotExist, RoomClosed, NotHost, CannotRemoveSelf or NotParticipant.
+    """
+    room = Room.objects.select_for_update().get(pk=room_id)
+    if not room.is_active:
+        raise RoomClosed
+    if room.host_id != host.id:
+        raise NotHost
+    if user_id == host.id:
+        raise CannotRemoveSelf
+    participant = (
+        RoomParticipant.objects.select_related("user").filter(room=room, user_id=user_id).first()
+    )
+    if participant is None:
+        raise NotParticipant
+    user = participant.user
+    participant.delete()
+    if ban:
+        RoomBan.objects.get_or_create(room=room, user=user)
+    reason = "banned" if ban else "kicked"
+    transaction.on_commit(lambda: realtime.participant_left(room.id, user, reason=reason))
+    transaction.on_commit(lambda: _cut_audio(room.id, user.id))
+    _post_system(room, f"{user.username} was {'banned' if ban else 'removed'} by the host")
+
+
+def _cut_audio(room_id: int, user_id: int) -> None:
+    """
+    Disconnect a removed user from the room's audio (WebRTC) and void their
+    media tokens. Sent from a background thread and retried with back-off
+    (MEDIA_REMOVE_RETRY_SECONDS), so a media server hiccup neither holds up
+    the host nor leaves the user listening.
+    """
+    if not media.is_configured():
+        return
+    threading.Thread(
+        target=_send_remove, args=(room_id, user_id), daemon=True,
+        name=f"media-remove-{room_id}-{user_id}",
+    ).start()
+
+
+def _send_remove(room_id: int, user_id: int) -> None:
+    command = {"action": "remove", "user": str(user_id)}
+    waits = [0, *settings.MEDIA_REMOVE_RETRY_SECONDS]
+    for attempt, wait in enumerate(waits, start=1):
+        time.sleep(wait)
+        try:
+            media.send_control(room_id, command)
+            return
+        except media.MediaServerError as exc:
+            level = logging.ERROR if attempt == len(waits) else logging.WARNING
+            logger.log(
+                level, "removing user %s from room %s audio failed (attempt %s of %s): %s",
+                user_id, room_id, attempt, len(waits), exc,
+            )
+
+
 def clean_message_text(text) -> str:
     """Trim a chat message; raise MessageInvalid unless it is 1-500 characters of text."""
     if not isinstance(text, str):
@@ -227,6 +309,42 @@ def post_message(*, room_id: int, user, text, client_id: str | None = None,
         lambda: realtime.chat_message(room.id, message, client_id=client_id, sender=sender)
     )
     return message
+
+
+@transaction.atomic
+def post_whisper(*, room_id: int, user, to, text, client_id: str | None = None,
+                 sender: str | None = None) -> ChatMessage:
+    """
+    A private message to one other participant (WBS-10.5, FR-61); only the
+    two of them ever see it (NFR-14).
+    Raises MessageInvalid, CannotWhisperSelf, Room.DoesNotExist, RoomClosed or
+    NotParticipant (the sender or the recipient is not in the room).
+    """
+    text = clean_message_text(text)
+    if to == user.id:
+        raise CannotWhisperSelf
+    room = Room.objects.get(pk=room_id)
+    if not room.is_active:
+        raise RoomClosed
+    if not RoomParticipant.objects.filter(room=room, user=user).exists():
+        raise NotParticipant
+    recipient = RoomParticipant.objects.select_related("user").filter(room=room, user_id=to).first()
+    if recipient is None:
+        raise NotParticipant
+    message = ChatMessage.objects.create(
+        room=room, author=user, recipient=recipient.user, kind="whisper", text=text
+    )
+    transaction.on_commit(
+        lambda: realtime.whisper(room.id, message, client_id=client_id, sender=sender)
+    )
+    return message
+
+
+def visible_messages(room: Room, user):
+    """The room's chat as `user` sees it: whispers only between their two parties."""
+    return ChatMessage.objects.filter(room=room).filter(
+        ~Q(kind="whisper") | Q(author=user) | Q(recipient=user)
+    )
 
 
 def _post_system(room: Room, text: str) -> None:

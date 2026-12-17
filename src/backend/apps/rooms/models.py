@@ -113,6 +113,7 @@ class ChatMessage(models.Model):
         TEXT = "text"
         SYSTEM = "system"
         REQUEST = "request"
+        WHISPER = "whisper"  # WBS-10.5: seen only by author and recipient
 
     MAX_LENGTH = 500
 
@@ -127,6 +128,10 @@ class ChatMessage(models.Model):
         "catalogue.Song", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )  # requests only (WBS-9.6)
     request_status = models.CharField(max_length=10, blank=True, default="")  # WBS-9.6
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="room_whispers",
+    )  # whispers only (WBS-10.5)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -143,7 +148,25 @@ class ChatMessage(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind} in {self.room}: {self.text[:40]}"
-    
+
+
+class RoomBan(models.Model):
+    """A user the host banned from a room (WBS-10.5, FR-62); they cannot join it again."""
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="bans")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_bans"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["room", "user"], name="rooms_unique_ban"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} banned from {self.room}"
+
 
 class QueuedSong(models.Model):
     """

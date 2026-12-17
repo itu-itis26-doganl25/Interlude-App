@@ -1,0 +1,414 @@
+// Owner: D (Kağan Temur). Whispers, kick and ban on the web room page
+// (WBS-10.5, FR-61, FR-62). Written before the code (test-first).
+// Protocol: src/backend/apps/rooms/README.md, "Whispers" and "Kick and ban".
+
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AppRoutes } from '../../src/app/AppRoutes';
+import { SessionProvider } from '../../src/auth/SessionContext';
+import type { RoomDetail } from '../../src/features/rooms/api';
+
+const me = { id: 7, username: 'listener' };
+const host = { id: 1, username: 'host-user' };
+const guest = { id: 9, username: 'mert' };
+
+const room: RoomDetail = {
+  id: 42,
+  name: 'Late Night Sessions',
+  host,
+  participant_count: 3,
+  capacity: 10,
+  current_song: null,
+  is_private: false,
+  auto_approve: true,
+  invite_token: null,
+  created_at: '2026-12-05T10:00:00Z',
+  participants: [
+    { user: host, joined_at: '2026-12-05T10:00:00Z' },
+    { user: me, joined_at: '2026-12-05T10:01:00Z' },
+    { user: guest, joined_at: '2026-12-05T10:02:00Z' },
+  ],
+};
+
+/** The same room with me as host. */
+const myRoom: RoomDetail = {
+  ...room,
+  host: me,
+  participants: [
+    { user: me, joined_at: '2026-12-05T10:00:00Z' },
+    { user: guest, joined_at: '2026-12-05T10:02:00Z' },
+  ],
+  participant_count: 2,
+};
+
+let nextId = 100;
+function message(overrides: Record<string, unknown> = {}) {
+  nextId += 1;
+  return {
+    id: nextId,
+    kind: 'text',
+    author: guest,
+    recipient: null,
+    text: 'this song!',
+    song: null,
+    request_status: null,
+    created_at: new Date(Date.UTC(2026, 11, 5, 10) + nextId * 1000).toISOString(),
+    ...overrides,
+  };
+}
+
+class MockWebSocket {
+  static instances: MockWebSocket[] = [];
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readyState = MockWebSocket.OPEN;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  send = vi.fn();
+  close = vi.fn(() => {
+    this.readyState = MockWebSocket.CLOSED;
+  });
+
+  constructor(public readonly url: string) {
+    MockWebSocket.instances.push(this);
+    queueMicrotask(() => {
+      if (this.readyState === MockWebSocket.OPEN) this.onopen?.();
+    });
+  }
+
+  emit(type: string, payload: Record<string, unknown> = {}) {
+    act(() => {
+      this.onmessage?.(new MessageEvent('message', { data: JSON.stringify({ type, payload }) }));
+    });
+  }
+
+  serverClose(code: number) {
+    act(() => {
+      this.readyState = MockWebSocket.CLOSED;
+      this.onclose?.(new CloseEvent('close', { code }));
+    });
+  }
+
+  sent(type: string) {
+    return this.send.mock.calls
+      .map(([data]) => JSON.parse(String(data)))
+      .filter((m: { type: string }) => m.type === type);
+  }
+}
+
+const fetchMock = vi.fn<typeof fetch>();
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function openAt(path: string) {
+  return render(
+    <SessionProvider initialValue={{ status: 'authenticated', role: 'listener', userId: '7' }}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </SessionProvider>,
+  );
+}
+
+async function inRoom(detail: RoomDetail = room, recent: unknown[] = []) {
+  fetchMock.mockResolvedValueOnce(json(detail));
+  openAt('/rooms/42');
+  await waitFor(() => expect(MockWebSocket.instances.length).toBeGreaterThan(0));
+  const socket = MockWebSocket.instances[MockWebSocket.instances.length - 1];
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled());
+  socket.emit('room.snapshot', { ...detail, recent_messages: recent });
+  return socket;
+}
+
+const chat = () => screen.getByRole('log', { name: 'Room chat' });
+const input = () => screen.getByRole('textbox', { name: 'Message' });
+const participants = () => screen.getByRole('list', { name: 'Participants' });
+
+/** Opens the ⋯ options of a participant in the list. */
+function optionsFor(name: string) {
+  fireEvent.click(within(participants()).getByRole('button', { name: `Options for ${name}` }));
+}
+
+function type(text: string) {
+  fireEvent.change(input(), { target: { value: text } });
+  fireEvent.keyDown(input(), { key: 'Enter' });
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  MockWebSocket.instances = [];
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('WebSocket', MockWebSocket);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+// --------------------------------------------------------------------------
+// Whispers (FR-61)
+// --------------------------------------------------------------------------
+describe('Whispers', () => {
+  it('can be started from the participant list, but not to yourself', async () => {
+    await inRoom();
+    const list = participants();
+    expect(within(list).queryByRole('button', { name: 'Options for listener' })).not.toBeInTheDocument();
+    optionsFor('host-user');
+    expect(within(list).getByRole('button', { name: 'Whisper to host-user' })).toBeInTheDocument();
+    optionsFor('mert');
+    expect(within(list).getByRole('button', { name: 'Whisper to mert' })).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: 'Whisper to host-user' })).not.toBeInTheDocument();
+  });
+
+  it('sends chat.whisper to the chosen person and shows it straight away', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    expect(screen.getByText('Whispering to mert')).toBeInTheDocument();
+
+    type('psst');
+    expect(socket.sent('chat.whisper')).toEqual([
+      { type: 'chat.whisper', payload: { to: 9, text: 'psst', client_id: 'c1' } },
+    ]);
+    expect(socket.sent('chat.send')).toEqual([]);
+    const pending = within(chat()).getByText('psst').closest('li')!;
+    expect(pending).toHaveClass('room-chat-pending');
+    expect(pending).toHaveClass('room-chat-whisper');
+    expect(pending).toHaveTextContent('You whisper to mert');
+  });
+
+  it('replaces the greyed whisper when the server sends it back', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    type('psst');
+
+    socket.emit('chat.message', {
+      message: { ...message({ kind: 'whisper', author: me, recipient: guest, text: 'psst' }), client_id: 'c1' },
+    });
+    const items = within(chat()).getAllByText('psst');
+    expect(items).toHaveLength(1);
+    const item = items[0].closest('li')!;
+    expect(item).not.toHaveClass('room-chat-pending');
+    expect(item).toHaveTextContent('You whisper to mert');
+  });
+
+  it('keeps whispering to the same person until you stop', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    type('one');
+    type('two');
+    expect(socket.sent('chat.whisper')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop whispering' }));
+    expect(screen.queryByText('Whispering to mert')).not.toBeInTheDocument();
+    type('to everyone');
+    expect(socket.sent('chat.send')).toEqual([
+      { type: 'chat.send', payload: { text: 'to everyone', client_id: 'c3' } },
+    ]);
+  });
+
+  it('shows whispers you receive, marked as private, with a reply button', async () => {
+    const socket = await inRoom();
+    socket.emit('chat.message', {
+      message: message({ kind: 'whisper', author: guest, recipient: me, text: 'secret' }),
+    });
+
+    const item = within(chat()).getByText('secret').closest('li')!;
+    expect(item).toHaveClass('room-chat-whisper');
+    expect(item).toHaveTextContent('mert whispers to you');
+
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+    expect(screen.getByText('Whispering to mert')).toBeInTheDocument();
+  });
+
+  it('never sends a private draft to everyone when that person leaves', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    fireEvent.change(input(), { target: { value: 'just between us' } });
+
+    socket.emit('participant.left', { user: guest });
+    expect(screen.getByText('mert left the room')).toBeInTheDocument();
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(socket.sent('chat.send')).toEqual([]);
+    expect(socket.sent('chat.whisper')).toEqual([]);
+    expect(input()).toHaveValue('just between us');
+    expect(screen.getByRole('status', { name: 'Chat notice' })).toHaveTextContent(
+      'mert left the room. Your whisper was not sent.',
+    );
+  });
+
+  it('writes to everyone again only after you stop whispering yourself', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    socket.emit('participant.left', { user: guest });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop whispering' }));
+    type('hello all');
+    expect(socket.sent('chat.send')).toEqual([
+      { type: 'chat.send', payload: { text: 'hello all', client_id: 'c1' } },
+    ]);
+  });
+
+  it('can whisper again if that person comes back', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    socket.emit('participant.left', { user: guest });
+    socket.emit('participant.joined', { user: guest, joined_at: '2026-12-05T11:00:00Z', online: false });
+
+    type('welcome back');
+    expect(socket.sent('chat.whisper')).toEqual([
+      { type: 'chat.whisper', payload: { to: 9, text: 'welcome back', client_id: 'c1' } },
+    ]);
+  });
+
+  it('notices a whisper partner who left while you were reconnecting', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    socket.emit('room.snapshot', {
+      ...room,
+      participants: room.participants.filter(({ user }) => user.id !== guest.id),
+      participant_count: 2,
+      recent_messages: [],
+    });
+
+    type('still there?');
+    expect(socket.sent('chat.whisper')).toEqual([]);
+    expect(socket.sent('chat.send')).toEqual([]);
+    expect(input()).toHaveValue('still there?');
+  });
+
+  it('takes the text back if that person is no longer in the room', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    type('are you there?');
+
+    socket.emit('error', { code: 'not_found', message: 'That person is not in the room.' });
+    expect(input()).toHaveValue('are you there?');
+    expect(within(chat()).queryByText('are you there?')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Chat notice' })).toHaveTextContent(
+      'That person is no longer in the room.',
+    );
+  });
+
+  // Errors name the message that caused them (#157): a whisper's must be
+  // handled like a chat message's, not as a room action.
+  it.each([
+    ['slow_down', 'You are sending messages too fast. Wait a moment.'],
+    ['not_found', 'That person is no longer in the room.'],
+  ])('takes the text back on a chat.whisper %s error', async (code, notice) => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    type('psst');
+
+    socket.emit('error', { code, message: 'Refused.', action: 'chat.whisper' });
+    expect(input()).toHaveValue('psst');
+    expect(within(chat()).queryByText('psst')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Chat notice' })).toHaveTextContent(notice);
+  });
+});
+
+// --------------------------------------------------------------------------
+// Kick and ban (FR-62)
+// --------------------------------------------------------------------------
+describe('Kick and ban', () => {
+  it('are offered to the host for everyone but themselves', async () => {
+    await inRoom(myRoom);
+    const list = participants();
+    expect(within(list).queryByRole('button', { name: 'Options for listener' })).not.toBeInTheDocument();
+    optionsFor('mert');
+    expect(within(list).getByRole('button', { name: 'Kick mert' })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'Ban mert' })).toBeInTheDocument();
+  });
+
+  it('are not offered to other participants', async () => {
+    await inRoom(room);
+    optionsFor('mert');
+    expect(screen.queryByRole('button', { name: /^Kick / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ban / })).not.toBeInTheDocument();
+  });
+
+  it('kick sends participant.kick', async () => {
+    const socket = await inRoom(myRoom);
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Kick mert' }));
+    expect(socket.sent('participant.kick')).toEqual([
+      { type: 'participant.kick', payload: { user_id: 9 } },
+    ]);
+  });
+
+  it('ban asks first and sends participant.ban only when confirmed', async () => {
+    const socket = await inRoom(myRoom);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Ban mert' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('mert'));
+    expect(socket.sent('participant.ban')).toEqual([]);
+
+    confirm.mockReturnValueOnce(true);
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Ban mert' }));
+    expect(socket.sent('participant.ban')).toEqual([
+      { type: 'participant.ban', payload: { user_id: 9 } },
+    ]);
+  });
+
+  it('the removed person disappears from the list', async () => {
+    const socket = await inRoom(myRoom);
+    socket.emit('participant.left', { user: guest, reason: 'kicked' });
+    expect(within(participants()).queryByText('mert')).not.toBeInTheDocument();
+  });
+
+  it('tells you when the host removed you', async () => {
+    const socket = await inRoom();
+    socket.emit('room.removed', { banned: false });
+    socket.serverClose(4403);
+    expect(await screen.findByText('The host removed you from this room.')).toBeInTheDocument();
+  });
+
+  it('tells you when the host banned you', async () => {
+    const socket = await inRoom();
+    socket.emit('room.removed', { banned: true });
+    socket.serverClose(4403);
+    expect(await screen.findByText('The host banned you from this room.')).toBeInTheDocument();
+  });
+
+  it('explains a refused join after a ban', async () => {
+    fetchMock.mockResolvedValueOnce(json({
+      ...room,
+      participants: room.participants.filter(({ user }) => user.id !== me.id),
+    }));
+    openAt('/rooms/42');
+    const join = await screen.findByRole('button', { name: 'Join room' });
+    fetchMock.mockResolvedValueOnce(json(
+      { error: { code: 'room_banned', message: 'Banned.' } },
+      403,
+    ));
+    fireEvent.click(join);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The host has banned you from this room.',
+    );
+  });
+});
