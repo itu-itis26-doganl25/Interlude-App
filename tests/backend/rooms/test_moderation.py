@@ -8,6 +8,7 @@ removed user's sockets get room.removed {banned} and close with 4403; everyone
 else gets participant.left {user, reason: "kicked" | "banned"}.
 """
 import asyncio
+import threading
 
 import pytest
 from asgiref.sync import sync_to_async
@@ -69,7 +70,12 @@ def go(monkeypatch, settings):
 
     fake = FakeMediaServer()
     monkeypatch.setattr(media, "send_control", fake.send_control)
-    return fake
+    yield fake
+    # Let removal threads finish here, or a late retry would reach the next
+    # test's media server.
+    for thread in threading.enumerate():
+        if thread.name.startswith("media-remove-"):
+            thread.join(timeout=5)
 
 
 @pytest.fixture
@@ -452,14 +458,14 @@ class TestRoomAudio:
         assert go.calls == [(room.id, {"action": "remove", "user": str(spammer.id)})]
 
     async def test_retrying_does_not_hold_up_the_host(self, listener, spammer, go, settings):
-        settings.MEDIA_REMOVE_RETRY_SECONDS = (5, 5, 5)
+        settings.MEDIA_REMOVE_RETRY_SECONDS = (1,)
         go.down = True
         room = await create_room(host=listener, name="Room")
         await join_room(room_id=room.id, user=spammer)
 
         started = asyncio.get_running_loop().time()
         await remove_participant(room_id=room.id, host=listener, user_id=spammer.id, ban=False)
-        assert asyncio.get_running_loop().time() - started < 1
+        assert asyncio.get_running_loop().time() - started < 0.5
 
     async def test_nothing_is_sent_without_a_media_server(self, listener, spammer, go, settings):
         settings.MEDIA_SERVER_SECRET = ""

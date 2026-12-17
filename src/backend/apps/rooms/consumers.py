@@ -126,7 +126,11 @@ class RoomConsumer(AsyncWebsocketConsumer):
         handler = self.client_messages.get(frame["type"])
         if handler is None:
             return await self._error("unknown_type", f"Unknown message type: {frame['type']}.")
-        await handler(self, frame.get("payload") or {})
+        self._active_client_action = frame["type"]
+        try:
+            await handler(self, frame.get("payload") or {})
+        finally:
+            self._active_client_action = None
 
     async def on_ping(self, payload):
         await self._send("pong")
@@ -424,7 +428,11 @@ class RoomConsumer(AsyncWebsocketConsumer):
         await self.send(text_data=text)
 
     async def _error(self, code, text):
-        await self._send("error", {"code": code, "message": text})
+        payload = {"code": code, "message": text}
+        action = getattr(self, "_active_client_action", None)
+        if action is not None:
+            payload["action"] = action
+        await self._send("error", payload)
 
     async def _tell_room(self, type_, **fields):
         await self.channel_layer.group_send(

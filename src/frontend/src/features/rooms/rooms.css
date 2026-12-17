@@ -1056,171 +1056,281 @@
     line-height: 1.5;
 }
 
+/* Song request picker and independently scrolling room lists (WBS-9.7). */
+.room-detail-page .room-sidebar {
+  display: grid;
+  align-self: start;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  overflow: visible;
+}
 
-/* Bounded song requests sidebar */
+.room-detail-page .room-sidebar > .room-panel {
+  min-width: 0;
+  padding: 16px;
+}
+
+.room-detail-page .room-sidebar .room-participants {
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 4px;
+}
+
+.room-detail-page .room-song-requests-card p {
+  margin: 8px 0 14px;
+}
+
+@media (min-width: 1000px) {
+  .room-detail-page .room-detail-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 29%, 340px);
+  }
+}
+
+.room-song-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(940px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #403655;
+  border-radius: 20px;
+  background: #171623;
+  color: #f4f2fc;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 24px 100px #05040de0;
+  z-index: 120;
+}
+
+.room-song-dialog::backdrop {
+  background: rgba(6, 5, 12, .78);
+}
+
+body:has(.room-song-dialog[open]) {
+  overflow: hidden;
+}
+
+.room-song-dialog .song-requests-content {
+  background: transparent;
+  border: 0;
+  padding: clamp(18px, 3vw, 30px);
+}
+
+.room-song-dialog .song-requests-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.room-song-dialog .song-requests-header h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.song-requests-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.song-requests-picker,
+.song-request-activity,
+.song-request-library,
+.song-request-info {
+  min-width: 0;
+}
+
+.song-request-activity {
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+
+.song-request-activity h3 {
+  margin: 0 0 16px;
+  font-size: 17px;
+}
+
+.song-request-activity h4 {
+  color: var(--muted);
+  margin: 18px 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.song-request-tabs,
+.song-library-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.song-request-tabs button,
+.song-library-tabs button {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #201c2d;
+  color: #b9b0cc;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.song-request-tabs button[aria-pressed="true"],
+.song-library-tabs button[aria-pressed="true"] {
+  background: #3b2d50;
+  border-color: #746099;
+  color: #eee4ff;
+}
+
+.song-library-tabs button {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.room-song-dialog .song-requests-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.room-song-dialog .song-requests-search label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.room-song-dialog .song-requests-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  min-height: 42px;
+  color: inherit;
+  background: #100f1b;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.room-song-dialog .song-requests-search > button {
+  min-height: 42px;
+}
+
+.room-song-dialog .song-requests-search > ul,
+.room-song-dialog .song-requests-search > p {
+  grid-column: 1 / -1;
+}
+
+.room-song-dialog .song-picker-results,
+.room-song-dialog .song-requests-list {
+  max-height: min(390px, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 4px;
+  margin: 8px 0 0;
+}
+
+.room-song-dialog .song-picker-results:empty {
+  display: none;
+}
+
+.room-song-dialog .song-picker-results li,
+.room-song-dialog .song-requests-list li {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.room-song-dialog .song-request-info {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.room-song-dialog .song-request-info p {
+  margin: 6px 0;
+}
+
+.room-song-dialog .song-request-actions {
+  margin: 0;
+  gap: 6px;
+}
+
+.song-library-heading,
+.song-library-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.song-library-pagination {
+  justify-content: space-between;
+}
+
+@media (max-width: 720px) {
+  .song-requests-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .song-request-activity {
+    padding: 18px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Align the room columns without compressing either panel. */
 @media (min-width: 761px) {
-    .room-detail-page .room-sidebar {
-        display: flex;
-        flex-direction: column;
-        align-self: stretch;
-        contain: size;
-        min-height: 0;
-        overflow-y: auto;
-        gap: 12px;
-    }
+  .room-detail-page .room-detail-grid {
+    align-items: stretch;
+  }
 
-    .room-detail-page .room-sidebar > * {
-        flex-shrink: 0;
-        min-width: 0;
-    }
+  .room-detail-page .room-main {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
 
-    .room-detail-page .room-sidebar:has(
-        > section[aria-label="Song requests"]
-    ) > :first-child {
-        max-height: 45%;
-        overflow-y: auto;
-    }
+  .room-detail-page .room-chat {
+    min-height: 0;
+  }
 
-    .room-detail-page .room-sidebar > section[aria-label="Song requests"] {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        scrollbar-width: thin;
-        padding: 14px;
-    }
+  .room-detail-page .room-chat-log {
+    flex: 1 1 auto;
+    max-height: none;
+    overflow-y: auto;
+  }
 
-    .room-detail-page .room-sidebar > section[aria-label="Song requests"] h2 {
-        font-size: 18px;
-        margin-top: 0;
-    }
+  .room-detail-page .room-sidebar:has(> .room-song-requests-card) {
+    align-self: stretch;
+    align-content: stretch;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
 
-    .room-detail-page .room-sidebar > section[aria-label="Song requests"] p {
-        font-size: 13px;
-        line-height: 1.5;
-    }
-}
+  .room-detail-page .room-sidebar > .room-queue-panel {
+    min-height: 0;
+    max-height: min(260px, 30vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
 
-
-/* Friendly song requests panel */
-.room-sidebar [aria-label="Song requests"] {
-    padding: 14px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.room-sidebar .song-requests-header {
+  .room-song-requests-card {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
-}
+    flex-direction: column;
+  }
 
-.room-sidebar .song-requests-header h2 {
-    font-size: 17px;
-    margin: 0;
-}
-
-.room-sidebar .song-requests-header button {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: inherit;
-    font-size: 11px;
-    padding: 5px 9px;
-    min-height: 28px;
-    width: auto;
-    flex-shrink: 0;
-}
-
-.room-sidebar .song-requests-header button:hover {
-    background: rgba(185, 155, 245, 0.12);
-}
-
-.room-sidebar .song-requests-search {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 6px;
-    margin: 12px 0;
-}
-
-.room-sidebar .song-requests-search label {
-    display: grid;
-    gap: 6px;
-    font-size: 12px;
-    min-width: 0;
-}
-
-.room-sidebar .song-requests-search input {
-    width: 100%;
-    min-width: 0;
-    height: 36px;
-    box-sizing: border-box;
-    font-size: 12px;
-    padding: 8px;
-    margin: 0;
-}
-
-.room-sidebar .song-requests-search > button {
-    min-height: 36px;
-    padding: 7px 10px;
-    font-size: 12px;
-    margin: 0;
-}
-
-.room-sidebar .song-requests-search > ul,
-.room-sidebar .song-requests-search > p {
-    grid-column: 1 / -1;
-}
-
-.room-sidebar .song-requests-search > ul:empty {
-    display: none;
-}
-
-.room-sidebar [aria-label="Song requests"] p[role="status"] {
-    font-size: 11px;
-    line-height: 1.5;
-    opacity: 0.85;
-    margin: 8px 0;
-}
-
-.room-sidebar .song-requests-empty {
-    text-align: center;
-    font-size: 12px;
-    padding: 12px 0;
-    margin: 0;
-}
-
-.room-sidebar [aria-label="Song requests"] li {
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-
-/* Independent participant scrolling */
-@media (min-width: 761px) {
-    .room-detail-page .room-sidebar > :first-child {
-        display: flex;
-        flex-direction: column;
-        /* Room for a few names (and their options, WBS-10.5) before scrolling. */
-        min-height: 260px;
-        max-height: 45%;
-        overflow: hidden;
-    }
-
-    .room-detail-page .room-sidebar > :first-child .room-participants {
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        scrollbar-width: thin;
-        margin-bottom: 0;
-    }
-
-    .room-detail-page .room-sidebar >
-    section[aria-label="Song requests"] {
-        flex: 1 1 0;
-        min-height: 0;
-        overflow-y: auto;
-    }
+  .room-song-requests-card .room-song-request-toggle {
+    margin-top: auto;
+  }
 }

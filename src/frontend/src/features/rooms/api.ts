@@ -142,7 +142,16 @@ export interface JoinRequest {
   created_at: string;
 }
 
+export interface QueuedSong {
+  id: number;
+  song: RoomSong;
+  requested_by: RoomUser | null;
+  added_at: string;
+}
+
 export interface RoomSnapshot extends RoomDetail {
+  queue?: QueuedSong[];
   pending_requests?: JoinRequest[];
+  pending_song_requests?: ChatMessage[];
   recent_messages?: ChatMessage[];
 }

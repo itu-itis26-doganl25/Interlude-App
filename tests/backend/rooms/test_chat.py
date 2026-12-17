@@ -186,7 +186,9 @@ class TestSending:
             await say(guest, f"m{n}")
             await next_of(guest, "chat.message")
         await say(guest, "one too many")
-        assert (await next_of(guest, "error"))["code"] == "slow_down"
+        error = await next_of(guest, "error")
+        assert error["code"] == "slow_down"
+        assert error["action"] == "chat.send"
         texts = [text for kind, text in await stored() if kind == "text"]
         assert texts == ["m0", "m1", "m2", "m3", "m4"]
         await host.disconnect()

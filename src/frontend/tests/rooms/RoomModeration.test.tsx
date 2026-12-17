@@ -311,6 +311,23 @@ describe('Whispers', () => {
       'That person is no longer in the room.',
     );
   });
+
+  // Errors name the message that caused them (#157): a whisper's must be
+  // handled like a chat message's, not as a room action.
+  it.each([
+    ['slow_down', 'You are sending messages too fast. Wait a moment.'],
+    ['not_found', 'That person is no longer in the room.'],
+  ])('takes the text back on a chat.whisper %s error', async (code, notice) => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    type('psst');
+
+    socket.emit('error', { code, message: 'Refused.', action: 'chat.whisper' });
+    expect(input()).toHaveValue('psst');
+    expect(within(chat()).queryByText('psst')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Chat notice' })).toHaveTextContent(notice);
+  });
 });
 
 // --------------------------------------------------------------------------

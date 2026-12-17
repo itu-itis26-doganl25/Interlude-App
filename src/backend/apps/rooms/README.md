@@ -123,7 +123,7 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `playback.changed` | `{song, playing}` | The host loaded a song, or played or paused it (see Playback) |
 | `song_request.updated` | `{message}` | The host approved or rejected a song request; `message.request_status` is `queued` or `rejected` |
 | `queue.changed` | `{queue}` | The room queue changed; replace your whole queue with it |
-| `error` | `{code, message}` | Your message was not understood (`bad_message`, `unknown_type`) or refused (`not_host`, `not_found`, `room_full`, `message_invalid`, `slow_down`, `not_a_participant`, and the playback codes below); the socket stays open |
+| `error` | `{code, message, action?}` | Your message was not understood (`bad_message`, `unknown_type`) or refused (`not_host`, `not_found`, `room_full`, `message_invalid`, `slow_down`, `not_a_participant`, and the playback codes below); the socket stays open. When available, `action` identifies the client message type. |
 
 `user` and `host` are `{"id": 7, "username": "ayse"}`. You do not get
 `participant.online`/`offline` about yourself.

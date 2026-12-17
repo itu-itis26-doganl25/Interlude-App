@@ -2,7 +2,7 @@ import { RoomAtmosphere } from './RoomAtmosphere';
 import type { Atmosphere } from './RoomAtmosphere';
 // Owner: B (Lara Doğan). Room UI integration (WBS-9.2).
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Link,
   useNavigate,
@@ -20,15 +20,25 @@ import type { PendingChatMessage } from './RoomChat';
 import type {
   ChatMessage,
   JoinRequest,
+  QueuedSong,
   RoomDetail,
   RoomSnapshot,
   RoomParticipant,
+  RoomSong,
   RoomUser,
 } from './api';
 import { ApiError } from '../../lib/api/client';
 import { useRoomSocket } from './useRoomSocket';
 import { RoomInvitePanel } from './RoomInvitePanel';
 import type { RoomSocketMessage } from './useRoomSocket';
+
+interface PendingSongAction {
+  type: string;
+  matches: (message: ChatMessage) => boolean;
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timeout: number;
+}
 
 function roomErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -93,6 +103,21 @@ function RoomDetailContent({
 
   // Chat (WBS-10.2)
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [queue, setQueue] = useState<QueuedSong[]>([]);
+  const [songRequestMessages, setSongRequestMessages] =
+    useState<ChatMessage[]>([]);
+  const pendingSongAction = useRef<PendingSongAction | null>(null);
+
+  const finishSongAction = useCallback((error?: string) => {
+    const action = pendingSongAction.current;
+    if (!action) return;
+
+    pendingSongAction.current = null;
+    window.clearTimeout(action.timeout);
+
+    if (error) action.reject(new Error(error));
+    else action.resolve();
+  }, []);
   const [outgoing, setOutgoing] = useState<PendingChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [atmosphere, setAtmosphere] =
@@ -184,6 +209,20 @@ function RoomDetailContent({
         ) break;
 
         setRoom(snapshot);
+        setQueue(snapshot.queue ?? []);
+        setOutgoing([]);
+
+        // Pending requests are authoritative and independent of chat history.
+        const recentRequests = (snapshot.recent_messages ?? [])
+          .filter((message) => message.kind === 'request');
+
+        const pendingRequests = snapshot.pending_song_requests
+          ?? recentRequests.filter((message) => message.request_status === 'pending');
+
+        setSongRequestMessages(mergeMessages(
+          recentRequests.filter((message) => message.request_status !== 'pending'),
+          pendingRequests,
+        ));
         setRequests(snapshot.pending_requests ?? []);
         if (Array.isArray(snapshot.recent_messages)) {
           const recent = snapshot.recent_messages;
@@ -310,6 +349,9 @@ function RoomDetailContent({
         break;
 
       case 'room.closed':
+        finishSongAction('This room is no longer available.');
+        setQueue([]);
+        setSongRequestMessages([]);
         setPending(null);
         setRoom(null);
         setRequests([]);
@@ -326,41 +368,122 @@ function RoomDetailContent({
           setOutgoing((current) => current.filter((m) => m.clientId !== clientId));
         }
         setMessages((current) => mergeMessages(current, [message]));
+
+        if (message.kind === 'request') {
+          setSongRequestMessages((current) => mergeMessages(current, [message]));
+        }
+
+        if (pendingSongAction.current?.matches(message)) {
+          finishSongAction();
+        }
+
         break;
       }
 
-      case 'error':
-        if (
-          payload.code === 'slow_down' ||
-          payload.code === 'message_invalid' ||
-          (payload.code === 'not_found' && lastWasWhisperRef.current)
-        ) {
-          lastWasWhisperRef.current = false;
-          // The message was not posted: take it back into the box.
-          setOutgoing((current) => current.slice(0, -1));
-          setDraft((text) => text || lastSentRef.current);
-          setChatNotice(
-            payload.code === 'slow_down'
-              ? 'You are sending messages too fast. Wait a moment.'
-              : payload.code === 'not_found'
-                ? 'That person is no longer in the room.'
-                : 'Messages must be 1 to 500 characters.',
+      case 'song_request.updated': {
+        const message = payload.message as ChatMessage | undefined;
+
+        if (message?.kind !== 'request' || typeof message.id !== 'number') break;
+
+        setSongRequestMessages((current) => mergeMessages(current, [message]));
+
+        // Update loaded chat messages without inserting old requests into chat.
+        setMessages((current) =>
+          current.some((item) => item.id === message.id)
+            ? mergeMessages(current, [message])
+            : current,
+        );
+
+        if (pendingSongAction.current?.matches(message)) {
+          finishSongAction();
+        }
+
+        break;
+      }
+
+      case 'queue.changed':
+        if (Array.isArray(payload.queue)) {
+          setQueue(payload.queue as QueuedSong[]);
+        }
+        break;
+
+      case 'error': {
+        const action = typeof payload.action === 'string'
+          ? payload.action
+          : undefined;
+
+        const code = typeof payload.code === 'string'
+          ? payload.code
+          : '';
+
+        const message = typeof payload.message === 'string'
+          ? payload.message
+          : undefined;
+
+        const songAction = pendingSongAction.current;
+
+        // Legacy fallback only for unambiguous song-request codes.
+        const legacySongError = action === undefined && (
+          (songAction?.type === 'song_request.create' &&
+            code === 'already_requested') ||
+          ((songAction?.type === 'song_request.approve' ||
+            songAction?.type === 'song_request.reject') &&
+            code === 'already_decided')
+        );
+
+        if (songAction && (
+          action === songAction.type || legacySongError
+        )) {
+          finishSongAction(
+            message ?? 'Unable to complete the song request action.',
           );
           break;
         }
-        setDecisionId(null);
+
+        // Ignore a late error from a finished song request.
+        if (action?.startsWith('song_request.')) break;
+
+        // A chat message or whisper that was not posted: take it back into the box.
+        if (
+          action === 'chat.send' ||
+          action === 'chat.whisper' ||
+          (action === undefined && outgoing.length > 0 &&
+            (code === 'slow_down' || code === 'message_invalid' ||
+              (code === 'not_found' && lastWasWhisperRef.current)))
+        ) {
+          lastWasWhisperRef.current = false;
+          setOutgoing((current) => current.slice(0, -1));
+          setDraft((text) => text || lastSentRef.current);
+          setChatNotice(
+            code === 'slow_down'
+              ? 'You are sending messages too fast. Wait a moment.'
+              : code === 'not_found'
+                ? 'That person is no longer in the room.'
+                : code === 'message_invalid'
+                  ? 'Messages must be 1 to 500 characters.'
+                  : message ?? 'Unable to send the message.',
+          );
+          break;
+        }
+
+        if (action === undefined ||
+            action.startsWith('join_request.')) {
+          setDecisionId(null);
+        }
+
         setActionError(
-          payload.code === 'room_full'
+          code === 'room_full'
             ? 'This room is full.'
-            : typeof payload.message === 'string'
-              ? payload.message
-              : 'Unable to complete the room action.',
+            : message ?? 'Unable to complete the room action.',
         );
         break;
+      }
     }
   }
 
   function handleSocketClose(code: number) {
+    finishSongAction('Room connection was closed.');
+    setOutgoing([]);
     setRequests([]);
     setDecisionId(null);
 
@@ -406,6 +529,91 @@ function RoomDetailContent({
     onMessage: handleSocketMessage,
     onClose: handleSocketClose,
   });
+
+  useEffect(() => {
+    if (socketStatus !== 'connected') {
+      finishSongAction('Room connection is unavailable.');
+    }
+  }, [socketStatus, finishSongAction]);
+
+  useEffect(() => {
+    return () => finishSongAction('Room connection was closed.');
+  }, [finishSongAction]);
+
+  function sendSongAction(
+    type: string,
+    payload: Record<string, unknown>,
+    matches: (message: ChatMessage) => boolean,
+  ): Promise<void> {
+    if (!isParticipant || socketStatus !== 'connected') {
+      return Promise.reject(new Error('Room connection is unavailable.'));
+    }
+
+    if (
+      pendingSongAction.current ||
+      decisionId !== null
+    ) {
+      return Promise.reject(
+        new Error('Please wait for the current room action to finish.'),
+      );
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        finishSongAction(
+          'No confirmation received. Check the requests before retrying.',
+        );
+      }, 10000);
+
+      pendingSongAction.current = {
+        type,
+        matches,
+        resolve,
+        reject,
+        timeout,
+      };
+
+      try {
+        if (!send(type, payload)) {
+          finishSongAction('Room connection is unavailable.');
+        }
+      } catch {
+        finishSongAction('Unable to send the request.');
+      }
+    });
+  }
+
+  function handleRequestSong(song: RoomSong): Promise<void> {
+    return sendSongAction(
+      'song_request.create',
+      { song_id: song.id },
+      (message) =>
+        message.kind === 'request' &&
+        message.request_status === 'pending' &&
+        message.song?.id === song.id &&
+        String(message.author?.id) === userId,
+    );
+  }
+
+  function handleSongDecision(
+    requestId: number,
+    decision: 'approve' | 'reject',
+  ): Promise<void> {
+    if (!isHost) {
+      return Promise.reject(new Error('Only the host can decide requests.'));
+    }
+
+    return sendSongAction(
+      `song_request.${decision}`,
+      { request_id: requestId },
+      (message) =>
+        message.kind === 'request' &&
+        message.id === requestId &&
+        message.request_status === (
+          decision === 'approve' ? 'queued' : 'rejected'
+        ),
+    );
+  }
 
   function handleSendChat() {
     const text = draft.trim();
@@ -543,6 +751,11 @@ function RoomDetailContent({
     decision: 'approve' | 'decline',
   ) {
     if (!isHost || decisionId !== null) return;
+
+    if (pendingSongAction.current) {
+      setActionError('Please wait for the song request action to finish.');
+      return;
+    }
 
     setActionError('');
 
@@ -899,12 +1112,37 @@ function RoomDetailContent({
               </section>
 
               {isParticipant && (
+                <section className="room-panel room-queue-panel" aria-label="Room queue">
+                  <h2>Room queue</h2>
+                  {queue.length === 0 ? (
+                    <p>No songs queued yet.</p>
+                  ) : (
+                    <ol className="room-participants">
+                      {queue.map((item, index) => (
+                        <li key={item.id}>
+                          <span>{index + 1}. {item.song.title}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              )}
+
+              {isParticipant && (
                 <SongRequestsPanel
                   compact
-                  messages={messages}
+                  messages={mergeMessages(
+                    messages.filter(
+                      (message) => message.kind === 'request'
+                        && message.request_status !== 'pending',
+                    ),
+                    songRequestMessages,
+                  )}
                   isHost={isHost}
                   connected={socketStatus === 'connected'}
                     searchSongs={searchRequestSongs}
+                  onRequest={handleRequestSong}
+                  onDecision={handleSongDecision}
                   />
               )}
             </aside>
