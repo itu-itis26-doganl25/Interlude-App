@@ -711,6 +711,10 @@
   gap: 8px;
 }
 
+.room-chat-request .room-chat-card-actions {
+  margin-top: 8px;
+}
+
 .room-chat-end {
   height: 0;
 }

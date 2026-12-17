@@ -281,6 +281,43 @@ describe('Song requests WebSocket integration (WBS-9.7)', () => {
       .not.toBeInTheDocument();
   });
 
+  it('lets the host approve a request from its chat card', async () => {
+    const socket = await inRoom(hostRoom, [request]);
+    const chat = screen.getByRole('log', { name: 'Room chat' });
+
+    fireEvent.click(within(chat).getByRole('button', { name: 'Approve Test Song' }));
+    expect(socket.sent('song_request.approve')).toEqual([
+      { type: 'song_request.approve', payload: { request_id: request.id } },
+    ]);
+    expect(within(chat).getByText('Updating...')).toBeInTheDocument();
+
+    socket.emit('song_request.updated', {
+      message: { ...request, request_status: 'queued' },
+    });
+    expect(await within(chat).findByText('Added to queue')).toBeInTheDocument();
+    expect(within(chat).queryByRole('button', { name: 'Approve Test Song' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('lets the host reject a request from its chat card', async () => {
+    const socket = await inRoom(hostRoom, [request]);
+    const chat = screen.getByRole('log', { name: 'Room chat' });
+
+    fireEvent.click(within(chat).getByRole('button', { name: 'Reject Test Song' }));
+    expect(socket.sent('song_request.reject')).toEqual([
+      { type: 'song_request.reject', payload: { request_id: request.id } },
+    ]);
+  });
+
+  it('shows no approve buttons in the chat to other participants', async () => {
+    await inRoom(undefined, [request]);
+    const chat = screen.getByRole('log', { name: 'Room chat' });
+
+    expect(within(chat).getByText('Waiting for host')).toBeInTheDocument();
+    expect(within(chat).queryByRole('button', { name: /^(Approve|Reject) / }))
+      .not.toBeInTheDocument();
+  });
+
   it('allows the host to reject a request without adding it to the queue', async () => {
     const socket = await inRoom(hostRoom, [request]);
     const panel = await openPanel();

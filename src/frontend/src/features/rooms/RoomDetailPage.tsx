@@ -1033,6 +1033,7 @@ function RoomDetailContent({
                   whisperLeft={whisperLeft}
                   onStopWhisper={() => setWhisperTo(null)}
                   onWhisper={startWhisper}
+                  onSongDecision={isHost ? handleSongDecision : undefined}
                 />
               ) : (
                 <p className="room-panel room-chat-locked">Join the room to chat.</p>

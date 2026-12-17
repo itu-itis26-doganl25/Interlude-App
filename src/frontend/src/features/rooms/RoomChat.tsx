@@ -3,7 +3,7 @@
 // message box under it. State lives in RoomDetailPage (it owns the socket).
 // Whispers (WBS-10.5, FR-61) are private lines between two participants.
 import type { FormEvent } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CHAT_MAX_LENGTH } from './api';
 import type { ChatMessage, JoinRequest, RoomUser } from './api';
 
@@ -45,6 +45,7 @@ export function RoomChat({
   whisperLeft = false,
   onStopWhisper = () => {},
   onWhisper = () => {},
+  onSongDecision,
 }: {
   messages: ChatMessage[];
   pending: PendingChatMessage[];
@@ -68,7 +69,28 @@ export function RoomChat({
   whisperLeft?: boolean;
   onStopWhisper?: () => void;
   onWhisper?: (user: RoomUser) => void;
+  /** Host only: approve or reject a song request from its chat card (WBS-9.6). */
+  onSongDecision?: (requestId: number, decision: 'approve' | 'reject') => Promise<void>;
 }) {
+  const [decidingSong, setDecidingSong] = useState<number | null>(null);
+  const [songError, setSongError] = useState<{ id: number; text: string } | null>(null);
+
+  async function decideSong(requestId: number, decision: 'approve' | 'reject') {
+    if (!onSongDecision || decidingSong !== null) return;
+    setDecidingSong(requestId);
+    setSongError(null);
+    try {
+      await onSongDecision(requestId, decision);
+    } catch (error: unknown) {
+      setSongError({
+        id: requestId,
+        text: error instanceof Error ? error.message : 'Unable to update the song request.',
+      });
+    } finally {
+      setDecidingSong(null);
+    }
+  }
+
   const endRef = useRef<HTMLLIElement>(null);
   const items: Item[] = [
     ...messages.map((message) => ({ key: `m${message.id}`, at: message.created_at, message })),
@@ -134,6 +156,12 @@ export function RoomChat({
                 message={item.message}
                 userId={userId}
                 onWhisper={onWhisper}
+                songDecision={onSongDecision && {
+                  disabled: !connected || decidingSong !== null,
+                  busy: decidingSong === item.message.id,
+                  error: songError?.id === item.message.id ? songError.text : '',
+                  onDecide: (decision) => void decideSong(item.message.id, decision),
+                }}
               />
             )))}
             {pending.map((message) => (
@@ -209,10 +237,18 @@ function MessageItem({
   message,
   userId,
   onWhisper,
+  songDecision,
 }: {
   message: ChatMessage;
   userId: string | null;
   onWhisper: (user: RoomUser) => void;
+  /** Given to the host: Approve / Reject on pending song requests. */
+  songDecision?: {
+    disabled: boolean;
+    busy: boolean;
+    error: string;
+    onDecide: (decision: 'approve' | 'reject') => void;
+  };
 }) {
   if (message.kind === 'system' || !message.author) {
     return <li className="room-chat-system">{message.text}</li>;
@@ -248,7 +284,32 @@ function MessageItem({
       <li className="room-chat-message room-chat-request">
         <strong>{`${name} requested`}</strong>
         <span className="room-chat-song">{message.song?.title ?? 'A song'}</span>
-        <small>{REQUEST_STATUS[message.request_status ?? 'pending']}</small>
+        <small>{songDecision?.busy ? 'Updating...' : REQUEST_STATUS[message.request_status ?? 'pending']}</small>
+        {songDecision && message.request_status === 'pending' && (
+          <span className="room-chat-card-actions">
+            <button
+              type="button"
+              className="playlist-button playlist-button-primary"
+              aria-label={`Approve ${message.song?.title ?? 'song request'}`}
+              disabled={songDecision.disabled}
+              onClick={() => songDecision.onDecide('approve')}
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              className="playlist-button playlist-danger"
+              aria-label={`Reject ${message.song?.title ?? 'song request'}`}
+              disabled={songDecision.disabled}
+              onClick={() => songDecision.onDecide('reject')}
+            >
+              Reject
+            </button>
+          </span>
+        )}
+        {songDecision?.error && (
+          <small className="room-chat-notice" role="alert">{songDecision.error}</small>
+        )}
       </li>
     );
   }
