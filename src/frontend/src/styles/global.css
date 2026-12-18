@@ -121,6 +121,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .label, .nav-caption, .page-eyebrow, .section-overline, .status-tag, .hero-kicker {
   font-family: var(--font-mono); font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none;
 }
+/* Some of these are written in capitals in the markup; show them in sentence case. */
+.nav-caption, .page-eyebrow, .section-overline, .status-tag { text-transform: lowercase; }
+.nav-caption::first-letter, .section-overline::first-letter, .status-tag::first-letter { text-transform: uppercase; }
+.page-eyebrow > :not(.eyebrow-line) { text-transform: none; }
 
 .skip-link {
   position: fixed; z-index: 300; top: -80px; left: 16px; padding: 12px 18px;
