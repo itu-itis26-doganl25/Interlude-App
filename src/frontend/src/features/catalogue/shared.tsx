@@ -125,6 +125,48 @@ export function SongRow({ song, index, showAlbum = true }: {
   );
 }
 
+/**
+ * One song as a record in a crate: big cover with the play controls on it, then the
+ * facts. Same links and figures as SongRow, so it can stand in for it in grids.
+ */
+export function SongTile({ song }: { song: SongRowData }) {
+  const draft = song.is_published === false;
+  return (
+    <li className="cat-song-tile">
+      <div className="cat-tile-art">
+        <Cover src={song.cover} size="xl" />
+        <TrackActions track={song} disabled={draft} />
+      </div>
+      <div className="cat-tile-body">
+        <span className="cat-song-title-line">
+          <Link className="cat-song-title" to={links.track(String(song.id))}>{song.title}</Link>
+          {draft && <span className="cat-draft-tag cat-draft-tag-sm">Draft</span>}
+        </span>
+        <ArtistLink artist={song.artist} />
+        <span className="cat-tile-meta">
+          <span className="cat-song-album">
+            {song.album && song.album_title
+              ? <Link to={links.album(String(song.album))}>{song.album_title}</Link>
+              : <span className="cat-muted">Single</span>}
+          </span>
+          <span className="cat-song-end">
+            {song.is_liked !== undefined && (
+              <LikeHeart songId={song.id} title={song.title} liked={song.is_liked} disabled={draft} />
+            )}
+            <span className="cat-song-duration">{formatDuration(song.duration_seconds)}</span>
+          </span>
+        </span>
+        <span className="cat-song-genre"><GenreLinks genres={song.genres} /></span>
+      </div>
+    </li>
+  );
+}
+
+/** Songs as a grid of covers (the catalogue's main view). */
+export function SongGrid({ children, label }: { children: ReactNode; label: string }) {
+  return <ol className="cat-song-grid" aria-label={label}>{children}</ol>;
+}
+
 export function SongList({ children, label }: { children: ReactNode; label: string }) {
   return <ol className="cat-song-list" aria-label={label}>{children}</ol>;
 }

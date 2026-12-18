@@ -8,7 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { catalogueApi, PAGE_SIZE } from './api';
 import type { AlbumOrdering, SongOrdering } from './api';
 import {
-  AlbumCard, EmptyState, ErrorState, LoadingState, Pager, SongList, SongRow,
+  AlbumCard, EmptyState, ErrorState, LoadingState, Pager, SongGrid, SongTile,
 } from './shared';
 import { useLoad } from './useLoad';
 import './catalogue.css';
@@ -62,7 +62,7 @@ export function CataloguePage() {
     <section className="page-container cat-page" aria-label="Music catalogue">
       <div className="page-eyebrow"><span className="eyebrow-line" />DISCOVER</div>
       <h1 className="page-heading">Music catalogue</h1>
-      <p className="page-lede">Browse music from independent artists.</p>
+      <p className="page-lede">Every song and album on Interlude, newest first. Dig through the crates.</p>
 
       <div className="cat-tabs" role="tablist" aria-label="Catalogue view">
         {(['songs', 'albums'] as const).map((tab) => (
@@ -180,9 +180,9 @@ function SongResults({ filter, genre, sort, page, onPage }: {
   return (
     <div className="cat-results" aria-busy={state.refreshing}>
       <p className="cat-count">{count} {count === 1 ? 'song' : 'songs'}</p>
-      <SongList label="Songs">
-        {results.map((song) => <SongRow key={song.id} song={song} />)}
-      </SongList>
+      <SongGrid label="Songs">
+        {results.map((song) => <SongTile key={song.id} song={song} />)}
+      </SongGrid>
       <Pager page={page} total={totalPages(count)} hasPrevious={!!previous} hasNext={!!next} onPage={onPage} />
     </div>
   );
