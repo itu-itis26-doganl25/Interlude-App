@@ -71,13 +71,12 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
-function SectionHeading({ id, overline, title, children }: {
-  id: string; overline: string; title: string; children?: ReactNode;
+function SectionHeading({ id, title, children }: {
+  id: string; title: string; children?: ReactNode;
 }) {
   return (
     <div className="section-heading">
       <div>
-        <span className="section-overline">{overline}</span>
         <h2 id={id}>{title}</h2>
       </div>
       {children}
@@ -147,9 +146,29 @@ function SongCards({ songs, labelId, ranked = false, layout = 'grid' }: {
     : <ul className={className} aria-labelledby={labelId}>{items}</ul>;
 }
 
-/** Horizontal scroller with snap points and buttons for people without a trackpad. */
+/**
+ * Horizontal scroller with snap points. The arrows sit on its edges, over the covers,
+ * for people without a trackpad; each one fades out when there is nothing more that way.
+ */
 function Carousel({ label, children }: { label: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const update = useCallback(() => {
+    const node = ref.current;
+    if (!node) return;
+    setEnds({
+      start: node.scrollLeft <= 4,
+      end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 4,
+    });
+  }, []);
+  useEffect(() => {
+    update();
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [update]);
   const scroll = (direction: -1 | 1) => {
     const node = ref.current;
     if (!node) return;
@@ -157,15 +176,25 @@ function Carousel({ label, children }: { label: string; children: ReactNode }) {
   };
   return (
     <div className="disc-carousel">
-      <div className="disc-carousel-viewport" ref={ref}>{children}</div>
-      <div className="disc-carousel-controls">
-        <button type="button" className="round-button" aria-label={`Scroll ${label} back`} onClick={() => scroll(-1)}>
-          <Icon name="arrow" className="icon-flip" />
-        </button>
-        <button type="button" className="round-button" aria-label={`Scroll ${label} forward`} onClick={() => scroll(1)}>
-          <Icon name="arrow" />
-        </button>
-      </div>
+      <div className="disc-carousel-viewport" ref={ref} onScroll={update}>{children}</div>
+      <button
+        type="button"
+        className="round-button disc-carousel-arrow disc-carousel-back"
+        data-hidden={ends.start || undefined}
+        aria-label={`Scroll ${label} back`}
+        onClick={() => scroll(-1)}
+      >
+        <Icon name="arrow" className="icon-flip" />
+      </button>
+      <button
+        type="button"
+        className="round-button disc-carousel-arrow disc-carousel-forward"
+        data-hidden={ends.end || undefined}
+        aria-label={`Scroll ${label} forward`}
+        onClick={() => scroll(1)}
+      >
+        <Icon name="arrow" />
+      </button>
     </div>
   );
 }
@@ -173,7 +202,7 @@ function Carousel({ label, children }: { label: string; children: ReactNode }) {
 function LiveRooms({ rooms }: { rooms: Room[] }) {
   return (
     <section aria-labelledby="discovery-rooms-title">
-      <SectionHeading id="discovery-rooms-title" overline="LISTEN TOGETHER" title="Live rooms" />
+      <SectionHeading id="discovery-rooms-title" title="Live rooms" />
       <RoomTiles rooms={rooms} />
     </section>
   );
@@ -182,7 +211,7 @@ function LiveRooms({ rooms }: { rooms: Room[] }) {
 function Trending({ songs }: { songs: DiscoverySong[] }) {
   return (
     <section aria-labelledby="discovery-trending-title">
-      <SectionHeading id="discovery-trending-title" overline="THIS WEEK" title="Trending this week" />
+      <SectionHeading id="discovery-trending-title" title="Trending this week" />
       <Carousel label="trending">
         <SongCards songs={songs} labelId="discovery-trending-title" ranked layout="row" />
       </Carousel>
@@ -192,7 +221,7 @@ function Trending({ songs }: { songs: DiscoverySong[] }) {
 
 function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
   return (
-    <ul className="disc-grid" aria-labelledby="discovery-new-albums-title">
+    <ul className="disc-carousel-track" aria-labelledby="discovery-new-albums-title">
       {albums.map((album) => (
         <li className="disc-card" key={album.id}>
           <div className="disc-card-art">
@@ -212,17 +241,21 @@ function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
 function NewReleases({ songs, albums }: { songs: DiscoverySong[]; albums: DiscoveryAlbum[] }) {
   return (
     <section aria-labelledby="discovery-new-title">
-      <SectionHeading id="discovery-new-title" overline="FRESH" title="New releases" />
+      <SectionHeading id="discovery-new-title" title="New releases" />
       {songs.length > 0 && (
         <>
           <h3 className="discovery-subheading" id="discovery-new-songs-title">New songs</h3>
-          <SongCards songs={songs} labelId="discovery-new-songs-title" />
+          <Carousel label="new songs">
+            <SongCards songs={songs} labelId="discovery-new-songs-title" layout="row" />
+          </Carousel>
         </>
       )}
       {albums.length > 0 && (
         <>
           <h3 className="discovery-subheading" id="discovery-new-albums-title">New albums</h3>
-          <AlbumCards albums={albums} />
+          <Carousel label="new albums">
+            <AlbumCards albums={albums} />
+          </Carousel>
         </>
       )}
     </section>
@@ -280,7 +313,7 @@ function RecentlyPlayedBlock() {
 
   return (
     <section aria-labelledby="discovery-recent-title">
-      <SectionHeading id="discovery-recent-title" overline="YOUR LISTENING" title="Recently played" />
+      <SectionHeading id="discovery-recent-title" title="Recently played" />
       {state.status === 'error' ? (
         <LoadError message={state.message} onRetry={retry} />
       ) : (
@@ -306,7 +339,7 @@ function OnRepeatBlock() {
   if (state.status !== 'ready' || state.data.length === 0) return null;
   return (
     <section aria-labelledby="discovery-repeat-title">
-      <SectionHeading id="discovery-repeat-title" overline="LAST 30 DAYS" title="On repeat">
+      <SectionHeading id="discovery-repeat-title" title="On repeat">
         <Link className="text-link" to={paths.stats}>Your stats</Link>
       </SectionHeading>
       <SongCards songs={state.data} labelId="discovery-repeat-title" ranked />
@@ -338,7 +371,7 @@ function FollowedReleasesBlock({ userId }: { userId: string }) {
   if (state.status !== 'ready' || state.data.length === 0) return null;
   return (
     <section aria-labelledby="discovery-followed-title">
-      <SectionHeading id="discovery-followed-title" overline="ARTISTS YOU FOLLOW" title="From your artists" />
+      <SectionHeading id="discovery-followed-title" title="From your artists" />
       <Carousel label="releases from artists you follow">
         <SongCards songs={state.data} labelId="discovery-followed-title" layout="row" />
       </Carousel>

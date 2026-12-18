@@ -36,13 +36,15 @@ function formErrors<F extends string>(error: unknown, fields: readonly F[], fall
 export function SettingsPage() {
   return (
     <section className="page-container cat-page" aria-labelledby="settings-title">
-      <div className="page-eyebrow"><span className="eyebrow-line" />YOUR SPACE</div>
       <h1 id="settings-title" className="page-heading">Settings</h1>
       <p className="page-lede">Choose what others see and how playback behaves, and manage your account.</p>
       <div className="settings-sections">
-        <PreferenceSections />
-        <EmailSection />
-        <PasswordSection />
+        {/* Related sections share one glass card; deleting the account sits apart, last. */}
+        <div className="settings-card"><PreferenceSections /></div>
+        <div className="settings-card">
+          <EmailSection />
+          <PasswordSection />
+        </div>
         <DeleteAccountSection />
       </div>
     </section>

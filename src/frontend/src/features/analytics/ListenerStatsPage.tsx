@@ -21,9 +21,7 @@ export function ListenerStatsPage() {
     <section className="page-container analytics-page" aria-labelledby="listener-stats-title">
       <header className="analytics-header">
         <div>
-          <div className="page-eyebrow"><span className="eyebrow-line" />YOUR SPACE</div>
           <h1 className="page-heading" id="listener-stats-title">Your stats</h1>
-          <p className="page-lede">What you have been listening to. Only you can see this page.</p>
         </div>
         <RangeFilter value={range} onChange={setRange} />
       </header>
@@ -43,7 +41,7 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
   return (
     <>
       <p className="cat-count">{formatDay(stats.range.start)} – {formatDay(stats.range.end)}</p>
-      <dl className="metric-grid metric-grid-fixed">
+      <dl className="metric-grid metric-grid-joined">
         <div className="metric-card">
           <dt>Plays</dt>
           <dd className="metric-value">{formatCount(stats.plays)}</dd>

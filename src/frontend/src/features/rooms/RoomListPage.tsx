@@ -69,9 +69,6 @@ export function RoomListPage() {
     <div className="page-container room-list-page">
       <header className="room-list-header">
         <div>
-          <div className="page-eyebrow">
-            <span className="eyebrow-line" /> TOGETHER
-          </div>
 
           <h1 className="page-heading">Listening rooms</h1>
           <p className="page-lede">
@@ -96,7 +93,6 @@ export function RoomListPage() {
       <section aria-labelledby="active-rooms-title">
         <div className="section-heading">
           <div>
-            <span className="section-overline">LISTEN TOGETHER</span>
             <h2 id="active-rooms-title">Active rooms</h2>
           </div>
 

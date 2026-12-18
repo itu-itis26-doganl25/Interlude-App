@@ -72,7 +72,6 @@ export function EditProfilePage() {
 
       return (
     <section className="page-container cat-page" aria-labelledby="edit-title">
-      <div className="page-eyebrow"><span className="eyebrow-line" />YOUR SPACE</div>
       <h1 id="edit-title" className="page-heading">Edit profile</h1>
       <p className="page-lede">Choose how other listeners see you.</p>
       {loadFailed && <ErrorState message="Your profile could not be loaded." onRetry={retry} />}

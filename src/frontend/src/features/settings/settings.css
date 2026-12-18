@@ -1,6 +1,18 @@
 /* Settings page (WBS-4.6). Form fields reuse the profile edit styles (profiles.css). */
 
-.settings-sections { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
+.settings-sections { display: flex; flex-direction: column; gap: 16px; max-width: 1180px; }
+/* A card holding two related sections side by side (stacked on narrow screens), split by a hairline. */
+.settings-card {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
+  background: var(--glass); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  overflow: hidden;
+}
+.settings-card > .settings-section {
+  border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line);
+}
 /* Each section is a glass panel; rows inside it are split by hairlines. */
 .settings-section {
   display: flex; flex-direction: column; gap: 16px;
@@ -55,6 +67,7 @@
 .settings-check { display: flex; align-items: flex-start; gap: 10px; color: var(--text-dim); font-size: 14px; line-height: 1.5; cursor: pointer; }
 .settings-check input { margin-top: 3px; accent-color: var(--danger); }
 .settings-danger-button {
+  align-self: flex-start;
   border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
   background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--danger);
 }

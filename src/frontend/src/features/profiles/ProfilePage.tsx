@@ -88,7 +88,6 @@ function ProfileView({ id, saved }: { id: string | undefined; saved: boolean }) 
   if (state.status === 'not-found') {
     return (
       <section className="page-container cat-page">
-        <div className="page-eyebrow"><span className="eyebrow-line" />PROFILE</div>
         <h1 className="page-heading">Profile not found</h1>
         <p className="page-lede">This account does not exist or is no longer active.</p>
         <Link className="text-link" to={paths.home}>Back to home</Link>
@@ -144,7 +143,7 @@ function ProfileHeader({ profile, followers, following, onFollowChange }: {
     <header className="cat-hero profile-hero">
       <Avatar person={user} size="xl" />
       <div className="cat-hero-main">
-        <div className="page-eyebrow"><span className="eyebrow-line" />{ROLE_LABELS[user.role]}</div>
+        <span className="profile-role">{ROLE_LABELS[user.role]}</span>
         <h1 id="profile-name" className="page-heading cat-hero-title">
           {user.display_name || user.username}
         </h1>

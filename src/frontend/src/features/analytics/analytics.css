@@ -106,6 +106,14 @@
 
 /* Your stats */
 .metric-grid-fixed { grid-template-columns: repeat(2, minmax(0, 260px)); }
+/* Your stats: both numbers in one glass card, split by a hairline. */
+.metric-grid-joined {
+  display: flex; gap: 0; width: 100%;
+  border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--glass); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.metric-grid-joined .metric-card { flex: 1; min-width: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.metric-grid-joined .metric-card + .metric-card { border-left: 1px solid var(--line); }
 .top-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
 .top-list {
   padding: 20px 22px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
@@ -121,6 +129,17 @@
   font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .top-list li:first-child::before { color: var(--hot); }
+/* The #1 of each list stands out: a warm glass slab, bigger art and type. */
+.top-list li:first-child {
+  min-height: 84px; margin: 4px -10px 8px; padding: 10px; gap: 14px; border-radius: var(--radius);
+  background: linear-gradient(110deg, rgba(255, 106, 61, .2), rgba(123, 108, 255, .12) 60%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 178, 122, .22);
+}
+.top-list li:first-child + li { border-top: 0; }
+.top-list li:first-child::before { font-size: 15px; font-weight: 600; }
+.top-list li:first-child .cat-cover { width: 64px; height: 64px; border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+.top-list li:first-child .top-list-name > :first-child { font-size: 19px; font-weight: 550; letter-spacing: -.02em; }
+.top-list li:first-child .top-list-plays { color: var(--text); }
 .top-list-name { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .top-list-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-list-plays { flex: none; color: var(--muted); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -130,7 +149,9 @@
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .metric-card { padding: 16px 14px; }
   .metric-card .metric-value { font-size: 26px; }
-  .metric-grid-fixed .metric-value { font-size: 24px; }
+  .metric-grid-fixed .metric-value, .metric-grid-joined .metric-value { font-size: 24px; }
+  .metric-grid-joined { width: 100%; }
+  .metric-grid-joined .metric-card { flex: 1; min-width: 0; }
   .plays-chart { padding: 18px 14px 14px; }
   .plays-chart-body { height: 190px; gap: 8px; }
   .plays-chart-scale { width: 34px; }

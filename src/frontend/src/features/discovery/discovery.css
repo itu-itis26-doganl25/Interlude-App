@@ -82,14 +82,21 @@
 .disc-carousel-track { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; }
 .disc-carousel-track > .disc-card { flex: 0 0 clamp(150px, 17vw, 210px); scroll-snap-align: start; }
 .disc-carousel-track > .disc-card:has(.disc-rank) { padding-left: 14px; }
-.disc-carousel-controls { position: absolute; right: 0; top: -64px; display: flex; gap: 8px; }
-.disc-carousel-controls .round-button {
-  background: var(--glass); border-color: var(--glass-border); box-shadow: var(--glass-shine);
+/* Arrows on the carousel's edges, centred on the covers (a card is as wide as its cover is tall). */
+.disc-carousel > .disc-carousel-arrow {
+  /* Two classes, so it beats .round-button's position: relative from global.css. */
+  position: absolute; z-index: 2; top: calc(4px + clamp(150px, 17vw, 210px) / 2);
+  width: 48px; height: 48px; transform: translateY(-50%);
+  background: var(--glass-strong); border-color: var(--glass-border); box-shadow: var(--glass-shine), var(--shadow-pop);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  transition: opacity .2s ease, background .15s ease;
 }
-.disc-carousel-controls .round-button:hover:not(:disabled) { background: var(--ink-3); border-color: rgba(255, 255, 255, .45); }
+.disc-carousel > .disc-carousel-back { left: -22px; }
+.disc-carousel > .disc-carousel-forward { right: -22px; }
+.disc-carousel > .disc-carousel-arrow:hover { background: var(--ink-3); border-color: rgba(255, 255, 255, .45); }
+.disc-carousel > .disc-carousel-arrow[data-hidden] { opacity: 0; pointer-events: none; }
 @media (max-width: 620px) {
-  .disc-carousel-controls { display: none; }
+  .disc-carousel > .disc-carousel-arrow { display: none; }
   .disc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

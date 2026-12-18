@@ -55,7 +55,6 @@ export function SongFormPage({ editing = false }: { editing?: boolean }) {
 
   return (
     <section className="page-container studio-page" aria-label={editing ? 'Edit song' : 'Upload a song'}>
-      <div className="page-eyebrow"><span className="eyebrow-line" />STUDIO</div>
       <h1 className="page-heading">{editing ? 'Edit song' : 'Upload a song'}</h1>
       <p className="page-lede">
         {editing

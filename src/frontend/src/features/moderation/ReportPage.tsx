@@ -41,7 +41,6 @@ export function ReportPage() {
 
   return (
     <section className="page-container cat-page" aria-labelledby="report-title">
-      <div className="page-eyebrow"><span className="eyebrow-line" />SAFETY</div>
       <h1 id="report-title" className="page-heading">Report a copyright concern</h1>
       {state.status === 'loading' && <LoadingState label="Loading songs…" />}
       {state.status === 'error' && <ErrorState message="This page could not be loaded." onRetry={retry} />}

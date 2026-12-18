@@ -73,9 +73,6 @@ export function FriendsListeningPage() {
     <div className="page-container friends-page">
       <div className="friends-header">
         <div>
-          <div className="page-eyebrow">
-            <span className="eyebrow-line" /> TOGETHER
-          </div>
           <h1 className="page-heading">Friends listening now</h1>
           <p className="page-lede">See what the people you follow are playing and join their rooms.</p>
         </div>

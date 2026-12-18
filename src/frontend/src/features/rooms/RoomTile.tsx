@@ -15,7 +15,6 @@ export function RoomTile({ room, showDescription = false }: { room: Room; showDe
   return (
     <li className="room-tile-item">
       <article className={`room-tile ${gradientFor(room.id)}`}>
-      <span className="room-tile-live"><span className="kicker-dot" aria-hidden="true" /> Live</span>
       <strong className="room-tile-name">{room.name}</strong>
       {showDescription && room.description && <p className="room-description">{room.description}</p>}
       <p className="room-tile-host">Hosted by {room.host.username}</p>

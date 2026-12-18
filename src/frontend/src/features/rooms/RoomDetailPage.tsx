@@ -962,9 +962,6 @@ function RoomDetailContent({
       )}
 
       <div className="room-toolbar">
-<div className="page-eyebrow">
-        <span className="eyebrow-line" /> TOGETHER
-      </div>
 
       <Link
         className="round-button room-back"

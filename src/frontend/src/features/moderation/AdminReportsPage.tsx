@@ -81,7 +81,6 @@ export function AdminReportsPage() {
 
   return (
     <section className="page-container cat-page" aria-labelledby="reports-title">
-      <div className="page-eyebrow"><span className="eyebrow-line" />ADMIN</div>
       <h1 id="reports-title" className="page-heading">Copyright reports</h1>
       <p className="page-lede">
         Review what listeners reported. Taking a report down unpublishes all of the musician’s songs and

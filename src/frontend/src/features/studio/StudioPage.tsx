@@ -45,7 +45,6 @@ export function StudioPage() {
     <section className="page-container studio-page" aria-label="Studio">
       <header className="studio-header">
         <div>
-          <div className="page-eyebrow"><span className="eyebrow-line" />ARTIST SPACE</div>
           <h1 className="page-heading">Studio</h1>
           <p className="page-lede">Upload songs, make albums and choose what is published.</p>
         </div>
