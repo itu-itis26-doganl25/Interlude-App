@@ -1839,3 +1839,14 @@ body:has(.song-requests-popup) {
    ".room-chat-message > span" growth meant for the text. */
 .room-chat-bubble > .room-chat-avatar,
 .room-chat-bubble > .room-chat-avatar-gap { flex: 0 0 30px; width: 30px; min-width: 0; }
+
+/* Local mute beside the room's track name (from development, #101). */
+.room-mute-button {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.room-mute-button:hover {
+  color: var(--text);
+}

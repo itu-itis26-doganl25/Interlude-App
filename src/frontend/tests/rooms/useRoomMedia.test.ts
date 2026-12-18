@@ -34,6 +34,7 @@ let closes: ReturnType<typeof vi.fn>[];
 
 beforeEach(() => {
   vi.useFakeTimers();
+  roomPlayback.setVolume(1);
   calls = [];
   closes = [];
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
@@ -231,6 +232,21 @@ describe('useRoomMedia', () => {
       roomPlayback.toggleMute();
       roomPlayback.setVolume(1);
     });
+  });
+
+  it('applies the existing mute preference before connecting to a room', async () => {
+    act(() => {
+      roomPlayback.setVolume(0.35);
+      roomPlayback.toggleMute();
+    });
+    renderHook(() => useRoomMedia({ roomId: '3', enabled: true }));
+    await flush();
+
+    expect(calls[0].audio.muted).toBe(true);
+    expect(calls[0].audio.volume).toBe(0.35);
+    act(() => roomPlayback.toggleMute());
+    expect(calls[0].audio.muted).toBe(false);
+    expect(calls[0].audio.volume).toBe(0.35);
   });
 
   it('lets the user start blocked audio from a click', async () => {

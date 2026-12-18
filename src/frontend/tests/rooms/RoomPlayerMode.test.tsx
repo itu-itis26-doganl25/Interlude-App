@@ -157,6 +157,39 @@ describe('Listening to a room', () => {
     });
   });
 
+  it('synchronizes local room mute with the player bar without pausing the room', () => {
+    render(<App onPage />);
+    const playback = roomPlayback.get();
+    act(() => roomPlayback.setVolume(0.4));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mute room audio' }));
+    expect(roomPlayback.getVolume()).toEqual({ volume: 0.4, muted: true });
+    expect(screen.getByRole('button', { name: 'Unmute room audio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
+    expect(roomPlayback.get()).toBe(playback);
+    expect(roomPlayback.get()?.playing).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+    expect(roomPlayback.getVolume()).toEqual({ volume: 0.4, muted: false });
+    expect(screen.getByRole('button', { name: 'Mute room audio' })).toBeInTheDocument();
+    expect(roomPlayback.get()?.playing).toBe(true);
+  });
+
+  it('lets hosts mute their own room audio without sending a playback command', () => {
+    const command = vi.fn().mockReturnValue(true);
+    render(
+      <MemoryRouter>
+        <RoomNowPlaying
+          roomId="3" roomName="Friday Night" enabled fallbackSong={midnight.song}
+          host={{ queueLength: 1, connected: true, onCommand: command }}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mute room audio' }));
+    expect(roomPlayback.getVolume().muted).toBe(true);
+    expect(command).not.toHaveBeenCalled();
+  });
+
   it('does not listen for people outside the room', () => {
     render(
       <SessionProvider initialValue={{ status: 'authenticated', role: 'listener', userId: '7' }}>
@@ -168,6 +201,7 @@ describe('Listening to a room', () => {
     );
     expect(useRoomMedia).toHaveBeenLastCalledWith({ roomId: '', enabled: false });
     expect(roomPlayback.get()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mute room audio' })).not.toBeInTheDocument();
   });
 
   it('keeps playing when you go to another page', () => {
@@ -332,7 +366,14 @@ describe('Player bar in room mode', () => {
     showRoom();
     renderBar();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Leave room' }));
+    const button = screen.getByRole('button', { name: 'Leave room' });
+    expect(button).toHaveClass('player-icon-button');
+    expect(button).toHaveAttribute('data-tooltip', 'Leave room');
+    expect(button.textContent).toBe('');
+    expect(button.querySelector('svg')).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleName('Leaving room');
     expect(leave).toHaveBeenCalledWith('3');
     await waitFor(() => expect(screen.getByText('Nothing playing yet')).toBeInTheDocument());
     expect(roomPlayback.getSession()).toBeNull();

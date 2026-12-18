@@ -14,6 +14,8 @@ import { catalogueApi } from '../catalogue/api';
 import { usePlayer } from '../player/PlayerContext';
 import type { PlayerTrack } from '../player/types';
 import { getFollowing } from '../profiles/followApi';
+import { Cover } from '../catalogue/shared';
+import '../catalogue/catalogue.css';
 import { discoveryApi } from './api';
 import type { BrowseFeed, DiscoveryAlbum, DiscoverySong } from './api';
 import type { Room } from '../rooms/api';
@@ -224,14 +226,16 @@ function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
     <ul className="disc-carousel-track" aria-labelledby="discovery-new-albums-title">
       {albums.map((album) => (
         <li className="disc-card" key={album.id}>
-          <div className="disc-card-art">
-            <DiscoveryCover src={album.cover} id={album.id + 2} icon="disc" />
-          </div>
-          <Link className="disc-card-title discovery-link" to={links.album(String(album.id))}>
-            {album.title}
-          </Link>
-          <span className="discovery-artist">{album.artist.username}</span>
-          <span className="disc-card-meta">{`${album.song_count} ${album.song_count === 1 ? 'song' : 'songs'}`}</span>
+          <article className="disc-card-body">
+            <div className="disc-card-art">
+              <Cover src={album.cover} icon="disc" size="lg" />
+            </div>
+            <Link className="disc-card-title discovery-link" to={links.album(String(album.id))}>
+              {album.title}
+            </Link>
+            <span className="discovery-artist">{album.artist.username}</span>
+            <span className="disc-card-meta">{`${album.song_count} ${album.song_count === 1 ? 'song' : 'songs'}`}</span>
+          </article>
         </li>
       ))}
     </ul>

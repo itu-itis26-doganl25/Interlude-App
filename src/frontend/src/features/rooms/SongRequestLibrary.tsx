@@ -4,19 +4,24 @@ import { useEffect, useState } from 'react';
 import { libraryApi } from '../library/api';
 import { playlistApi } from '../playlists/api';
 import type { Playlist } from '../playlists/api';
+import { catalogueApi } from '../catalogue/api';
+import type { SavedAlbum } from '../library/api';
 import type { RoomSong } from './api';
 
-type Source = 'liked' | 'own' | 'saved';
+type Source = 'liked' | 'own' | 'saved' | 'albums';
+type Selection = { kind: 'playlist' | 'album'; id: number; name: string };
 type Result =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'songs'; songs: RoomSong[]; previous: boolean; next: boolean }
-  | { status: 'playlists'; playlists: Playlist[]; previous: boolean; next: boolean };
+  | { status: 'playlists'; playlists: Playlist[]; previous: boolean; next: boolean }
+  | { status: 'albums'; albums: SavedAlbum[]; previous: boolean; next: boolean };
 
 const sources: { id: Source; label: string }[] = [
   { id: 'liked', label: 'Liked songs' },
   { id: 'own', label: 'My playlists' },
   { id: 'saved', label: 'Saved playlists' },
+  { id: 'albums', label: 'Saved albums' },
 ];
 
 export function SongRequestLibrary({
@@ -31,10 +36,11 @@ export function SongRequestLibrary({
 }) {
   const [source, setSource] = useState<Source>('liked');
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Playlist | null>(null);
+  const [selected, setSelected] = useState<Selection | null>(null);
   const [result, setResult] = useState<Result>({ status: 'loading' });
   const [retry, setRetry] = useState(0);
   const selectedId = selected?.id;
+  const selectedKind = selected?.kind;
 
   useEffect(() => {
     let active = true;
@@ -42,7 +48,17 @@ export function SongRequestLibrary({
     async function load() {
       try {
         let value: Result;
-        if (selectedId !== undefined) {
+        if (selectedId !== undefined && selectedKind === 'album') {
+          const detail = await catalogueApi.album(selectedId);
+          value = {
+            status: 'songs',
+            songs: detail.songs
+              .filter((song) => song.is_published)
+              .map((song) => ({ id: song.id, title: song.title })),
+            previous: false,
+            next: false,
+          };
+        } else if (selectedId !== undefined) {
           const detail = await playlistApi.detail(selectedId);
           value = {
             status: 'songs',
@@ -66,6 +82,14 @@ export function SongRequestLibrary({
             previous: Boolean(data.previous),
             next: Boolean(data.next),
           };
+        } else if (source === 'albums') {
+          const data = await libraryApi.savedAlbums(page);
+          value = {
+            status: 'albums',
+            albums: data.results,
+            previous: Boolean(data.previous),
+            next: Boolean(data.next),
+          };
         } else {
           const data = source === 'own'
             ? await playlistApi.list(page)
@@ -86,7 +110,7 @@ export function SongRequestLibrary({
 
     void load();
     return () => { active = false; };
-  }, [source, page, selectedId, retry]);
+  }, [source, page, selectedId, selectedKind, retry]);
 
   function chooseSource(next: Source) {
     if (source === next && !selected && page === 1) return;
@@ -185,7 +209,7 @@ export function SongRequestLibrary({
                   aria-label={`Open ${playlist.name}`}
                   onClick={() => {
                     setResult({ status: 'loading' });
-                    setSelected(playlist);
+                    setSelected({ kind: 'playlist', id: playlist.id, name: playlist.name });
                   }}
                 >
                   Open
@@ -196,7 +220,33 @@ export function SongRequestLibrary({
         )
       )}
 
-      {(result.status === 'songs' || result.status === 'playlists')
+      {result.status === 'albums' && (
+        result.albums.length === 0 ? <p>No saved albums here.</p> : (
+          <ul className="room-participants song-picker-results">
+            {result.albums.map((album) => (
+              <li key={album.id}>
+                <div className="song-request-info">
+                  <strong>{album.title}</strong>
+                  <p>{album.song_count} songs</p>
+                </div>
+                <button
+                  type="button"
+                  className="playlist-button"
+                  aria-label={`Open ${album.title}`}
+                  onClick={() => {
+                    setResult({ status: 'loading' });
+                    setSelected({ kind: 'album', id: album.id, name: album.title });
+                  }}
+                >
+                  Open
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+
+      {(result.status === 'songs' || result.status === 'playlists' || result.status === 'albums')
         && !selected && (result.previous || result.next) && (
           <div className="song-library-pagination">
             <button

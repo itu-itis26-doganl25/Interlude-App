@@ -594,6 +594,13 @@ describe('Participant list', () => {
     expect(within(list).getByRole('link', { name: /listener/ })).toHaveAttribute('href', '/profile');
   });
 
+  it('keeps known pictures when a socket snapshot omits the avatar field', async () => {
+    const socket = await inRoom(withPictures);
+    socket.emit('room.snapshot', { ...room, recent_messages: [] });
+    const mert = within(participants()).getByRole('link', { name: /mert/ });
+    expect(mert.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/mert.png');
+  });
+
   it('shows the picture of someone who joins later', async () => {
     const socket = await inRoom(withPictures);
     socket.emit('participant.joined', {

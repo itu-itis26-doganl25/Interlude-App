@@ -100,6 +100,22 @@ def test_recently_played_never_returns_the_audio_file(
     }
 
 
+def test_recently_played_cover_is_an_absolute_url(
+    api_client, listener, musician, make_song, make_event, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    song = make_song(musician)
+    song.cover = "covers/example.png"
+    song.save(update_fields=["cover"])
+    make_event(song, listener)
+    api_client.force_authenticate(listener)
+
+    cover = api_client.get(RECENT).json()[0]["cover"]
+
+    assert cover.startswith("http://testserver/")
+    assert cover.endswith("/covers/example.png")
+
+
 # --- Trending this week (FR-56) ---------------------------------------------------
 
 

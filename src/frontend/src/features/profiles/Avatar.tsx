@@ -7,6 +7,7 @@ import './profiles.css'; // the .avatar styles, also when used outside the profi
 type AvatarProps = {
   person: Pick<Person, 'display_name' | 'username' | 'avatar_url'>;
   size?: 'small' | 'large' | 'xl';
+  onImageError?: () => void;
 };
 
 function initials(name: string): string {
@@ -19,7 +20,7 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-export function Avatar({ person, size = 'small' }: AvatarProps) {
+export function Avatar({ person, size = 'small', onImageError }: AvatarProps) {
   // A picture that can't be loaded (expired link, storage down) falls back to the initials,
   // the same way the catalogue's covers fall back to an icon.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -28,7 +29,7 @@ export function Avatar({ person, size = 'small' }: AvatarProps) {
 
   if (url && url !== failedUrl) {
     return (
-      <img className={`avatar avatar-${size}`} src={url} alt="" onError={() => setFailedUrl(url)} />
+      <img className={`avatar avatar-${size}`} src={url} alt="" onError={() => { setFailedUrl(url); onImageError?.(); }} />
     );
   }
   return (

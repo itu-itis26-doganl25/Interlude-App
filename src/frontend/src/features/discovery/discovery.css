@@ -47,6 +47,10 @@
 /* No cover: glass over an orb (.grad-cut-N from global) on a dark base; the icon stays light. */
 .disc-cover-empty { background-color: #101119; color: var(--text); }
 .disc-cover-empty svg { filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .35)); }
+/* Album cards use the shared catalogue cover; match the song cards' look. */
+.disc-card-body { display: contents; }
+.disc-card-art .cat-cover-lg { box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transition: transform .2s ease, box-shadow .2s ease; }
+.disc-card:hover .cat-cover-lg, .disc-card:focus-within .cat-cover-lg { transform: translateY(-4px); box-shadow: var(--shadow-hard); }
 
 .disc-grid {
   list-style: none; margin: 0; padding: 0;

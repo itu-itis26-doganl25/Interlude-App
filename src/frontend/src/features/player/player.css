@@ -597,10 +597,6 @@
   color: var(--text);
 }
 
-.player-room-leave {
-  white-space: nowrap;
-}
-
 .player-room-error {
   color: var(--danger);
   font-size: 13px;
