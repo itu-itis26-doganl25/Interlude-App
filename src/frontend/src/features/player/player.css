@@ -391,10 +391,6 @@
   color: #d0b5ff;
 }
 
-.player-room-leave {
-  white-space: nowrap;
-}
-
 .player-room-error {
   color: #ff9aa8;
   font-size: 12px;

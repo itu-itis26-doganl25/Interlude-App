@@ -1355,6 +1355,17 @@ body:has(.song-requests-popup) {
   gap: 8px;
 }
 
+.room-mute-button {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+/* Keep the local volume control compact beside the track name. */
+.room-mute-button:hover {
+  color: #d9caff;
+}
+
 .room-now-playing-progress {
   display: flex;
   align-items: center;

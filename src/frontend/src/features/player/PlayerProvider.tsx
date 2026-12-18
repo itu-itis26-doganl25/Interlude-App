@@ -9,6 +9,8 @@ import {
 import type { ReactNode } from 'react';
 
 import { PlayerContext } from './PlayerContext';
+import { tabAudioOutput } from '../../lib/audio/tabAudioOutput';
+import type { AudioOutput } from '../../lib/audio/tabAudioOutput';
 
 import {
   saveResumePoint,
@@ -88,6 +90,7 @@ export function PlayerProvider({
   const [repeat, setRepeatState] = useState<RepeatMode>('off');
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const outputRef = useRef<AudioOutput | null>(null);
   const volumeRef = useRef(0.8);
   const mutedRef = useRef(false);
   // Read when a song ends, inside the audio listeners.
@@ -143,6 +146,7 @@ export function PlayerProvider({
 
     const recovery = recoveryRef.current;
     let audio: HTMLAudioElement | null = null;
+    let output: AudioOutput | null = null;
 
     setStatus('loading');
     setPosition(recovery.position);
@@ -152,6 +156,7 @@ export function PlayerProvider({
     function onPlaying() {
       if (!active || recovering) return;
 
+      output?.setActive(true);
       setStatus('playing');
 
       if (!recovery.started) {
@@ -169,6 +174,7 @@ export function PlayerProvider({
     function onPause() {
       if (!active) return;
 
+      output?.setActive(false);
       setStatus((current) =>
         current === 'error' || current === 'ended'
           ? current
@@ -216,10 +222,12 @@ export function PlayerProvider({
         recovery.completed = false;
         audio.currentTime = 0;
         setPosition(0);
+        output?.setActive(true);
         void audio.play().catch(() => onError());
         return;
       }
 
+      output?.setActive(false);
       setStatus('ended');
       setQueue((current) => moveQueue(current, 1, mode === 'all'));
     }
@@ -227,6 +235,7 @@ export function PlayerProvider({
     function onError() {
       if (!active || recovering) return;
 
+      output?.setActive(false);
       setStatus('error');
       setError('Unable to play this track. Please try again.');
     }
@@ -267,7 +276,8 @@ export function PlayerProvider({
 
         audio.preload = 'metadata';
         audio.volume = volumeRef.current;
-        audio.muted = mutedRef.current;
+        output = tabAudioOutput.register(audio, mutedRef.current);
+        outputRef.current = output;
 
         audio.addEventListener('playing', onPlaying);
         audio.addEventListener('pause', onPause);
@@ -289,9 +299,11 @@ export function PlayerProvider({
         }
 
         try {
+          output.setActive(true);
           await audio.play();
         } catch (err: unknown) {
           if (!active || recovering) return;
+          output.setActive(false);
 
           if (
             err instanceof DOMException &&
@@ -305,6 +317,7 @@ export function PlayerProvider({
         }
       } catch (err: unknown) {
         if (!active) return;
+        output?.setActive(false);
 
         setStatus('error');
         setError(
@@ -334,6 +347,8 @@ export function PlayerProvider({
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
+      output?.dispose();
+      if (outputRef.current === output) outputRef.current = null;
 
       if (audioRef.current === audio) {
         audioRef.current = null;
@@ -485,8 +500,10 @@ export function PlayerProvider({
       }
     }
 
+    outputRef.current?.setActive(true);
     void audio.play().catch(() => {
       if (audioRef.current !== audio) return;
+      outputRef.current?.setActive(false);
 
       setStatus('error');
       setError('Unable to start playback. Please try again.');
@@ -499,6 +516,7 @@ export function PlayerProvider({
     }
 
     audioRef.current?.pause();
+    outputRef.current?.setActive(false);
   }
 
   function next() {
@@ -563,9 +581,7 @@ export function PlayerProvider({
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
 
-    if (audioRef.current) {
-      audioRef.current.muted = nextMuted;
-    }
+    outputRef.current?.setMuted(nextMuted);
   }
 
   return (

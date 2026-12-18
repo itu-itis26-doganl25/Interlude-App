@@ -61,7 +61,7 @@ const detail: RoomDetail = {
   ...room,
   participants: [
     {
-      user: host,
+      user: { ...host, avatar_url: null },
       joined_at: '2026-12-05T10:00:00Z',
     },
   ],
@@ -73,7 +73,7 @@ const joinedRoom: RoomDetail = {
   participants: [
     ...detail.participants,
     {
-      user: currentUser,
+      user: { ...currentUser, avatar_url: null },
       joined_at: '2026-12-05T10:01:00Z',
     },
   ],
@@ -265,7 +265,7 @@ describe('Room UI integration (WBS-9.2)', () => {
       host: currentUser,
       participants: [
         {
-          user: currentUser,
+          user: { ...currentUser, avatar_url: null },
           joined_at: '2026-12-05T10:00:00Z',
         },
       ],
@@ -471,7 +471,7 @@ const hostedPrivateRoom: RoomDetail = {
   ...privateRoom,
   host: currentUser,
   participants: [{
-    user: currentUser,
+    user: { ...currentUser, avatar_url: null },
     joined_at: room.created_at,
   }],
 };

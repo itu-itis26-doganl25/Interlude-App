@@ -207,6 +207,34 @@ describe('Homepage discovery (WBS-7.5)', () => {
     expect(screen.getByText('1 song')).toBeInTheDocument();
   });
 
+  it('renders song and album cover URLs and falls back when a cover fails', async () => {
+    const coveredFeed = {
+      ...feed,
+      trending: [{ ...feed.trending[0], cover: 'https://cdn.test/trending.png' }],
+      new_songs: [{ ...feed.new_songs[0], cover: 'https://cdn.test/song.png' }],
+      new_albums: [{ ...feed.new_albums[0], cover: 'https://cdn.test/album.png' }],
+    };
+    const coveredRecent = [{ ...recent[0], cover: 'https://cdn.test/recent.png' }];
+    routeFetch({ browse: () => json(coveredFeed), recent: () => json(coveredRecent) });
+
+    openHome();
+
+    for (const [title, cover] of [
+      ['Blue Hour', 'trending'],
+      ['Sunrise', 'song'],
+      ['Midnight Drive', 'recent'],
+    ]) {
+      const row = (await screen.findByRole('link', { name: title })).closest('li');
+      expect(row?.querySelector('img')).toHaveAttribute('src', `https://cdn.test/${cover}.png`);
+    }
+    const albumCard = (await screen.findByRole('link', { name: 'Morning' })).closest('article');
+    const img = albumCard?.querySelector('img');
+    expect(img).toHaveAttribute('src', 'https://cdn.test/album.png');
+    fireEvent.error(img!);
+    expect(albumCard?.querySelector('img')).toBeNull();
+    expect(albumCard?.querySelector('.cat-cover svg')).not.toBeNull();
+  });
+
   it('shows the signed-in user’s recently played songs', async () => {
     routeFetch({ browse: () => json(feed), recent: () => json(recent) });
 

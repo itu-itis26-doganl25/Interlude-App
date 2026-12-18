@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
 import { Icon } from '../../components/Icon';
+import { Cover } from '../catalogue/shared';
+import '../catalogue/catalogue.css';
 import { discoveryApi } from './api';
 import type { BrowseFeed, DiscoveryAlbum, DiscoverySong } from './api';
 import type { Room } from '../rooms/api';
@@ -71,6 +73,7 @@ function SongList({
   const items = songs.map((song, index) => (
     <li className="discovery-row" key={song.id}>
       {ranked && <span className="discovery-rank">{index + 1}</span>}
+      <Cover src={song.cover} size="sm" />
       <div className="discovery-row-text">
         <Link className="discovery-link" to={links.track(String(song.id))}>
           {song.title}
@@ -136,9 +139,9 @@ function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
     <div className="feature-grid">
       {albums.map((album) => (
         <article className="feature-tile" key={album.id}>
-          <span className="feature-icon feature-icon-lavender">
-            <Icon name="disc" />
-          </span>
+          <div className="discovery-album-cover">
+            <Cover src={album.cover} icon="disc" size="lg" />
+          </div>
           <strong>
             <Link className="discovery-link" to={links.album(String(album.id))}>
               {album.title}
