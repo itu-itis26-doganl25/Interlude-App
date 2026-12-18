@@ -15,10 +15,10 @@ export function BrandMark({ size = 34 }: { size?: number }) {
     <svg className="brand-mark" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
       <defs>
         <linearGradient id={`${id}-acid`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#d4ff1e" />
-          <stop offset=".35" stopColor="#2ee6ff" />
-          <stop offset=".7" stopColor="#b98cff" />
-          <stop offset="1" stopColor="#ff3d9a" />
+          <stop offset="0" stopColor="#ffd27a" />
+          <stop offset=".35" stopColor="#ff6a3d" />
+          <stop offset=".7" stopColor="#e8456b" />
+          <stop offset="1" stopColor="#7b6cff" />
         </linearGradient>
         <mask id={`${id}-cut`}>
           <rect width="40" height="40" fill="#fff" />
