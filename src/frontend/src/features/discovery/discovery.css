@@ -58,7 +58,8 @@
 .disc-card:hover .disc-cover, .disc-card:focus-within .disc-cover { transform: translateY(-4px); box-shadow: var(--shadow-hard); }
 .disc-card-title { font-family: var(--font-display); font-size: 14px; font-weight: 550; letter-spacing: -.01em; }
 .disc-card-meta { color: var(--muted); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; }
-.disc-card-play {
+/* Two classes, so it beats .round-button's position: relative from global.css. */
+.disc-card-art > .disc-card-play {
   position: absolute; right: 10px; bottom: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
   opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .15s, transform .15s;
 }
