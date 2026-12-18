@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { links } from '../../app/paths';
+import { RoomTiles } from './RoomTile';
 import { Icon } from '../../components/Icon';
 import { roomsApi } from './api';
 import { CreateRoomDialog } from './CreateRoomDialog';
@@ -159,39 +158,7 @@ export function RoomListPage() {
                   : 'No active rooms. Create one to get started.'}
               </p>
             ) : (
-              <div className="feature-grid">
-                {rooms.results.map((room) => (
-                  <article className="feature-tile" key={room.id}>
-                    <span className="feature-icon feature-icon-peach">
-                      <Icon name="rooms" />
-                    </span>
-
-                    <strong>{room.name}</strong>
-                    {room.description && (
-                      <p className="room-description">{room.description}</p>
-                    )}
-                    <p>Hosted by {room.host.username}</p>
-
-                    <p>
-                      {room.participant_count}/{room.capacity} participants
-                    </p>
-
-                    <p>
-                      {room.current_song
-                        ? `Now playing: ${room.current_song.title}`
-                        : 'No track playing'}
-                    </p>
-
-                    <Link
-                      className="feature-action"
-                      to={links.room(String(room.id))}
-                    >
-                      View room
-                      <Icon name="arrow" width="16" height="16" />
-                    </Link>
-                  </article>
-                ))}
-              </div>
+              <RoomTiles rooms={rooms.results} showDescription />
             )}
 
             {(rooms.previous || rooms.next) && (

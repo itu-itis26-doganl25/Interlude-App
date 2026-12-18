@@ -3,7 +3,7 @@
 // songs of the last 30 days) and new songs from the artists you follow.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
 import { useSession } from '../../auth/SessionContext';
@@ -17,6 +17,7 @@ import { getFollowing } from '../profiles/followApi';
 import { discoveryApi } from './api';
 import type { BrowseFeed, DiscoveryAlbum, DiscoverySong } from './api';
 import type { Room } from '../rooms/api';
+import { RoomTiles, gradientFor } from '../rooms/RoomTile';
 import './discovery.css';
 
 type LoadState<T> =
@@ -83,8 +84,6 @@ function SectionHeading({ id, overline, title, children }: {
   );
 }
 
-/** Five cuts of the acid gradient; a room or a missing cover always gets the same one. */
-const gradientFor = (id: number) => `disc-grad-${Math.abs(id) % 5}`;
 
 function DiscoveryCover({ src, id, icon = 'music' }: { src: string | null; id: number; icon?: IconName }) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -174,30 +173,7 @@ function LiveRooms({ rooms }: { rooms: Room[] }) {
   return (
     <section aria-labelledby="discovery-rooms-title">
       <SectionHeading id="discovery-rooms-title" overline="LISTEN TOGETHER" title="Live rooms" />
-      <ul className="disc-rooms">
-        {rooms.map((room) => {
-          const fill = room.capacity > 0 ? Math.min(100, (room.participant_count / room.capacity) * 100) : 0;
-          return (
-            <li className={`disc-room ${gradientFor(room.id)}`} key={room.id}>
-              <span className="disc-room-live"><span className="kicker-dot" aria-hidden="true" /> Live</span>
-              <strong className="disc-room-name">{room.name}</strong>
-              <p className="disc-room-host">Hosted by {room.host.username}</p>
-              <p className="disc-room-now">
-                {room.current_song ? `Now playing: ${room.current_song.title}` : 'No track playing'}
-              </p>
-              <div className="disc-room-foot">
-                <p className="disc-room-count" style={{ '--fill': `${fill}%` } as CSSProperties}>
-                  {room.participant_count}/{room.capacity} participants
-                </p>
-                <Link className="disc-room-link" to={links.room(String(room.id))}>
-                  View room
-                  <Icon name="arrow" width="16" height="16" />
-                </Link>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <RoomTiles rooms={rooms} />
     </section>
   );
 }

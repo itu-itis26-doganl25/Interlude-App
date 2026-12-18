@@ -41,13 +41,6 @@
 
 /* ---- Acid home: cover cards, carousels, gradient rooms ------------------- */
 
-/* Five cuts of the acid gradient, picked by id. Text on them is --on-acid. */
-.disc-grad-0 { background: var(--grad-acid); }
-.disc-grad-1 { background: var(--grad-hot); }
-.disc-grad-2 { background: linear-gradient(150deg, var(--volt), #b98cff 60%, var(--hot)); }
-.disc-grad-3 { background: linear-gradient(200deg, var(--acid), var(--ok) 45%, var(--volt)); }
-.disc-grad-4 { background: var(--grad-melt); }
-
 .disc-cover {
   display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden;
   border-radius: var(--radius); background: var(--ink-2); color: var(--on-acid);
@@ -94,36 +87,3 @@
   .disc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
 }
 
-/* Live rooms: each a gradient slab of its own. */
-.disc-rooms { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
-.disc-room {
-  position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 220px; padding: 18px;
-  border-radius: var(--radius-lg); color: var(--on-acid); overflow: hidden; isolation: isolate;
-  background-size: 160% 160%; transition: transform .18s, box-shadow .18s, background-position .6s;
-}
-.disc-room::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; opacity: .18;
-  background-image: radial-gradient(var(--on-acid) 1px, transparent 1.4px); background-size: 6px 6px;
-  mask-image: linear-gradient(160deg, transparent 30%, #000);
-}
-.disc-room:hover, .disc-room:focus-within { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--text); background-position: 100% 100%; }
-.disc-room-live {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--radius-pill);
-  background: var(--on-acid); color: var(--text); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .14em;
-}
-.disc-room-name { margin-top: 10px; font-family: var(--font-display); font-size: 22px; font-weight: 900; line-height: 1; letter-spacing: -.03em; text-transform: uppercase; }
-.disc-room p { margin: 0; font-size: 13px; }
-.disc-room-host { font-family: var(--font-mono); font-size: 12px !important; text-transform: uppercase; letter-spacing: .08em; }
-.disc-room-now { font-weight: 600; }
-.disc-room-foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.disc-room-count { position: relative; padding-bottom: 8px; font-family: var(--font-mono); font-size: 12px !important; }
-.disc-room-count::after {
-  content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; border-radius: 2px;
-  background: linear-gradient(90deg, var(--on-acid) var(--fill, 0%), color-mix(in srgb, var(--on-acid) 22%, transparent) var(--fill, 0%));
-}
-.disc-room-link {
-  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: var(--radius);
-  background: var(--on-acid); color: var(--text); font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
-}
-.disc-room-link:hover { background: var(--text); color: var(--on-acid); }
-.disc-room :focus-visible { outline-color: var(--on-acid); }

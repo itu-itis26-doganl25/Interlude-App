@@ -97,6 +97,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 }
 .skip-link:focus { top: 12px; }
 
+/* Five cuts of the acid gradient, picked by id (covers, rooms). Text on them is --on-acid. */
+.grad-cut-0 { background: var(--grad-acid); }
+.grad-cut-1 { background: var(--grad-hot); }
+.grad-cut-2 { background: linear-gradient(150deg, var(--volt), #b98cff 60%, var(--hot)); }
+.grad-cut-3 { background: linear-gradient(200deg, var(--acid), var(--ok) 45%, var(--volt)); }
+.grad-cut-4 { background: var(--grad-melt); }
+
 /* Shell ------------------------------------------------------------------ */
 .app-shell { min-height: 100vh; display: flex; }
 .sidebar {
