@@ -192,7 +192,8 @@ GET /api/analytics/my-stats/?range=7d
   "plays": 42,
   "listening_seconds": 8100,
   "top_songs":   [{"song": { /* discovery song card */ }, "plays": 9}],
-  "top_artists": [{"artist": {"id": 3, "username": "mert"}, "plays": 12}],
+  "top_artists": [{"artist": {"id": 3, "username": "mert", "display_name": "Mert"},
+                   "plays": 12}],
   "top_albums":  [{"album": {"id": 4, "title": "Night Shift EP",
                              "artist": {"id": 3, "username": "mert"}, "cover": null}, "plays": 7}],
   "top_genres":  [{"name": "Indie", "plays": 15}]
@@ -205,6 +206,8 @@ GET /api/analytics/my-stats/?range=7d
 - Lists hold the **top 5** (Efe's decision, 16 Dec), most played first, then by name.
   Only items with a play are listed. A song with several genres counts for each of
   them; a song without an album or genre is missing from that list only.
+- Top artists carry `display_name` (the username when it is unset), as user search
+  does; songs and albums keep the catalogue's artist card (`id`, `username`).
 - Songs the user can no longer open (unpublished, removed) are left out of every
   figure, as in the listening history.
 - `400` for an unknown `range`; `401` when not logged in.

@@ -252,8 +252,14 @@ class TopSongSerializer(serializers.Serializer):
     plays = serializers.IntegerField()
 
 
+class ListenerArtistSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    username = serializers.CharField()
+    display_name = serializers.CharField(help_text="Falls back to the username when unset.")
+
+
 class TopArtistSerializer(serializers.Serializer):
-    artist = ArtistSerializer()
+    artist = ListenerArtistSerializer()
     plays = serializers.IntegerField()
 
 
