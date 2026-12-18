@@ -307,9 +307,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing:
 .auth-back svg { transform: rotate(180deg); }
 .auth-main {
   width: calc(100% - 32px); max-width: 520px; margin: 4vh auto 32px; padding: clamp(24px, 4vw, 44px); border-radius: var(--radius-lg);
-  background: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .035));
+  /* Darker than the other glass: the sphere behind is bright, and form text must stay readable. */
+  background: linear-gradient(160deg, rgba(14, 14, 20, .62), rgba(14, 14, 20, .42));
   border: 1px solid var(--glass-border); box-shadow: var(--glass-shine), var(--shadow-pop);
-  backdrop-filter: blur(34px) saturate(170%); -webkit-backdrop-filter: blur(34px) saturate(170%);
+  backdrop-filter: blur(40px) saturate(150%); -webkit-backdrop-filter: blur(40px) saturate(150%);
 }
 .auth-main .page-container { padding: 0; }
 .auth-main .placeholder-card { margin: 0 auto; }
