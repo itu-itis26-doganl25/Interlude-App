@@ -4,23 +4,9 @@
 
 import type { ReactNode } from 'react';
 
-const URL_PATTERN = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
+import { URL_PATTERN, findLinks, parse } from './chatLinks';
+
 const IMAGE_PATH = /\.(png|jpe?g|gif|webp|avif)$/i;
-
-function parse(url: string): URL | null {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function findLinks(text: string): URL[] {
-  return [...text.matchAll(URL_PATTERN)]
-    .map((match) => parse(match[0]))
-    .filter((url): url is URL => url !== null);
-}
 
 /** The text with every link turned into an anchor that opens in a new tab. */
 export function LinkifiedText({ text }: { text: string }) {

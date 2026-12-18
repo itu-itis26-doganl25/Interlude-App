@@ -17,7 +17,8 @@ import { getFollowing } from '../profiles/followApi';
 import { discoveryApi } from './api';
 import type { BrowseFeed, DiscoveryAlbum, DiscoverySong } from './api';
 import type { Room } from '../rooms/api';
-import { RoomTiles, gradientFor } from '../rooms/RoomTile';
+import { RoomTiles } from '../rooms/RoomTile';
+import { gradientFor } from '../rooms/gradientCut';
 import './discovery.css';
 
 type LoadState<T> =

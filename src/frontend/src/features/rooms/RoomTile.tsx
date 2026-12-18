@@ -6,9 +6,9 @@ import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import type { Room } from './api';
+import { gradientFor } from './gradientCut';
 import './roomTile.css';
 
-export const gradientFor = (id: number) => `grad-cut-${Math.abs(id) % 5}`;
 
 export function RoomTile({ room, showDescription = false }: { room: Room; showDescription?: boolean }) {
   const fill = room.capacity > 0 ? Math.min(100, (room.participant_count / room.capacity) * 100) : 0;

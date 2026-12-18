@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { LinkEmbed, LinkifiedText, findLinks } from '../../src/features/rooms/chatText';
+import { findLinks } from '../../src/features/rooms/chatLinks';
+import { LinkEmbed, LinkifiedText } from '../../src/features/rooms/chatText';
 
 afterEach(cleanup);
 
