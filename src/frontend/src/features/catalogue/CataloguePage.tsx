@@ -1,16 +1,17 @@
 // Owner: A (Şevval). Catalogue browse page (WBS-7.2, FR-17, FR-18).
-// Every filter lives in the URL (?view=albums&genre=jazz&page=2) so Back,
+// Every filter lives in the URL (?view=albums&genre=jazz) so Back,
 // reload and shared links keep the same view.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { catalogueApi, PAGE_SIZE } from './api';
+import { catalogueApi } from './api';
 import type { AlbumOrdering, SongOrdering } from './api';
 import {
-  AlbumCard, EmptyState, ErrorState, LoadingState, Pager, SongGrid, SongTile,
+  AlbumCard, EmptyState, ErrorState, LoadMore, LoadingState, SongGrid, SongTile,
 } from './shared';
 import { useLoad } from './useLoad';
+import { useMorePages } from './useMorePages';
 import './catalogue.css';
 
 type View = 'songs' | 'albums';
@@ -29,11 +30,6 @@ const ALBUM_SORTS: { value: AlbumOrdering; label: string }[] = [
   { value: 'title', label: 'Title A–Z' },
 ];
 
-function pageNumber(raw: string | null): number {
-  const page = Number(raw);
-  return Number.isInteger(page) && page > 0 ? page : 1;
-}
-
 function pickSort<T extends string>(raw: string | null, options: { value: T }[]): T {
   return options.find((option) => option.value === raw)?.value ?? options[0].value;
 }
@@ -43,24 +39,22 @@ export function CataloguePage() {
   const view: View = params.get('view') === 'albums' ? 'albums' : 'songs';
   const filter = params.get('filter') ?? '';
   const genre = params.get('genre') ?? '';
-  const page = pageNumber(params.get('page'));
 
-  /** Changes some parameters; anything that changes the results goes back to page 1. */
-  function update(changes: Record<string, string>, keepPage = false) {
+  /** Changes some parameters; the list starts again from the top. */
+  function update(changes: Record<string, string>) {
     // Built from the latest URL, so a delayed filter update can't undo a newer change.
     setParams((current) => {
       const next = new URLSearchParams(current);
       for (const [key, value] of Object.entries(changes)) {
         if (value) next.set(key, value); else next.delete(key);
       }
-      if (!keepPage) next.delete('page');
+      next.delete('page'); // left over from links made before endless scrolling
       return next;
     });
   }
 
   return (
     <section className="page-container cat-page" aria-label="Music catalogue">
-      <div className="page-eyebrow"><span className="eyebrow-line" />DISCOVER</div>
       <h1 className="page-heading">Music catalogue</h1>
       <p className="page-lede">Every song and album on Interlude, newest first. Dig through the crates.</p>
 
@@ -85,11 +79,9 @@ export function CataloguePage() {
 
       {view === 'songs'
         ? <SongResults filter={filter} genre={genre}
-            sort={pickSort(params.get('sort'), SONG_SORTS)} page={page}
-            onPage={(n) => update({ page: n > 1 ? String(n) : '' }, true)} />
+            sort={pickSort(params.get('sort'), SONG_SORTS)} />
         : <AlbumResults filter={filter}
-            sort={pickSort(params.get('sort'), ALBUM_SORTS)} page={page}
-            onPage={(n) => update({ page: n > 1 ? String(n) : '' }, true)} />}
+            sort={pickSort(params.get('sort'), ALBUM_SORTS)} />}
     </section>
   );
 }
@@ -157,62 +149,59 @@ function FilterBar({ view, filter, genre, sort, onChange }: {
   );
 }
 
-const totalPages = (count: number) => Math.max(1, Math.ceil(count / PAGE_SIZE));
-
-function SongResults({ filter, genre, sort, page, onPage }: {
-  filter: string; genre: string; sort: SongOrdering; page: number; onPage: (page: number) => void;
-}) {
+/** Songs, newest first by default, loading more as you scroll (no pages). */
+function SongResults({ filter, genre, sort }: { filter: string; genre: string; sort: SongOrdering }) {
   const [state, retry] = useLoad(
-    () => catalogueApi.songs({ page, search: filter, genre, ordering: sort }),
-    JSON.stringify([filter, genre, sort, page]),
+    () => catalogueApi.songs({ page: 1, search: filter, genre, ordering: sort }),
+    JSON.stringify([filter, genre, sort]),
   );
+  const fetchPage = useCallback(
+    (page: number) => catalogueApi.songs({ page, search: filter, genre, ordering: sort }),
+    [filter, genre, sort],
+  );
+  const more = useMorePages(state.status === 'ready' ? state.data : null, fetchPage);
 
   if (state.status === 'loading') return <LoadingState label="Loading songs…" />;
-  if (state.status === 'error') {
-    return state.notFound && page > 1
-      ? <ErrorState message="That page doesn't exist." onRetry={() => onPage(1)} retryLabel="Go to page 1" />
-      : <ErrorState message="We couldn't load the songs." onRetry={retry} />;
-  }
-  const { results, count, next, previous } = state.data;
-  if (results.length === 0) {
+  if (state.status === 'error') return <ErrorState message="We couldn't load the songs." onRetry={retry} />;
+  const { count } = state.data;
+  if (more.items.length === 0) {
     return <EmptyState>{filter || genre ? 'No songs match these filters.' : 'No songs have been published yet.'}</EmptyState>;
   }
   return (
     <div className="cat-results" aria-busy={state.refreshing}>
       <p className="cat-count">{count} {count === 1 ? 'song' : 'songs'}</p>
       <SongGrid label="Songs">
-        {results.map((song) => <SongTile key={song.id} song={song} />)}
+        {more.items.map((song) => <SongTile key={song.id} song={song} />)}
       </SongGrid>
-      <Pager page={page} total={totalPages(count)} hasPrevious={!!previous} hasNext={!!next} onPage={onPage} />
+      <LoadMore label="songs" hasNext={more.hasNext} loading={more.loading} error={more.error} onMore={more.loadMore} />
     </div>
   );
 }
 
-function AlbumResults({ filter, sort, page, onPage }: {
-  filter: string; sort: AlbumOrdering; page: number; onPage: (page: number) => void;
-}) {
+function AlbumResults({ filter, sort }: { filter: string; sort: AlbumOrdering }) {
   const [state, retry] = useLoad(
-    () => catalogueApi.albums({ page, search: filter, ordering: sort }),
-    JSON.stringify([filter, sort, page]),
+    () => catalogueApi.albums({ page: 1, search: filter, ordering: sort }),
+    JSON.stringify([filter, sort]),
   );
+  const fetchPage = useCallback(
+    (page: number) => catalogueApi.albums({ page, search: filter, ordering: sort }),
+    [filter, sort],
+  );
+  const more = useMorePages(state.status === 'ready' ? state.data : null, fetchPage);
 
   if (state.status === 'loading') return <LoadingState label="Loading albums…" />;
-  if (state.status === 'error') {
-    return state.notFound && page > 1
-      ? <ErrorState message="That page doesn't exist." onRetry={() => onPage(1)} retryLabel="Go to page 1" />
-      : <ErrorState message="We couldn't load the albums." onRetry={retry} />;
-  }
-  const { results, count, next, previous } = state.data;
-  if (results.length === 0) {
+  if (state.status === 'error') return <ErrorState message="We couldn't load the albums." onRetry={retry} />;
+  const { count } = state.data;
+  if (more.items.length === 0) {
     return <EmptyState>{filter ? 'No albums match this filter.' : 'No albums have been released yet.'}</EmptyState>;
   }
   return (
     <div className="cat-results" aria-busy={state.refreshing}>
       <p className="cat-count">{count} {count === 1 ? 'album' : 'albums'}</p>
       <div className="cat-album-grid">
-        {results.map((album) => <AlbumCard key={album.id} album={album} />)}
+        {more.items.map((album) => <AlbumCard key={album.id} album={album} />)}
       </div>
-      <Pager page={page} total={totalPages(count)} hasPrevious={!!previous} hasNext={!!next} onPage={onPage} />
+      <LoadMore label="albums" hasNext={more.hasNext} loading={more.loading} error={more.error} onMore={more.loadMore} />
     </div>
   );
 }
