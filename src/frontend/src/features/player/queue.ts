@@ -87,3 +87,43 @@ export function playlistToTracks(
         : [],
     );
 }
+
+/**
+ * Shuffle: the current song moves to the front and everything else is dealt in a
+ * random order after it. Song objects are moved, not copied, so the one playing
+ * keeps playing.
+ */
+export function shuffleQueue(
+  queue: PlaybackQueue,
+  random: () => number = Math.random,
+): PlaybackQueue {
+  const current = currentTrack(queue);
+  if (!current || queue.tracks.length < 2) return queue;
+
+  const rest = queue.tracks.filter((_, i) => i !== queue.index);
+  for (let i = rest.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return { tracks: [current, ...rest], index: 0 };
+}
+
+/**
+ * Shuffle off: back to the order the songs came in. Songs removed while shuffled
+ * stay removed, songs added while shuffled go at the end.
+ */
+export function unshuffleQueue(
+  queue: PlaybackQueue,
+  original: readonly PlayerTrack[],
+): PlaybackQueue {
+  const current = currentTrack(queue);
+  if (!current) return queue;
+
+  const present = new Set(queue.tracks);
+  const known = new Set(original);
+  const tracks = [
+    ...original.filter((track) => present.has(track)),
+    ...queue.tracks.filter((track) => !known.has(track)),
+  ];
+  return { tracks, index: tracks.indexOf(current) };
+}

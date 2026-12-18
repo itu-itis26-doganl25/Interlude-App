@@ -53,6 +53,7 @@ export function PlayerControls() {
     muted,
     error,
     repeat,
+    shuffle,
   } = player;
 
   // With repeat on, Next and Previous go round the ends of the queue.
@@ -149,6 +150,17 @@ export function PlayerControls() {
             onClick={player.next}
           >
             <Icon name="skip-next" className="icon-filled" />
+          </button>
+
+          <button
+            type="button"
+            className="player-icon-button player-repeat-button player-shuffle-button"
+            aria-label={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+            aria-pressed={shuffle}
+            data-tooltip={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+            onClick={() => player.setShuffle(!shuffle)}
+          >
+            <Icon name="shuffle" />
           </button>
 
           <button

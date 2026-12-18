@@ -26,6 +26,8 @@ import {
   currentTrack,
   moveQueue,
   removeTrack,
+  shuffleQueue,
+  unshuffleQueue,
 } from './queue';
 
 import type {
@@ -86,6 +88,9 @@ export function PlayerProvider({
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState('');
   const [repeat, setRepeatState] = useState<RepeatMode>('off');
+  const [shuffle, setShuffleState] = useState(false);
+  // The queue's order before shuffling, to go back to when shuffle is turned off.
+  const unshuffledRef = useRef<readonly PlayerTrack[]>([]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const volumeRef = useRef(0.8);
@@ -379,11 +384,11 @@ export function PlayerProvider({
       position_seconds: savedPosition,
       queue: queue.tracks.map((item) => item.id),
       queue_index: queue.index,
-      shuffle: false,
+      shuffle,
       repeat,
       autoplay: false,
     });
-  }, [userId, track, queue, status, savedPosition, repeat]);
+  }, [userId, track, queue, status, savedPosition, repeat, shuffle]);
 
   function skipCurrent() {
     const recovery = recoveryRef.current;
@@ -409,7 +414,9 @@ export function PlayerProvider({
   ) {
     skipCurrent();
 
-    const nextQueue = createQueue(tracks, startIndex);
+    let nextQueue = createQueue(tracks, startIndex);
+    unshuffledRef.current = nextQueue.tracks;
+    if (shuffle) nextQueue = shuffleQueue(nextQueue);
     const nextTrack = currentTrack(nextQueue);
 
     if (nextTrack) {
@@ -557,6 +564,16 @@ export function PlayerProvider({
     setRepeatState(mode);
   }
 
+  function setShuffle(on: boolean) {
+    setShuffleState(on);
+    if (on) {
+      unshuffledRef.current = queue.tracks;
+      setQueue(shuffleQueue(queue));
+    } else {
+      setQueue(unshuffleQueue(queue, unshuffledRef.current));
+    }
+  }
+
   function toggleMute() {
     const nextMuted = !mutedRef.current;
 
@@ -581,6 +598,7 @@ export function PlayerProvider({
         muted,
         error,
         repeat,
+        shuffle,
         playTracks,
         enqueue,
         remove,
@@ -592,6 +610,7 @@ export function PlayerProvider({
         setVolume,
         toggleMute,
         setRepeat,
+        setShuffle,
         retry,
       }}
     >

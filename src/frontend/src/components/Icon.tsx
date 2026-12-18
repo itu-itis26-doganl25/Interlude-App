@@ -17,6 +17,7 @@ export type IconName =
   | 'skip-previous'
   | 'skip-next'
   | 'repeat'
+  | 'shuffle'
   | 'repeat-one'
   | 'volume'
   | 'volume-off'
@@ -50,6 +51,7 @@ const shapes: Record<IconName, ReactNode> = {
   'skip-previous': <><path d="M19 5v14L9 12z" /><path d="M5 5v14" /></>,
   'skip-next': <><path d="M5 5v14l10-7z" /><path d="M19 5v14" /></>,
   repeat: <><path d="m17 2 4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="m7 22-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></>,
+  shuffle: <><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6A4 4 0 0 1 16.1 6H22" /><path d="m18 2 4 4-4 4" /><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2" /><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" /><path d="m18 14 4 4-4 4" /></>,
   'repeat-one': <><path d="m17 2 4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="m7 22-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /><path d="M11 10h1v4" /></>,
   volume: <><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></>,
   'volume-off': <><path d="M11 5 6 9H3v6h3l5 4z" /><path d="m16 9 6 6m0-6-6 6" /></>,
