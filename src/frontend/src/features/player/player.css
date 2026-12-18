@@ -1,5 +1,5 @@
-/* Music Player — WBS-8.2. Tokens from styles/global.css (ACID). The outer
-   .player-bar shell (gradient top border, panel ground) lives in global.css. */
+/* Music Player — WBS-8.2. Tokens from styles/global.css (GLASS). The outer
+   .player-bar shell (a floating frosted bar) lives in global.css. */
 
 .player-controls {
   display: grid;
@@ -17,11 +17,13 @@
   min-width: 0;
 }
 
-/* Now-playing artwork: a square acid slab. */
+/* Now-playing artwork: a small rounded cover, orb light when there is none. */
 .player-controls .player-art {
   width: 48px;
   height: 48px;
-  border-radius: var(--radius);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
 }
 
 .player-track-info .player-message {
@@ -29,15 +31,13 @@
 }
 
 .player-track-info strong {
-  font-weight: 700;
+  font-weight: 550;
   font-size: 14px;
 }
 
 .player-track-info .player-message span {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .1em;
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 .player-track-info strong,
@@ -68,20 +68,20 @@
 
 .player-control-button {
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: transparent;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .04);
   color: var(--text);
-  padding: 8px 12px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .1em;
+  padding: 8px 14px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
   cursor: pointer;
+  transition: background .12s, border-color .12s;
 }
 
 .player-control-button:hover:not(:disabled) {
-  border-color: var(--text);
+  border-color: rgba(255, 255, 255, .45);
   background: var(--ink-3);
 }
 
@@ -114,7 +114,7 @@
 }
 
 .player-icon-button:focus-visible {
-  outline: 2px solid var(--acid);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -123,10 +123,16 @@
   cursor: not-allowed;
 }
 
-/* Repeat on: acid colour and a dot underneath, as in most players. */
-.player-icon-button[aria-pressed="true"],
+/* Popup open: plain white. */
 .player-icon-button[aria-expanded="true"] {
-  color: var(--acid);
+  color: var(--text);
+}
+
+/* Shuffle / repeat on: warm light, a soft glow and a glowing dot underneath. */
+.player-icon-button[aria-pressed="true"] {
+  color: var(--hot);
+  background: rgba(255, 106, 61, .12);
+  filter: drop-shadow(0 0 6px rgba(255, 106, 61, .45));
 }
 
 .player-icon-button[aria-pressed="true"]::before {
@@ -138,27 +144,27 @@
   height: 4px;
   border-radius: var(--radius-pill);
   background: currentColor;
+  box-shadow: 0 0 8px var(--hot);
   transform: translateX(-50%);
 }
 
-/* Play: the acid round button (base look from .round-button-play in global.css). */
+/* Play: a white circle (base look from .round-button-play in global.css). */
 .player-controls .player-play-button {
   width: 44px;
   height: 44px;
   margin: 0 4px;
   background: var(--acid);
   color: var(--on-acid);
-  box-shadow: var(--shadow-hard-hot);
-  transition: transform .1s, box-shadow .1s, background .1s;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35), 0 0 24px rgba(255, 255, 255, .12);
+  transition: transform .12s, box-shadow .12s, background .12s;
 }
 
 .player-controls .player-play-button:hover:not(:disabled) {
-  background: var(--text);
+  background: #fff;
 }
 
 .player-controls .player-play-button:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: none;
+  transform: scale(.96);
 }
 
 .player-controls .player-play-button svg {
@@ -192,12 +198,12 @@
   font-family: var(--font-mono);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: .04em;
+  letter-spacing: 0;
 }
 
 .player-progress input,
 .player-extras input {
-  accent-color: var(--acid);
+  accent-color: var(--text);
   min-width: 0;
 }
 
@@ -206,8 +212,8 @@
   width: 100%;
 }
 
-/* Range inputs: a flat --ink-3 track, filled up to --fill (set inline by
-   PlayerControls). Seek fills with the acid gradient, volume with solid acid. */
+/* Range inputs: a thin translucent track, filled up to --fill (set inline by
+   PlayerControls). Seek fills warm → white, volume solid white. Round thumbs. */
 .player-progress input[type="range"],
 .player-extras input[type="range"] {
   -webkit-appearance: none;
@@ -226,14 +232,14 @@
 
 .player-progress input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: var(--radius);
-  background: var(--grad-acid) 0 0 / var(--fill, 0%) 100% no-repeat, var(--ink-3);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
 }
 
 .player-extras input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: var(--radius);
-  background: linear-gradient(var(--acid), var(--acid)) 0 0 / var(--fill, 0%) 100% no-repeat, var(--ink-3);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--text), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
 }
 
 .player-progress input[type="range"]::-webkit-slider-thumb,
@@ -244,27 +250,29 @@
   height: 12px;
   margin-top: -4px;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--text);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+  transition: transform .12s, box-shadow .12s;
 }
 
 .player-progress input[type="range"]::-moz-range-track,
 .player-extras input[type="range"]::-moz-range-track {
   height: 4px;
-  border-radius: var(--radius);
-  background: var(--ink-3);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
 }
 
 .player-progress input[type="range"]::-moz-range-progress {
   height: 4px;
-  border-radius: var(--radius);
-  background: var(--grad-acid);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
 }
 
 .player-extras input[type="range"]::-moz-range-progress {
   height: 4px;
-  border-radius: var(--radius);
-  background: var(--acid);
+  border-radius: var(--radius-pill);
+  background: var(--text);
 }
 
 .player-progress input[type="range"]::-moz-range-thumb,
@@ -272,18 +280,20 @@
   width: 12px;
   height: 12px;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--text);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
 }
 
 .player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
 .player-extras input[type="range"]:hover::-webkit-slider-thumb {
-  background: var(--acid);
+  transform: scale(1.2);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
 }
 
 .player-progress input[type="range"]:hover:not(:disabled)::-moz-range-thumb,
 .player-extras input[type="range"]:hover::-moz-range-thumb {
-  background: var(--acid);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
 }
 
 .player-extras {
@@ -305,8 +315,8 @@
   font-size: 13px;
 }
 
-/* Popups above the bar (queue, add to playlist): black panel, strong hairline,
-   square. They are placed against the bar itself, which is position: sticky. */
+/* Popups above the bar (queue, add to playlist): strong frosted glass, big radius.
+   They are placed against the bar itself, which is position: sticky. */
 .player-popup,
 .player-extras .playlist-panel {
   position: absolute;
@@ -314,10 +324,13 @@
   bottom: calc(100% + 12px);
   z-index: 30;
   width: min(380px, calc(100vw - 32px));
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--ink-0);
-  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-strong);
+  box-shadow: var(--glass-shine), var(--shadow-pop);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
 }
 
 .player-extras .playlist-panel {
@@ -335,24 +348,22 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 12px 12px 20px;
-  border-bottom: 1px solid var(--line-strong);
+  padding: 14px 14px 12px 22px;
+  border-bottom: 1px solid var(--line);
 }
 
 .player-popup-header h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: -.02em;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -.03em;
 }
 
 .player-popup-header span {
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .1em;
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 .player-popup-header .player-icon-button {
@@ -362,27 +373,25 @@
 .player-queue-body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 0 12px;
+  padding: 0 8px 10px;
   scrollbar-width: thin;
   scrollbar-color: var(--ink-3) transparent;
 }
 
 .player-queue-body h3 {
   margin: 0;
-  padding: 16px 20px 8px;
+  padding: 14px 14px 6px;
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-body);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 .player-queue-body ol {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--line);
 }
 
 .player-queue-row {
@@ -390,8 +399,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 12px 8px 20px;
-  border-bottom: 1px solid var(--line);
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--radius-sm);
 }
 
 .player-queue-row:hover {
@@ -404,8 +413,9 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--radius);
-  color: var(--faint);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
   background: var(--ink-2);
   border: 1px solid var(--line);
 }
@@ -431,37 +441,34 @@
   white-space: nowrap;
 }
 
-.player-queue-text span {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .1em;
+.player-queue-text strong {
+  font-weight: 550;
 }
 
-/* Now playing in the queue: left --grad-hot bar, acid artwork. */
-.player-queue-row[aria-current="true"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  background: var(--grad-hot);
+.player-queue-text span {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+/* Now playing in the queue: a lit glass row with orb artwork. */
+.player-queue-row[aria-current="true"] {
+  background: rgba(255, 255, 255, .1);
+  box-shadow: var(--glass-shine);
 }
 
 .player-queue-row[aria-current="true"] strong {
-  color: var(--acid);
+  color: var(--text);
 }
 
 .player-queue-row[aria-current="true"] .player-queue-art {
-  color: var(--on-acid);
-  background: var(--grad-acid);
-  border-color: transparent;
+  color: var(--text);
+  background: var(--orb-warm), #101119;
+  border-color: var(--glass-border);
 }
 
 .player-queue-empty {
-  margin: 8px 20px;
+  margin: 8px 14px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -520,7 +527,7 @@
   flex-wrap: wrap;
 }
 
-/* Resume: the primary action is acid. */
+/* Resume: the primary action is the white pill. */
 .player-resume .player-play-button {
   border-color: var(--acid);
   background: var(--acid);
@@ -528,8 +535,8 @@
 }
 
 .player-resume .player-play-button:hover:not(:disabled) {
-  border-color: var(--text);
-  background: var(--text);
+  border-color: #fff;
+  background: #fff;
 }
 
 @media (max-width: 620px) {
@@ -547,9 +554,8 @@
 .player-room-label {
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .12em;
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 .player-room-mode progress {
@@ -557,37 +563,38 @@
   width: 100%;
   height: 4px;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--ink-3);
-  accent-color: var(--acid);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
+  accent-color: var(--text);
   -webkit-appearance: none;
   appearance: none;
 }
 
 .player-room-mode progress::-webkit-progress-bar {
-  border-radius: var(--radius);
-  background: var(--ink-3);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
 }
 
 .player-room-mode progress::-webkit-progress-value {
-  border-radius: var(--radius);
-  background: var(--grad-acid);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
 }
 
 .player-room-mode progress::-moz-progress-bar {
-  border-radius: var(--radius);
-  background: var(--grad-acid);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
 }
 
 /* Room mode away from the room page: back to the room, or leave it. */
 .player-room-link {
   color: var(--volt);
   text-decoration: underline;
+  text-decoration-color: var(--line-strong);
   text-underline-offset: 4px;
 }
 
 .player-room-link:hover {
-  color: var(--acid);
+  color: var(--text);
 }
 
 .player-room-leave {
@@ -620,6 +627,8 @@
 
 .player-like-button.player-like-on {
   color: var(--hot);
+  background: transparent;
+  filter: none;
 }
 
 .player-like-button.player-like-on svg {
@@ -638,4 +647,12 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-controls .player-play-button,
+  .player-progress input[type="range"]::-webkit-slider-thumb,
+  .player-extras input[type="range"]::-webkit-slider-thumb { transition: none; }
+  .player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
+  .player-extras input[type="range"]:hover::-webkit-slider-thumb { transform: none; }
 }

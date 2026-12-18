@@ -1,52 +1,52 @@
-/* Homepage discovery sections (WBS-7.5). Tokens from styles/global.css (ACID):
-   lists split by hairlines, display titles, mono meta. */
+/* Homepage discovery sections (WBS-7.5). Tokens from styles/global.css (GLASS):
+   rounded covers that lift, sentence-case titles, quiet meta. */
 
-.discovery-state { color: var(--muted); font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .1em; margin: 48px 0 0; }
-.discovery-state .text-link { margin-top: 0; text-transform: none; letter-spacing: 0; font-family: var(--font-body); }
+.discovery-state { color: var(--muted); font-size: 14px; letter-spacing: 0; margin: 48px 0 0; }
+.discovery-state .text-link { margin-top: 0; font-family: var(--font-body); }
 
 .discovery-subheading {
   margin: 32px 0 12px; color: var(--muted);
-  font-family: var(--font-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em;
+  font-family: var(--font-body); font-size: 13px; font-weight: 500; letter-spacing: 0;
 }
 
-.discovery-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line-strong); }
+.discovery-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .discovery-row {
   position: relative; display: flex; align-items: center; gap: 16px;
-  padding: 12px 16px; border-bottom: 1px solid var(--line);
-  transition: background .12s, padding .12s;
+  padding: 10px 14px; border-bottom: 1px solid var(--line); border-radius: var(--radius-sm);
+  transition: background .12s;
 }
-.discovery-row::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--grad-hot); transition: width .12s;
-}
-.discovery-row:hover { background: var(--ink-1); padding-left: 22px; }
-.discovery-row:hover::before { width: 6px; }
+.discovery-row:hover { background: var(--ink-2); }
 .discovery-rank {
-  flex: none; width: 32px; text-align: left; color: var(--acid);
-  font-family: var(--font-display); font-size: 18px; font-weight: 900; letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+  flex: none; width: 32px; text-align: left; color: var(--faint);
+  font-family: var(--font-display); font-size: 18px; font-weight: 400; letter-spacing: -.04em; font-variant-numeric: tabular-nums;
 }
 .discovery-row-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.discovery-link { color: var(--text); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.discovery-link:hover { color: var(--acid); text-decoration: underline; text-underline-offset: 4px; }
-.discovery-artist { color: var(--muted); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+.discovery-link { color: var(--text); font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discovery-link:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.discovery-artist { color: var(--muted); font-size: 13px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.feature-tile strong .discovery-link { font-family: var(--font-display); font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: -.02em; }
+.feature-tile strong .discovery-link { font-family: var(--font-display); font-size: 15px; font-weight: 550; letter-spacing: -.01em; }
 
 .discovery-alert {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   margin: 48px 0 0; padding: 16px 20px;
-  border: 1px solid var(--danger); border-left-width: 6px; border-radius: var(--radius);
-  background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--text); font-size: 14px;
+  border: 1px solid rgba(255, 95, 109, .45); border-radius: var(--radius);
+  background: rgba(255, 95, 109, .1); color: var(--text); font-size: 14px;
 }
 .discovery-alert p { margin: 0; }
 
-/* ---- Acid home: cover cards, carousels, gradient rooms ------------------- */
+/* ---- Glass home: cover cards, carousels -------------------------------- */
 
 .disc-cover {
   display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden;
-  border-radius: var(--radius); background: var(--ink-2); color: var(--on-acid);
+  border-radius: var(--radius); background: var(--ink-2); color: var(--text);
+  border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
 }
 .disc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.disc-cover svg { width: 34%; height: 34%; opacity: .7; }
+.disc-cover svg { width: 34%; height: 34%; opacity: .85; }
+/* No cover: glass over an orb (.grad-cut-N from global) on a dark base; the icon stays light. */
+.disc-cover-empty { background-color: #101119; color: var(--text); }
+.disc-cover-empty svg { filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .35)); }
 
 .disc-grid {
   list-style: none; margin: 0; padding: 0;
@@ -54,21 +54,21 @@
 }
 .disc-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .disc-card-art { position: relative; margin-bottom: 6px; }
-.disc-card-art .disc-cover { transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), box-shadow .18s; }
-.disc-card:hover .disc-cover, .disc-card:focus-within .disc-cover { transform: translate(-3px, -3px) rotate(-1deg); box-shadow: 6px 6px 0 var(--acid); }
-.disc-card-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
-.disc-card-meta { color: var(--faint); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+.disc-card-art .disc-cover { transition: transform .2s ease, box-shadow .2s ease; }
+.disc-card:hover .disc-cover, .disc-card:focus-within .disc-cover { transform: translateY(-4px); box-shadow: var(--shadow-hard); }
+.disc-card-title { font-family: var(--font-display); font-size: 14px; font-weight: 550; letter-spacing: -.01em; }
+.disc-card-meta { color: var(--muted); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; }
 .disc-card-play {
-  position: absolute; right: 10px; bottom: 10px; box-shadow: 3px 3px 0 var(--on-acid);
+  position: absolute; right: 10px; bottom: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
   opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .15s, transform .15s;
 }
 .disc-card:hover .disc-card-play, .disc-card:focus-within .disc-card-play { opacity: 1; transform: none; }
 @media (hover: none) { .disc-card-play { opacity: 1; transform: none; } }
-/* Trending rank: a huge outlined number hanging off the cover. */
+/* Trending rank: a large light number hanging off the cover. */
 .disc-rank {
-  position: absolute; left: -6px; bottom: -14px; z-index: 1; pointer-events: none;
-  font-family: var(--font-display); font-weight: 900; font-size: 64px; line-height: 1; letter-spacing: -.06em;
-  color: var(--ink-0); -webkit-text-stroke: 2px var(--acid); paint-order: stroke fill;
+  position: absolute; left: -8px; bottom: -14px; z-index: 1; pointer-events: none;
+  font-family: var(--font-display); font-weight: 400; font-size: 64px; line-height: 1; letter-spacing: -.06em;
+  color: rgba(245, 245, 247, .82); text-shadow: 0 4px 24px rgba(0, 0, 0, .55);
 }
 
 /* Carousels */
@@ -82,8 +82,16 @@
 .disc-carousel-track > .disc-card { flex: 0 0 clamp(150px, 17vw, 210px); scroll-snap-align: start; }
 .disc-carousel-track > .disc-card:has(.disc-rank) { padding-left: 14px; }
 .disc-carousel-controls { position: absolute; right: 0; top: -64px; display: flex; gap: 8px; }
+.disc-carousel-controls .round-button {
+  background: var(--glass); border-color: var(--glass-border); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.disc-carousel-controls .round-button:hover:not(:disabled) { background: var(--ink-3); border-color: rgba(255, 255, 255, .45); }
 @media (max-width: 620px) {
   .disc-carousel-controls { display: none; }
   .disc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
 }
-
+@media (prefers-reduced-motion: reduce) {
+  .disc-card-art .disc-cover, .disc-card-play { transition: none; }
+  .disc-card:hover .disc-cover, .disc-card:focus-within .disc-cover { transform: none; }
+}
