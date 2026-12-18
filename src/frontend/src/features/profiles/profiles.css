@@ -1,86 +1,120 @@
 /* Owner: C (Sudenaz). Profile pages (WBS-4.2). */
 
-.profile-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
-.profile-links a { display: inline-block; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; color: #d9caff; font-size: 12px; }
-.profile-links a:hover { background: rgba(255,255,255,.06); }
-/* Profile page: the hero, song rows, album covers and states come from the catalogue (catalogue.css). */
-.avatar-xl { width: clamp(140px, 18vw, 200px); height: auto; aspect-ratio: 1; font-size: clamp(40px, 5vw, 60px); }
-.profile-hero .cat-hero-meta a { color: #f1ebff; font-weight: 650; }
-.profile-hero .cat-hero-meta a:hover { color: #d9caff; text-decoration: underline; }
+/* Profile header: a poster. Melt-ringed avatar, huge display name, stats in mono. */
+.cat-hero.profile-hero {
+  align-items: center; gap: clamp(24px, 4vw, 48px);
+  margin: 8px 0 0; padding: 0 0 32px; border-bottom: 1px solid var(--line);
+}
+.cat-hero.profile-hero .cat-hero-title {
+  font-size: clamp(40px, 7.4vw, 112px); line-height: .9; letter-spacing: -.055em; font-weight: 900; margin-bottom: 16px;
+}
+.cat-hero.profile-hero .cat-hero-meta {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 20px;
+  color: var(--muted); font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .12em;
+}
+.cat-hero.profile-hero .cat-hero-meta a { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cat-hero.profile-hero .cat-hero-meta a:hover { color: var(--acid); text-decoration: underline; text-underline-offset: 4px; }
+.profile-username { color: var(--acid); text-transform: none; letter-spacing: .04em; }
+.cat-hero.profile-hero .cat-description { color: var(--text-dim); font-size: 15px; line-height: 1.6; margin-bottom: 16px; }
 
-.profile-section { margin-top: 34px; }
-.profile-section > h2 { margin: 0 0 16px; font-size: 20px; letter-spacing: -.03em; }
+.profile-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.profile-links a {
+  display: inline-block; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  color: var(--volt); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
+}
+.profile-links a:hover { border-color: var(--volt); background: var(--ink-2); }
+
+.avatar-xl { width: clamp(140px, 18vw, 220px); height: auto; aspect-ratio: 1; font-size: clamp(40px, 5vw, 64px); }
+/* The gradient ring: the melt fills the border box, the picture or initials sit inside it. */
+.avatar-xl.avatar {
+  border: 6px solid transparent;
+  background: linear-gradient(var(--ink-2), var(--ink-2)) padding-box, var(--grad-melt) border-box;
+  box-shadow: 0 0 0 2px var(--ink-0), 0 0 0 3px var(--line-strong);
+}
+
+/* Content sections split by hairlines. */
+.profile-section { margin-top: 0; padding: 32px 0; border-bottom: 1px solid var(--line); }
+.profile-section:last-child { border-bottom: 0; }
+.profile-section > h2 {
+  margin: 0 0 20px; font-size: clamp(20px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.03em; text-transform: uppercase;
+}
 /* Inside a profile section the heading already gives the space above an empty message. */
 .profile-section .cat-state { padding: 0; }
 /* Lara's public playlists block (WBS-8.4): same heading spacing as the other sections. */
 .profile-section > .playlist-page { gap: 16px; }
 
-.avatar { flex: none; border-radius: 50%; object-fit: cover; background: #342949; }
+.avatar { flex: none; border-radius: var(--radius-pill); object-fit: cover; background: var(--ink-2); }
 .avatar-small { width: 42px; height: 42px; font-size: 13px; }
 .avatar-large { width: 128px; height: 128px; font-size: 40px; }
 .avatar-initials {
   display: grid; place-items: center;
-  background: #29243e; color: #c4a9ff; font-weight: 750;
+  background: var(--ink-2); color: var(--acid); font-family: var(--font-display); font-weight: 800; letter-spacing: -.02em;
 }
+.avatar-xl.avatar-initials { color: var(--text); }
 
-.person-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.person-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .person-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 9px 8px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 8px; border-bottom: 1px solid var(--line); transition: background .12s;
 }
-.person-row:hover { background: rgba(176, 149, 246, .06); }
-.person-row-link { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.person-row-names { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.person-row-names strong { font-size: 13px; font-weight: 650; color: #f4f2fc; }
-.person-row-link:hover strong { color: #d9caff; text-decoration: underline; }
-.person-row-names small { color: var(--muted); font-size: 12px; }
+.person-row:hover { background: var(--ink-1); }
+.person-row-link { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.person-row-names { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.person-row-names strong { font-size: 14px; font-weight: 600; color: var(--text); }
+.person-row-link:hover strong { color: var(--acid); text-decoration: underline; text-underline-offset: 4px; }
+.person-row-names small { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
 
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* Edit page: sections and fields look like the catalogue and playlist pages. */
+/* Edit page (also the settings forms): hairline-separated sections, mono labels. */
 .profile-edit-form { display: flex; flex-direction: column; max-width: 620px; }
 .profile-edit-section {
-  display: flex; flex-direction: column; gap: 14px;
-  padding: 22px 0; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 24px 0; border-top: 1px solid var(--line);
 }
-.profile-edit-section h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.profile-edit-section h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.02em; text-transform: uppercase; }
 
 .profile-edit-form .auth-field label {
-  color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted); font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase;
 }
 .profile-edit-form .auth-field input,
 .profile-edit-form textarea,
 .profile-edit-link input {
-  min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px;
-  border: 1px solid rgba(226, 212, 255, .12); background: #1a1828; color: #eee9fb; font: inherit; font-size: 13px;
+  min-width: 0; height: 44px; padding: 0 12px; border-radius: var(--radius);
+  border: 1px solid var(--line-strong); background: var(--ink-1); color: var(--text); font: inherit; font-size: 14px;
 }
-.profile-edit-form textarea { height: auto; padding: 10px 12px; line-height: 1.6; resize: vertical; }
+.profile-edit-form textarea { height: auto; padding: 12px; line-height: 1.6; resize: vertical; }
 .profile-edit-form .auth-field input:focus,
 .profile-edit-form textarea:focus,
-.profile-edit-link input:focus { border-color: #9b87d8; outline: none; }
-.profile-edit-form [aria-invalid='true'] { border-color: #f2afbe; }
-.profile-edit-count { align-self: flex-end; color: var(--muted); font-size: 11px; }
+.profile-edit-link input:focus { border-color: var(--acid); box-shadow: var(--shadow-hard); outline: none; }
+.profile-edit-form [aria-invalid='true'] { border-color: var(--danger); }
+.profile-edit-count { align-self: flex-end; color: var(--muted); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
 
 .profile-edit-avatar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
 .profile-edit-avatar-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.profile-edit-avatar-actions small { color: var(--muted); font-size: 11px; }
+.profile-edit-avatar-actions small { color: var(--muted); font-size: 13px; }
 .profile-edit-avatar label { cursor: pointer; }
-.profile-edit-avatar label:focus-within { outline: 2px solid #d1baff; outline-offset: 4px; }
+.profile-edit-avatar label:focus-within { outline: 2px solid var(--acid); outline-offset: 4px; }
 
 .profile-edit-link { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; align-items: center; }
 .profile-edit-link-button {
-  align-self: flex-start; padding: 0; border: 0; background: none;
-  color: #cfbbff; font-size: 12px; font-weight: 720; cursor: pointer;
+  align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--volt); font-family: var(--font-mono); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em;
+  text-decoration: underline; text-underline-offset: 4px;
 }
-.profile-edit-link-button:hover { color: #fff; }
+.profile-edit-link-button:hover { color: var(--acid); }
 
-.profile-edit-actions { display: flex; gap: 12px; padding-top: 22px; border-top: 1px solid var(--border); }
+.profile-edit-actions { display: flex; gap: 12px; padding-top: 24px; border-top: 1px solid var(--line); }
 .profile-edit-actions .button { border: 0; }
-.profile-edit-actions .button-ghost { border: 1px solid #837098; }
+.profile-edit-actions .button-ghost { border: 1px solid var(--line-strong); }
 
+@media (max-width: 760px) {
+  .cat-hero.profile-hero { align-items: flex-start; }
+  .cat-hero.profile-hero .cat-hero-title { font-size: clamp(36px, 12vw, 64px); }
+}
 @media (max-width: 640px) {
   .profile-edit-link { grid-template-columns: 1fr; }
 }

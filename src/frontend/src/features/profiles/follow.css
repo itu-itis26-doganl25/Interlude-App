@@ -1,15 +1,27 @@
 /* WBS-4.4: follow button and people lists. */
 
 .follow { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
-.follow-button { min-width: 104px; padding: 9px 16px; border: 0; cursor: pointer; }
-.follow-button.button-ghost { border: 1px solid #837098; background: transparent; }
+.follow-button { min-width: 112px; padding: 10px 16px; border: 0; cursor: pointer; }
+.follow-button.button-primary { background: var(--acid); color: var(--on-acid); }
+.follow-button.button-primary:hover:not(:disabled) { background: var(--text); }
+.follow-button.button-ghost { border: 1px solid var(--line-strong); background: transparent; color: var(--text); }
+.follow-button.button-ghost:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
 .follow-button:disabled { opacity: .65; cursor: default; }
-.follow-error { color: #f2afbe; font-size: 11px; }
+.follow-error {
+  padding-left: 8px; border-left: 3px solid var(--danger); color: var(--danger);
+  font-family: var(--font-mono); font-size: 11px;
+}
 
 /* In a profile header the button lines up with the other actions, not at the far right. */
-.profile-actions .follow { align-items: flex-start; margin-left: 0; }
+.profile-actions .follow,
+.cat-hero-actions .follow { align-items: flex-start; margin-left: 0; }
+.cat-hero-actions .follow-button { min-height: 48px; padding: 13px 24px; }
 
-.people-back { margin: 0 0 14px; }
-.people-title { margin: 0 0 20px; font-size: clamp(28px, 3.4vw, 38px); letter-spacing: -.04em; }
-.people-more { margin-top: 18px; cursor: pointer; background: transparent; }
-.profile-counts a:hover { color: #fff; text-decoration: underline; }
+.people-back { margin: 0 0 16px; }
+.people-title {
+  margin: 0 0 24px; font-size: clamp(32px, 4.4vw, 56px); line-height: .95; font-weight: 900;
+  letter-spacing: -.045em; text-transform: uppercase;
+}
+.people-more { margin-top: 20px; cursor: pointer; background: transparent; }
+.profile-empty { color: var(--muted); font-size: 14px; }
+.profile-counts a:hover { color: var(--acid); text-decoration: underline; text-underline-offset: 4px; }

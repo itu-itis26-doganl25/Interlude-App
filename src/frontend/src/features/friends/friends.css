@@ -7,32 +7,54 @@
 }
 
 .friends-muted {
+  margin: 24px 0 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
   color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
 
 .friends-error {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  color: #ffb4c0;
+  padding: 8px 14px;
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font-size: 14px;
 }
 
+.friends-error p {
+  margin: 0;
+}
+
+/* A hairline list, not a stack of cards. */
 .friends-list {
   display: grid;
-  gap: 12px;
   margin: 24px 0 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--line);
 }
 
 .friends-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, .03);
+  gap: 16px;
+  padding: 16px 8px;
+  border-bottom: 1px solid var(--line);
+  transition: background .12s;
+}
+
+.friends-row:hover {
+  background: var(--ink-1);
 }
 
 .friends-row-body {
@@ -50,15 +72,39 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }
 
-.friends-row-name small,
+.friends-row-name strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.friends-row-name:hover strong {
+  color: var(--acid);
+}
+
+.friends-row-name small {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
 .friends-row-room,
 .friends-row-artist {
   color: var(--muted);
   font-size: 13px;
+}
+
+.friends-row-room {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
 }
 
 .friends-row-song {
@@ -69,11 +115,13 @@
   font-size: 14px;
 }
 
+/* The live marker: a hot pulsing dot sits behind the headphones icon. */
 .friends-row-song svg {
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--accent);
+  color: var(--hot);
+  animation: acid-pulse 2.2s ease-in-out infinite;
 }
 
 .friends-row-song span {
@@ -82,6 +130,72 @@
   white-space: nowrap;
 }
 
+.friends-row-song .friends-row-artist {
+  flex: none;
+  max-width: 40%;
+}
+
 .friends-more {
-  margin-top: 16px;
+  margin-top: 20px;
+}
+
+/* The playlist-button styles live in playlists.css; these keep this page on the ACID look
+   whether or not that stylesheet is loaded. */
+.friends-page .playlist-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.friends-page .playlist-button:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--ink-2);
+}
+
+.friends-page .playlist-button:disabled {
+  opacity: .5;
+  cursor: progress;
+}
+
+.friends-page .playlist-button-primary,
+.friends-page .playlist-button-primary:hover:not(:disabled) {
+  flex: none;
+  border-color: var(--acid);
+  background: var(--acid);
+  color: var(--on-acid);
+}
+
+.friends-page .playlist-button-primary:hover:not(:disabled) {
+  box-shadow: var(--shadow-hard-hot);
+}
+
+.friends-error .playlist-button {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+@media (max-width: 620px) {
+  .friends-row {
+    flex-wrap: wrap;
+    padding: 14px 0;
+  }
+
+  .friends-row-body {
+    flex-basis: calc(100% - 58px);
+  }
+
+  .friends-page .playlist-button-primary {
+    margin-left: 58px;
+  }
 }
