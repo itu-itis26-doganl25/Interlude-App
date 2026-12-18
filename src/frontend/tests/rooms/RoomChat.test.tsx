@@ -161,6 +161,22 @@ describe('Room chat', () => {
     expect(items[1]).toHaveClass('room-chat-system');
   });
 
+  it('merges back-to-back messages from one person into a group', async () => {
+    await inRoom(room, [
+      message({ text: 'one' }),
+      message({ text: 'two' }),
+      message({ author: me, text: 'mine' }),
+    ]);
+    const [first, second, mine] = within(chat()).getAllByRole('listitem');
+    expect(first).not.toHaveClass('room-chat-grouped');
+    expect(first).not.toHaveClass('room-chat-group-end');
+    expect(second).toHaveClass('room-chat-grouped', 'room-chat-group-end');
+    // The name stays for screen readers.
+    expect(second).toHaveTextContent('mert');
+    expect(mine).toHaveClass('room-chat-own', 'room-chat-group-end');
+    expect(mine).not.toHaveClass('room-chat-grouped');
+  });
+
   it('says so when nobody has written yet', async () => {
     await inRoom();
     expect(within(chat()).getByText('No messages yet. Say hi!')).toBeInTheDocument();

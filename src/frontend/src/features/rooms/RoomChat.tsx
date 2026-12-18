@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { CHAT_MAX_LENGTH } from './api';
 import { RoomSongLink, RoomUserLink } from './RoomLinks';
+import { LinkEmbed, LinkifiedText } from './chatText';
 import type { ChatMessage, JoinRequest, RoomUser } from './api';
 
 /** A message on its way: shown greyed until the server sends it back. */
@@ -48,7 +49,10 @@ export function RoomChat({
   onStopWhisper = () => {},
   onWhisper = () => {},
   onSongDecision,
+  avatars = {},
 }: {
+  /** Pictures of people in the room by user id, for the chat avatars. */
+  avatars?: Record<number, string | null | undefined>;
   messages: ChatMessage[];
   pending: PendingChatMessage[];
   /** Host only; shown as cards among the messages. */
@@ -212,7 +216,7 @@ export function RoomChat({
           <p className="room-chat-empty">No messages yet. Say hi!</p>
         ) : (
           <ol>
-            {items.map((item) => ('request' in item ? (
+            {items.map((item, index) => ('request' in item ? (
               <li
                 key={item.key}
                 className={`room-chat-card${fresh(item.at) ? ' room-chat-new' : ''}`}
@@ -244,6 +248,9 @@ export function RoomChat({
                 key={item.key}
                 message={item.message}
                 userId={userId}
+                avatars={avatars}
+                grouped={sameSender(items[index - 1], item)}
+                groupEnd={!sameSender(item, items[index + 1])}
                 onWhisper={onWhisper}
                 fresh={fresh(item.at)}
                 songDecision={onSongDecision && {
@@ -336,15 +343,46 @@ export function RoomChat({
   );
 }
 
+/** Plain messages from the same person, less than 5 minutes apart, merge into one group. */
+const GROUP_GAP_MS = 5 * 60 * 1000;
+function sameSender(a: Item | undefined, b: Item | undefined): boolean {
+  if (!a || !b || !('message' in a) || !('message' in b)) return false;
+  const [first, second] = [a.message, b.message];
+  return first.kind === 'text' && second.kind === 'text'
+    && !!first.author && first.author.id === second.author?.id
+    && Math.abs(Date.parse(second.created_at) - Date.parse(first.created_at)) < GROUP_GAP_MS;
+}
+
+/** Picture, or the first letter on a gradient. Decoration: the name is in the message. */
+function ChatAvatar({ user, src }: { user: RoomUser; src?: string | null }) {
+  return (
+    <span
+      className={`room-chat-avatar room-chat-avatar-${user.id % 5}`}
+      data-initial={(user.display_name || user.username).slice(0, 1).toUpperCase()}
+      aria-hidden="true"
+    >
+      {src && <img src={src} alt="" loading="lazy" />}
+    </span>
+  );
+}
+
 function MessageItem({
   message,
   userId,
+  avatars = {},
+  grouped = false,
+  groupEnd = true,
   onWhisper,
   songDecision,
   fresh = false,
 }: {
   message: ChatMessage;
   userId: string | null;
+  avatars?: Record<number, string | null | undefined>;
+  /** Follows a message by the same person: no name or picture of its own. */
+  grouped?: boolean;
+  /** The last of its group: carries the picture. */
+  groupEnd?: boolean;
   onWhisper: (user: RoomUser) => void;
   /** Arrived while you were watching: slides in. */
   fresh?: boolean;
@@ -428,9 +466,17 @@ function MessageItem({
   }
 
   return (
-    <li className={`room-chat-message${own ? ' room-chat-own' : ''}${enter}`}>
-      <strong>{own ? name : <RoomUserLink user={message.author} userId={userId} />}</strong>
-      <span>{message.text}</span>
+    <li className={`room-chat-message room-chat-bubble${own ? ' room-chat-own' : ''}${
+      grouped ? ' room-chat-grouped' : ''}${groupEnd ? ' room-chat-group-end' : ''}${enter}`}>
+      {groupEnd ? <ChatAvatar user={message.author} src={avatars[message.author.id] ?? message.author.avatar_url} /> : <span className="room-chat-avatar-gap" aria-hidden="true" />}
+      <div className="room-chat-bubble-body">
+        {/* Grouped messages keep the name for screen readers only. */}
+        <strong className={grouped ? 'room-chat-sr-name' : undefined}>
+          {own ? name : <RoomUserLink user={message.author} userId={userId} />}
+        </strong>
+        <span><LinkifiedText text={message.text} /></span>
+        <LinkEmbed text={message.text} />
+      </div>
     </li>
   );
 }

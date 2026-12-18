@@ -1138,6 +1138,7 @@ function RoomDetailContent({
 
               {isParticipant ? (
                 <RoomChat
+                  avatars={Object.fromEntries(room.participants.map((item) => [item.user.id, item.user.avatar_url]))}
                   messages={messages}
                   pending={outgoing}
                   joinRequests={isHost ? requests : []}
