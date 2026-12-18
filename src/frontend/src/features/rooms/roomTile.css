@@ -1,38 +1,43 @@
-/* Room tiles (experimental acid UI): one gradient slab per room. */
+/* Room tiles (glass UI): a small frosted card over its own soft orb of light.
+   The light comes from the .grad-cut-N background picked by room id. */
 
-/* Live rooms: each a gradient slab of its own. */
 .room-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 .room-tile {
-  position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 220px; padding: 18px;
-  border-radius: var(--radius-lg); color: var(--on-acid); overflow: hidden; isolation: isolate;
-  transition: transform .18s, box-shadow .18s, background-position .6s;
+  position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 220px; padding: 20px;
+  border-radius: var(--radius-lg); color: var(--text); overflow: hidden; isolation: isolate;
+  border: 1px solid var(--glass-border); box-shadow: var(--glass-shine);
+  transition: transform .2s ease, border-color .2s, box-shadow .2s, background-position .8s ease;
 }
-/* After the grad-cut shorthand, which resets the size. */
-.room-tiles .room-tile { background-size: 160% 160%; }
-.room-tile .room-description { color: var(--on-acid); opacity: .8; }
+/* After the grad-cut shorthand, which resets the size and position. */
+.room-tiles .room-tile { background-size: 140% 140%; background-position: 0% 0%; }
+.room-tile .room-description { color: var(--text-dim); }
+/* A soft highlight in the top corner, like light catching the glass. */
 .room-tile::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; opacity: .18;
-  background-image: radial-gradient(var(--on-acid) 1px, transparent 1.4px); background-size: 6px 6px;
-  mask-image: linear-gradient(160deg, transparent 30%, #000);
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(80% 60% at 0% 0%, rgba(255, 255, 255, .08), transparent 60%);
 }
-.room-tile:hover, .room-tile:focus-within { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--text); background-position: 100% 100%; }
+.room-tile:hover, .room-tile:focus-within {
+  transform: translateY(-2px); border-color: rgba(255, 255, 255, .3);
+  box-shadow: var(--glass-shine), var(--shadow-hard); background-position: 100% 100%;
+}
 .room-tile-live {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--radius-pill);
-  background: var(--on-acid); color: var(--text); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .14em;
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .1); border: 1px solid var(--glass-border); color: var(--text);
+  font-size: 12px; font-weight: 500; letter-spacing: 0;
 }
-.room-tile-name { margin-top: 10px; font-family: var(--font-display); font-size: 22px; font-weight: 900; line-height: 1; letter-spacing: -.03em; text-transform: uppercase; }
+.room-tile-name { margin-top: 10px; font-family: var(--font-display); font-size: 22px; font-weight: 500; line-height: 1.15; letter-spacing: -.035em; }
 .room-tile p { margin: 0; font-size: 13px; }
-.room-tile-host { font-family: var(--font-mono); font-size: 12px !important; text-transform: uppercase; letter-spacing: .08em; }
-.room-tile-now { font-weight: 600; }
+.room-tile-host { color: var(--muted); font-size: 13px !important; }
+.room-tile-now { color: var(--text-dim); font-weight: 500; }
 .room-tile-foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.room-tile-count { position: relative; padding-bottom: 8px; font-family: var(--font-mono); font-size: 12px !important; }
+.room-tile-count { position: relative; padding-bottom: 9px; color: var(--muted); font-family: var(--font-mono); font-size: 12px !important; }
 .room-tile-count::after {
-  content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; border-radius: 2px;
-  background: linear-gradient(90deg, var(--on-acid) var(--fill, 0%), color-mix(in srgb, var(--on-acid) 22%, transparent) var(--fill, 0%));
+  content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--text) var(--fill, 0%), rgba(255, 255, 255, .16) var(--fill, 0%));
 }
 .room-tile-link {
-  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: var(--radius);
-  background: var(--on-acid); color: var(--text); font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-pill);
+  background: var(--acid); color: var(--on-acid); font-size: 13px; font-weight: 550; letter-spacing: 0;
+  transition: background .15s, transform .15s;
 }
-.room-tile-link:hover { background: var(--text); color: var(--on-acid); }
-.room-tile :focus-visible { outline-color: var(--on-acid); }
+.room-tile-link:hover { background: #fff; }
