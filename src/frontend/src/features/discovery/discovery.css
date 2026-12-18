@@ -20,6 +20,8 @@
 .discovery-link:hover { color: #c5abff; }
 .discovery-artist { color: #9692a5; font-size: 11px; }
 
+.discovery-album-cover { margin-bottom: 16px; }
+
 .feature-tile strong .discovery-link { font-size: 14px; }
 
 .discovery-alert {

@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../../lib/api/client';
+import { tabAudioOutput } from '../../lib/audio/tabAudioOutput';
+import type { AudioOutput } from '../../lib/audio/tabAudioOutput';
 import { roomsApi } from './api';
 import {
   connectRoomMedia,
@@ -36,18 +38,11 @@ const TERMINAL_STATUSES = [401, 403, 404];
 
 export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const outputRef = useRef<AudioOutput | null>(null);
   const [status, setStatus] = useState<RoomMediaStatus>('idle');
   const [state, setState] = useState<RoomMediaState | null>(null);
   const [blocked, setBlocked] = useState(false);
   const { volume, muted } = useRoomVolume();
-
-  // Your own volume for the room (the player bar sets it in room mode).
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.volume = volume;
-    audio.muted = muted;
-  }, [volume, muted, enabled]);
 
   useEffect(() => {
     if (!enabled) {
@@ -58,6 +53,9 @@ export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
 
     if (!audioRef.current) audioRef.current = new Audio();
     const audio = audioRef.current;
+    const output = tabAudioOutput.register(audio, true);
+    outputRef.current = output;
+    output.setActive(true);
 
     let active = true;
     let attempt = 0;        // reconnects since the last good connection
@@ -161,9 +159,20 @@ export function useRoomMedia({ roomId, enabled }: RoomMediaOptions) {
       connection = null;
       audio.pause();
       audio.srcObject = null;
+      output.dispose();
+      if (outputRef.current === output) outputRef.current = null;
       setBlocked(false);
     };
   }, [roomId, enabled]);
+
+  // Run after the connection effect creates the audio element, including
+  // when the user enters another room with audio already muted.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+    outputRef.current?.setMuted(muted);
+  }, [roomId, volume, muted, enabled]);
 
   /** Browsers only start audio after a user action: call this from one. */
   const startAudio = useCallback(() => {

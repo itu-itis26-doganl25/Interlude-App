@@ -1,6 +1,7 @@
 // Owner: B (Lara Doğan). Playback controls (WBS-8.2).
 
 import { Icon } from '../../components/Icon';
+import { useAudioOutputWaiting } from '../../lib/audio/tabAudioOutput';
 import { AddToPlaylist } from '../playlists/AddToPlaylist';
 import { RoomPlayerControls } from '../rooms/RoomPlayerControls';
 import { useRoomPlayback } from '../rooms/roomPlayback';
@@ -36,6 +37,7 @@ export function PlayerControls() {
   const player = usePlayer();
   // In a listening room the bar follows the room instead (WBS-8.2 room mode).
   const room = useRoomPlayback();
+  const waitingForAudio = useAudioOutputWaiting();
   const {
     track,
     queue,
@@ -89,7 +91,7 @@ export function PlayerControls() {
 
         <div className="player-message">
           <strong>{track.title}</strong>
-          <span>{track.artist.username}</span>
+          <span>{waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}</span>
         </div>
 
         <PlayerLike key={track.id} track={track} />

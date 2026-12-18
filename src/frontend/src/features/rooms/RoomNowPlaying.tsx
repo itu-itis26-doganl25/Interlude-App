@@ -5,13 +5,14 @@
 import { useContext, useEffect } from 'react';
 
 import { RoomSongArtwork } from './RoomSongArtwork';
+import { Icon } from '../../components/Icon';
 import { PlayerContext } from '../player/PlayerContext';
 import type { RoomSong } from './api';
 import { RoomHostControls } from './RoomHostControls';
 import type { RoomCommand } from './RoomHostControls';
 import { RoomSongLink } from './RoomLinks';
 import { formatPlaybackTime } from './roomMediaConnection';
-import { roomPlayback, useRoomPlayback } from './roomPlayback';
+import { roomPlayback, useRoomPlayback, useRoomVolume } from './roomPlayback';
 import type { RoomMediaStatus } from './useRoomMedia';
 
 interface RoomNowPlayingProps {
@@ -40,6 +41,7 @@ export function RoomNowPlaying({ roomId, roomName, enabled, fallbackSong, host }
   // The audio itself plays in RoomListening (app layout), so it carries on
   // when you leave this page; this panel shows what it hears.
   const current = useRoomPlayback();
+  const { muted, volume } = useRoomVolume();
   const heard = enabled && current?.roomId === roomId ? current : null;
   const status: RoomMediaStatus = heard?.status ?? 'idle';
   const state = heard?.state ?? null;
@@ -78,6 +80,17 @@ export function RoomNowPlaying({ roomId, roomName, enabled, fallbackSong, host }
         {song ? <RoomSongLink song={song} /> : 'No track playing'}
         {showProgress && !state.playing && (
           <span className="room-label room-now-playing-paused">Paused</span>
+        )}
+        {enabled && (
+          <button
+            type="button"
+            className="round-button round-button-sm room-mute-button"
+            aria-label={muted ? 'Unmute room audio' : 'Mute room audio'}
+            data-tooltip={muted ? 'Unmute room audio' : 'Mute room audio'}
+            onClick={roomPlayback.toggleMute}
+          >
+            <Icon name={muted || volume === 0 ? 'volume-off' : 'volume'} />
+          </button>
         )}
       </p>
 

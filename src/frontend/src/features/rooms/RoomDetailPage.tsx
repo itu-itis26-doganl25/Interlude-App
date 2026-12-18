@@ -33,7 +33,7 @@ import { RoomInvitePanel } from './RoomInvitePanel';
 import { RoomNowPlaying } from './RoomNowPlaying';
 import { roomPlayback } from './roomPlayback';
 import { RoomSongLink, RoomUserLink } from './RoomLinks';
-import { Avatar } from '../profiles/Avatar';
+import { RoomParticipantAvatar } from './RoomParticipantAvatar';
 import type { RoomSocketMessage } from './useRoomSocket';
 
 interface PendingSongAction {
@@ -238,7 +238,17 @@ function RoomDetailContent({
           !Array.isArray(snapshot.participants)
         ) break;
 
-        setRoom(snapshot);
+        setRoom((current) => ({
+          ...snapshot,
+          participants: snapshot.participants.map((participant) => {
+            const previous = current?.participants.find(
+              (item) => item.user.id === participant.user.id,
+            );
+            return previous
+              ? { ...participant, user: { ...previous.user, ...participant.user } }
+              : participant;
+          }),
+        }));
         setQueue(snapshot.queue ?? []);
         setOutgoing([]);
 
@@ -314,7 +324,13 @@ function RoomDetailContent({
             ...current.participants.filter(
               (item) => item.user.id !== participant.user.id,
             ),
-            participant,
+            {
+              ...participant,
+              user: {
+                ...current.participants.find((item) => item.user.id === participant.user.id)?.user,
+                ...participant.user,
+              },
+            },
           ];
 
           return {
@@ -1185,13 +1201,7 @@ function RoomDetailContent({
                     return (
                       <li key={user.id}>
                         <RoomUserLink user={user} userId={userId} className="room-participant-person">
-                          <Avatar
-                            person={{
-                              username: user.username,
-                              display_name: user.display_name ?? '',
-                              avatar_url: user.avatar_url ?? null,
-                            }}
-                          />
+                          <RoomParticipantAvatar user={user} />
                           <span className="room-participant-name">{user.username}</span>
                         </RoomUserLink>
 

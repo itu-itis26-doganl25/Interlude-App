@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { links } from '../../app/paths';
+import { Icon } from '../../components/Icon';
+import { useAudioOutputWaiting } from '../../lib/audio/tabAudioOutput';
 import { RoomSongArtwork } from './RoomSongArtwork';
 import { roomsApi } from './api';
 import { RoomSongLink } from './RoomLinks';
@@ -21,6 +23,7 @@ const STATUS_TEXT: Partial<Record<RoomPlayback['status'], string>> = {
 
 export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
   const { volume, muted } = useRoomVolume();
+  const waitingForAudio = useAudioOutputWaiting();
   const { song, duration } = room;
   const position = Math.min(room.position, duration || room.position);
   const statusText = STATUS_TEXT[room.status];
@@ -63,7 +66,7 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
       <div className="player-transport">
         <div className="player-transport-buttons">
           <span className="player-room-label">
-            {statusText ?? (song ? (room.playing ? 'Room is playing' : 'Paused by the host') : 'Waiting for the host')}
+            {waitingForAudio ? 'Audio is playing in another tab' : statusText ?? (song ? (room.playing ? 'Room is playing' : 'Paused by the host') : 'Waiting for the host')}
           </span>
         </div>
 
@@ -84,21 +87,25 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
         {!onRoomPage && (
           <button
             type="button"
-            className="player-control-button player-room-leave"
+            className="player-icon-button"
+            aria-label={leaving ? 'Leaving room' : 'Leave room'}
+            data-tooltip={leaving ? 'Leaving room...' : 'Leave room'}
+            aria-busy={leaving}
             disabled={leaving}
             onClick={() => void leave()}
           >
-            {leaving ? 'Leaving...' : 'Leave room'}
+            <Icon name="leave" />
           </button>
         )}
         {leaveError && <span className="player-room-error" role="alert">{leaveError}</span>}
         <button
           type="button"
-          className="player-control-button"
+          className="player-icon-button"
           onClick={roomPlayback.toggleMute}
           aria-label={muted ? 'Unmute' : 'Mute'}
+          data-tooltip={muted ? 'Unmute' : 'Mute'}
         >
-          {muted ? 'Unmute' : 'Mute'}
+          <Icon name={muted || volume === 0 ? 'volume-off' : 'volume'} />
         </button>
 
         <input

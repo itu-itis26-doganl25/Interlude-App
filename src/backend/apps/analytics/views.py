@@ -221,7 +221,9 @@ class RecentlyPlayedView(APIView):
     @extend_schema(responses=DiscoverySongSerializer(many=True))
     def get(self, request: Request) -> Response:
         songs = discovery.recently_played(request.user)
-        return Response(DiscoverySongSerializer(songs, many=True).data)
+        return Response(
+            DiscoverySongSerializer(songs, many=True, context={"request": request}).data
+        )
 
 
 class TrendingView(APIView):
