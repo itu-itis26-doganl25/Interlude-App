@@ -1,6 +1,6 @@
 // Owner: E (Efe). Plays-over-time line chart (FR-37), drawn as SVG without a chart library.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { PlaysPoint } from './api';
 import { axisTicks, formatCount, formatDay } from './format';
@@ -13,6 +13,8 @@ const plural = (plays: number) => `${formatCount(plays)} ${plays === 1 ? 'play' 
  */
 export function PlaysChart({ points }: { points: PlaysPoint[] }) {
   const [active, setActive] = useState<number | null>(null);
+  // useId adds punctuation that a url(#…) reference may not accept.
+  const areaFill = `plays-area-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   if (points.length === 0) return null;
 
   const last = points.length - 1;
@@ -72,10 +74,16 @@ export function PlaysChart({ points }: { points: PlaysPoint[] }) {
           onKeyDown={onKey}
         >
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id={areaFill} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" className="plays-chart-area-top" />
+                <stop offset="100%" className="plays-chart-area-bottom" />
+              </linearGradient>
+            </defs>
             {ticks.map((tick) => (
               <line key={tick} className="plays-chart-grid" x1="0" x2="100" y1={y(tick)} y2={y(tick)} />
             ))}
-            <path className="plays-chart-area" d={`${line} L${x(last)},100 L${x(0)},100 Z`} />
+            <path className="plays-chart-area" fill={`url(#${areaFill})`} d={`${line} L${x(last)},100 L${x(0)},100 Z`} />
             <path className="plays-chart-line" d={line} />
           </svg>
           {index !== null && point && (

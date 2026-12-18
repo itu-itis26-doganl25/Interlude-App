@@ -1,27 +1,30 @@
 /* WBS-4.4: follow button and people lists. */
 
 .follow { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
-.follow-button { min-width: 112px; padding: 10px 16px; border: 0; cursor: pointer; }
+/* Follow: white pill. Following: glass pill that turns red on hover (it unfollows). */
+.follow-button { min-width: 112px; padding: 10px 18px; border: 1px solid transparent; border-radius: var(--radius-pill); cursor: pointer; }
 .follow-button.button-primary { background: var(--acid); color: var(--on-acid); }
-.follow-button.button-primary:hover:not(:disabled) { background: var(--text); }
-.follow-button.button-ghost { border: 1px solid var(--line-strong); background: transparent; color: var(--text); }
-.follow-button.button-ghost:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
-.follow-button:disabled { opacity: .65; cursor: default; }
-.follow-error {
-  padding-left: 8px; border-left: 3px solid var(--danger); color: var(--danger);
-  font-family: var(--font-mono); font-size: 11px;
+.follow-button.button-primary:hover:not(:disabled) { background: #fff; }
+.follow-button.button-ghost {
+  border-color: var(--glass-border); background: var(--glass); color: var(--text); box-shadow: var(--glass-shine);
 }
+.follow-button.button-ghost:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.follow-button:disabled { opacity: .65; cursor: default; }
+.follow-error { color: var(--danger); font-size: 12px; }
 
 /* In a profile header the button lines up with the other actions, not at the far right. */
 .profile-actions .follow,
 .cat-hero-actions .follow { align-items: flex-start; margin-left: 0; }
-.cat-hero-actions .follow-button { min-height: 48px; padding: 13px 24px; }
+.cat-hero-actions .follow-button { min-height: 48px; padding: 13px 26px; }
 
 .people-back { margin: 0 0 16px; }
 .people-title {
-  margin: 0 0 24px; font-size: clamp(32px, 4.4vw, 56px); line-height: .95; font-weight: 900;
-  letter-spacing: -.045em; text-transform: uppercase;
+  margin: 0 0 24px; font-size: clamp(32px, 4.4vw, 56px); line-height: 1.02; font-weight: 500;
+  letter-spacing: -.05em;
 }
-.people-more { margin-top: 20px; cursor: pointer; background: transparent; }
+.people-more { margin-top: 20px; cursor: pointer; }
 .profile-empty { color: var(--muted); font-size: 14px; }
-.profile-counts a:hover { color: var(--acid); text-decoration: underline; text-underline-offset: 4px; }
+.profile-counts a:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }

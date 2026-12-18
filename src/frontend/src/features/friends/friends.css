@@ -8,13 +8,13 @@
 
 .friends-muted {
   margin: 24px 0 0;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
+  padding: 20px 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass);
+  box-shadow: var(--glass-shine);
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+  font-size: 14px;
 }
 
 .friends-error {
@@ -22,10 +22,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px;
-  border-left: 4px solid var(--danger);
+  padding: 10px 12px 10px 18px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
   font-size: 14px;
 }
@@ -34,13 +34,18 @@
   margin: 0;
 }
 
-/* A hairline list, not a stack of cards. */
+/* One glass panel; rows split by hairlines inside it. */
 .friends-list {
   display: grid;
   margin: 24px 0 0;
-  padding: 0;
+  padding: 8px;
   list-style: none;
-  border-top: 1px solid var(--line);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass);
+  box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
 }
 
 .friends-row {
@@ -48,13 +53,18 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 8px;
+  padding: 14px 12px;
   border-bottom: 1px solid var(--line);
-  transition: background .12s;
+  border-radius: var(--radius-sm);
+  transition: background .15s;
+}
+
+.friends-row:last-child {
+  border-bottom: 0;
 }
 
 .friends-row:hover {
-  background: var(--ink-1);
+  background: var(--ink-2);
 }
 
 .friends-row-body {
@@ -80,12 +90,14 @@
 .friends-row-name strong {
   font-family: var(--font-display);
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -.02em;
+  font-weight: 550;
+  letter-spacing: -.015em;
 }
 
 .friends-row-name:hover strong {
-  color: var(--acid);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
 }
 
 .friends-row-name small {
@@ -102,9 +114,7 @@
 
 .friends-row-room {
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
 
 .friends-row-song {
@@ -115,12 +125,13 @@
   font-size: 14px;
 }
 
-/* The live marker: a hot pulsing dot sits behind the headphones icon. */
+/* The live marker: the headphones icon glows warm and pulses. */
 .friends-row-song svg {
   flex: none;
   width: 16px;
   height: 16px;
   color: var(--hot);
+  filter: drop-shadow(0 0 6px var(--hot));
   animation: acid-pulse 2.2s ease-in-out infinite;
 }
 
@@ -139,27 +150,26 @@
   margin-top: 20px;
 }
 
-/* The playlist-button styles live in playlists.css; these keep this page on the ACID look
+/* The playlist-button styles live in playlists.css; these keep this page on the glass look
    whether or not that stylesheet is loaded. */
 .friends-page .playlist-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 40px;
-  padding: 10px 16px;
+  padding: 9px 18px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: transparent;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .04);
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: 0;
+  transition: background .15s, border-color .15s;
 }
 
 .friends-page .playlist-button:hover:not(:disabled) {
-  border-color: var(--text);
+  border-color: rgba(255, 255, 255, .45);
   background: var(--ink-2);
 }
 
@@ -171,24 +181,24 @@
 .friends-page .playlist-button-primary,
 .friends-page .playlist-button-primary:hover:not(:disabled) {
   flex: none;
-  border-color: var(--acid);
+  border-color: transparent;
   background: var(--acid);
   color: var(--on-acid);
 }
 
 .friends-page .playlist-button-primary:hover:not(:disabled) {
-  box-shadow: var(--shadow-hard-hot);
+  background: #fff;
 }
 
 .friends-error .playlist-button {
-  border-color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
   color: var(--danger);
 }
 
 @media (max-width: 620px) {
   .friends-row {
     flex-wrap: wrap;
-    padding: 14px 0;
+    padding: 14px 8px;
   }
 
   .friends-row-body {

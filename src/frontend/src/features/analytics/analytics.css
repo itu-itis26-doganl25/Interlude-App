@@ -2,101 +2,117 @@
 
 .analytics-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
 .analytics-header .page-lede { margin-bottom: 0; }
-.analytics-section { margin-top: 48px; }
+.analytics-section { margin-top: 40px; }
 .analytics-section h2 {
-  margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
-  font-size: clamp(20px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.03em; text-transform: uppercase;
+  margin: 0 0 16px; font-size: clamp(20px, 2vw, 26px); font-weight: 500; letter-spacing: -.035em; text-transform: none;
 }
 
-/* Segmented range switch: hairline cells, the chosen one a solid acid slab. */
-.range-filter { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius); }
-.range-filter button {
-  min-width: 56px; padding: 10px 14px; border: 0; border-radius: 0; background: none; color: var(--muted);
-  font-family: var(--font-mono); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em;
+/* Segmented range switch: pills in a glass track; the chosen one is a white pill. */
+.range-filter {
+  display: inline-flex; gap: 4px; padding: 4px;
+  background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius-pill); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
-.range-filter button + button { border-left: 1px solid var(--line-strong); }
+.range-filter button {
+  min-width: 56px; padding: 8px 14px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--muted);
+  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; transition: background .15s, color .15s;
+}
 .range-filter button:hover { color: var(--text); background: var(--ink-2); }
 .range-filter button[aria-pressed="true"] { background: var(--acid); color: var(--on-acid); }
 
-/* Figures: one hairline grid, big mono numbers. */
+/* Figures: glass tiles with big light numbers. */
 .metric-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; margin: 0;
-  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0;
 }
-.metric-card { padding: 20px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; }
-.metric-card dt {
-  color: var(--muted); font-family: var(--font-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em;
+.metric-card {
+  padding: 20px 22px; border: 1px solid var(--glass-border); border-radius: var(--radius);
+  background: var(--glass); box-shadow: var(--glass-shine);
 }
+.metric-card dt { color: var(--muted); font-size: 13px; font-weight: 450; letter-spacing: 0; text-transform: none; }
 .metric-card dd { margin: 0; }
 .metric-card .metric-value {
-  margin: 12px 0 8px; font-family: var(--font-mono); font-size: clamp(28px, 3vw, 40px); font-weight: 600;
-  letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums;
+  margin: 14px 0 8px; font-family: var(--font-display); font-size: clamp(30px, 3.2vw, 44px); font-weight: 400;
+  letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums;
 }
-.metric-change { color: var(--muted); font-family: var(--font-mono); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.metric-change { color: var(--muted); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .metric-change-good { color: var(--ok); }
 .metric-change-bad { color: var(--danger); }
 
-/* Plays over time */
-.plays-chart { padding: 24px 20px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--ink-1); }
+/* Plays over time: a glass panel, a white line over a soft warm area. */
+.plays-chart {
+  padding: 24px 22px 18px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
+  background: var(--glass); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
 .plays-chart-body { display: flex; gap: 12px; height: 240px; }
 .plays-chart-scale {
   position: relative; flex: none; width: 44px; color: var(--muted);
   font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums;
 }
 .plays-chart-scale span { position: absolute; right: 0; transform: translateY(-50%); }
-.plays-chart-plot { position: relative; flex: 1; min-width: 0; touch-action: pan-y; }
+.plays-chart-plot { position: relative; flex: 1; min-width: 0; touch-action: pan-y; border-radius: var(--radius-sm); }
 .plays-chart-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .plays-chart-plot svg * { vector-effect: non-scaling-stroke; }
 .plays-chart-grid { stroke: var(--line); stroke-width: 1; }
-.plays-chart-line { fill: none; stroke: var(--acid); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.plays-chart-area { fill: var(--acid); fill-opacity: .12; }
+.plays-chart-line {
+  fill: none; stroke: var(--acid); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, .35));
+}
+/* The fill is a gradient defined in PlaysChart.tsx; these are its two stops. */
+.plays-chart-area-top { stop-color: #ff8a4c; stop-opacity: .38; }
+.plays-chart-area-bottom { stop-color: #ff6a3d; stop-opacity: 0; }
 .plays-chart-crosshair { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-strong); pointer-events: none; }
 .plays-chart-dot {
-  position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--ink-1);
-  border-radius: var(--radius-pill); background: var(--hot); pointer-events: none;
+  position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--text);
+  border-radius: var(--radius-pill); background: var(--hot); box-shadow: 0 0 12px var(--hot); pointer-events: none;
 }
 .plays-chart-tooltip {
-  position: absolute; top: -8px; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line-strong);
-  border-radius: var(--radius); background: var(--ink-2); box-shadow: var(--shadow-pop); color: var(--muted);
+  position: absolute; top: -8px; display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm); background: var(--glass-strong); box-shadow: var(--shadow-pop); color: var(--muted);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   font-family: var(--font-mono); font-size: 11px; white-space: nowrap; pointer-events: none;
 }
 .plays-chart-tooltip strong { color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
 .plays-chart-dates {
   display: flex; justify-content: space-between; margin: 12px 0 0 56px; color: var(--muted);
-  font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .1em;
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; text-transform: none;
 }
 .plays-chart-table { margin-top: 16px; color: var(--muted); font-size: 13px; }
-.plays-chart-table summary {
-  width: max-content; cursor: pointer;
-  font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
-}
-.plays-chart-table summary:hover { color: var(--acid); }
+.plays-chart-table summary { width: max-content; cursor: pointer; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.plays-chart-table summary:hover { color: var(--text); }
 .plays-chart-table table { margin-top: 12px; border-collapse: collapse; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .plays-chart-table th, .plays-chart-table td { padding: 6px 24px 6px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; }
 
-/* Tracks */
-.track-table-scroll { overflow-x: auto; }
+/* Tracks: a table inside a glass panel. */
+.track-table-scroll {
+  overflow-x: auto; padding: 8px 12px;
+  border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
+  background: var(--glass); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
 .track-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .track-table th, .track-table td { padding: 12px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.track-table tbody tr:last-child th, .track-table tbody tr:last-child td { border-bottom: 0; }
 .track-table td { font-family: var(--font-mono); font-size: 13px; }
 .track-table thead th {
-  color: var(--muted); font-family: var(--font-mono); font-size: 11px; font-weight: 500;
-  text-transform: uppercase; letter-spacing: .14em; border-bottom-color: var(--line-strong);
+  color: var(--muted); font-size: 12px; font-weight: 450; text-transform: none; letter-spacing: 0;
+  border-bottom-color: var(--line-strong);
 }
 .track-table th:nth-child(1), .track-table td:nth-child(1) { width: 40px; color: var(--muted); text-align: left; }
 .track-table th:nth-child(2) { text-align: left; overflow-wrap: anywhere; }
-.track-table tbody th { font-weight: 600; }
-.track-table tbody th a:hover { color: var(--acid); text-decoration: underline; text-underline-offset: 4px; }
-.track-table tbody tr:hover { background: var(--ink-1); }
+.track-table tbody th { font-weight: 500; }
+.track-table tbody th a:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.track-table tbody tr:hover { background: var(--ink-2); }
 
 /* Your stats */
 .metric-grid-fixed { grid-template-columns: repeat(2, minmax(0, 260px)); }
-.top-lists {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin-top: 48px;
-  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
+.top-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
+.top-list {
+  padding: 20px 22px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
+  background: var(--glass); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
-.top-list { padding: 20px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; }
-.top-list h2 { margin: 0 0 8px; font-size: 16px; font-weight: 800; letter-spacing: -.02em; text-transform: uppercase; }
+.top-list h2 { margin: 0 0 8px; font-size: 17px; font-weight: 500; letter-spacing: -.025em; text-transform: none; }
 .top-list ol { margin: 0; padding: 0; list-style: none; counter-reset: rank; }
 .top-list li { display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: 1px solid var(--line); counter-increment: rank; }
 .top-list li:first-child { border-top: 0; }
@@ -104,20 +120,20 @@
   content: counter(rank, decimal-leading-zero); flex: none; width: 24px; color: var(--muted);
   font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums;
 }
-.top-list li:first-child::before { color: var(--acid); }
+.top-list li:first-child::before { color: var(--hot); }
 .top-list-name { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .top-list-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-list-plays { flex: none; color: var(--muted); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px) { .top-lists { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 620px) {
-  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric-card { padding: 16px 12px; }
-  .metric-card .metric-value { font-size: 24px; }
-  .metric-grid-fixed .metric-value { font-size: 22px; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .metric-card { padding: 16px 14px; }
+  .metric-card .metric-value { font-size: 26px; }
+  .metric-grid-fixed .metric-value { font-size: 24px; }
   .plays-chart { padding: 18px 14px 14px; }
   .plays-chart-body { height: 190px; gap: 8px; }
   .plays-chart-scale { width: 34px; }
   .plays-chart-dates { margin-left: 42px; }
-  .top-list { padding: 16px 12px; }
+  .top-list { padding: 16px 14px; }
 }
