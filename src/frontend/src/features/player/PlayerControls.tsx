@@ -65,12 +65,9 @@ export function PlayerControls() {
 
   if (!track) {
     return (
-      <>
-        <span className="player-art" aria-hidden="true">
-          <Icon name="disc" />
-        </span>
-
-        <div className="player-message">
+      // Idle: the bar hides (player.css) unless there is a session to resume.
+      <div className="player-idle">
+        <div className="player-message sr-only">
           <strong>Nothing playing yet</strong>
           <span>Choose a track to start listening.</span>
         </div>
@@ -81,9 +78,7 @@ export function PlayerControls() {
             userId={player.userId}
           />
         )}
-
-        <span className="player-label">PLAYER</span>
-      </>
+      </div>
     );
   }
 
@@ -92,7 +87,9 @@ export function PlayerControls() {
 
       <div className="player-track-info">
         <span className="player-art" aria-hidden="true">
-          <Icon name="disc" />
+          {track.cover
+            ? <img key={track.cover} src={track.cover} alt="" onError={(event) => event.currentTarget.remove()} />
+            : <Icon name="disc" />}
         </span>
 
         <div className="player-message">

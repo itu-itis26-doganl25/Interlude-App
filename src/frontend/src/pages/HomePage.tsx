@@ -1,14 +1,17 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '../app/paths';
 import { Icon } from '../components/Icon';
 import { DiscoverySections } from '../features/discovery/DiscoverySections';
+
+/** Equalizer bars beside the headline; they move faster while music plays (global.css). */
+const BARS = Array.from({ length: 28 }, (_, index) => index);
 
 export function HomePage() {
   return (
     <div className="page-container">
       <section className="hero" aria-labelledby="home-title">
         <div className="hero-content">
-          <span className="hero-kicker"><span className="kicker-dot" /> Rooms are live</span>
           <h1 id="home-title">Find your rhythm.<br /><em>Share the moment.</em></h1>
           <p>Stream the catalogue, open a room, and hear the same second of the same track as your friends.</p>
           <div className="hero-actions">
@@ -16,7 +19,9 @@ export function HomePage() {
             <Link className="button button-ghost" to={paths.rooms}>Listening rooms</Link>
           </div>
         </div>
-        <div className="hero-record" aria-hidden="true"><div className="record-center" /></div>
+        <div className="hero-wave" aria-hidden="true">
+          {BARS.map((bar) => <span key={bar} style={{ '--i': bar } as CSSProperties} />)}
+        </div>
       </section>
       <DiscoverySections />
     </div>
