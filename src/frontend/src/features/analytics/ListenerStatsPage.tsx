@@ -74,7 +74,9 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
           <TopList title="Top artists" empty="No artists in this period.">
             {stats.top_artists.map(({ artist, plays }) => (
               <TopRow key={artist.id} plays={plays}>
-                <Link className="cat-song-title" to={links.musician(String(artist.id))}>{artist.username}</Link>
+                <Link className="cat-song-title" to={links.musician(String(artist.id))}>
+                  {artist.display_name || artist.username}
+                </Link>
               </TopRow>
             ))}
           </TopList>
@@ -88,7 +90,9 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
           </TopList>
           <TopList title="Top genres" empty="None of these songs have a genre.">
             {stats.top_genres.map(({ name, plays }) => (
-              <TopRow key={name} plays={plays}><span className="cat-song-title">{name}</span></TopRow>
+              <TopRow key={name} plays={plays}>
+                <Link className="cat-song-title" to={links.genre(name)}>{name}</Link>
+              </TopRow>
             ))}
           </TopList>
         </div>

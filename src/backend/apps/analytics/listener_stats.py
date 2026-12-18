@@ -48,9 +48,19 @@ def listener_stats(user: AbstractBaseUser, start: date, end: date) -> ListenerSt
         listening_seconds=totals["listening_seconds"],
         top_songs=_top(plays, "song", "song__title", playable),
         top_artists=[
-            {"artist": {"id": row["song__artist"], "username": row["song__artist__username"]},
-             "plays": row["plays"]}
-            for row in _ranked(plays, "song__artist", "song__artist__username")
+            {
+                "artist": {
+                    "id": row["song__artist"],
+                    "username": row["song__artist__username"],
+                    "display_name": (
+                        row["song__artist__display_name"] or row["song__artist__username"]
+                    ),
+                },
+                "plays": row["plays"],
+            }
+            for row in _ranked(
+                plays, "song__artist", "song__artist__username", "song__artist__display_name"
+            )
         ],
         top_albums=_top(
             plays.filter(song__album__isnull=False),
@@ -67,11 +77,13 @@ def listener_stats(user: AbstractBaseUser, start: date, end: date) -> ListenerSt
     )
 
 
-def _ranked(plays: QuerySet[ListeningEvent], key: str, name: str) -> QuerySet:
-    """The most played values of `key`, with their plays and `name`."""
+def _ranked(
+    plays: QuerySet[ListeningEvent], key: str, name: str, *extra: str
+) -> QuerySet:
+    """The most played values of `key`, with their plays, `name` and any `extra` fields."""
     return (
         plays.order_by()
-        .values(key, name)
+        .values(key, name, *extra)
         .annotate(plays=Count("id"))
         .order_by("-plays", name, key)[:LISTENER_TOP_LIMIT]
     )
