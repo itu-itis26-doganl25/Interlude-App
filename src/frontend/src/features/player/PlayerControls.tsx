@@ -77,18 +77,21 @@ export function PlayerControls() {
 
           <button
             type="button"
-            className="player-control-button"
+            className="player-control-button player-transport-icon"
             aria-label="Previous track"
+            title="Previous track"
             disabled={queue.index <= 0}
             onClick={player.previous}
           >
-            Previous
+            <Icon name="skip-previous" />
           </button>
 
           <button
             type="button"
-            className="player-control-button player-play-button"
+            className="player-control-button player-play-button player-transport-icon"
             aria-label={status === 'playing' ? 'Pause' : 'Play'}
+            aria-busy={status === 'loading'}
+            title={status === 'loading' ? 'Loading...' : status === 'playing' ? 'Pause' : 'Play'}
             disabled={status === 'loading'}
             onClick={
               status === 'playing'
@@ -96,21 +99,18 @@ export function PlayerControls() {
                 : player.play
             }
           >
-            {status === 'playing'
-              ? 'Pause'
-              : status === 'loading'
-                ? 'Loading...'
-                : 'Play'}
+            <Icon name={status === 'playing' ? 'pause' : status === 'loading' ? 'refresh' : 'play'} />
           </button>
 
           <button
             type="button"
-            className="player-control-button"
+            className="player-control-button player-transport-icon"
             aria-label="Next track"
+            title="Next track"
             disabled={queue.index >= queue.tracks.length - 1}
             onClick={player.next}
           >
-            Next
+            <Icon name="skip-next" />
           </button>
 
         </div>

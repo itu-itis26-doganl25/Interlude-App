@@ -863,3 +863,27 @@
     width: 96px;
   }
 }
+
+/* Inline playlist creation in the add-to-playlist picker. */
+.playlist-picker-create {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.playlist-picker-create label {
+  display: grid;
+  gap: 6px;
+}
+
+.playlist-picker-create input {
+  width: 100%;
+  min-width: 0;
+}
+
+.playlist-picker-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

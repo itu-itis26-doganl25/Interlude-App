@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { links } from '../../app/paths';
-import { Icon } from '../../components/Icon';
+import { RoomSongArtwork } from './RoomSongArtwork';
 import { roomsApi } from './api';
 import { RoomSongLink } from './RoomLinks';
 import { formatPlaybackTime } from './roomMediaConnection';
@@ -44,7 +44,7 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
     <div className="player-controls player-room-mode">
       <div className="player-track-info">
         <span className="player-art" aria-hidden="true">
-          <Icon name="rooms" />
+          <RoomSongArtwork song={song} fallback="rooms" />
         </span>
 
         <div className="player-message">

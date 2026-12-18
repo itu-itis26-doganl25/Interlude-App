@@ -217,3 +217,14 @@
   color: #ff9aa8;
   font-size: 12px;
 }
+
+/* Icon-only playback controls */
+.player-transport-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+}

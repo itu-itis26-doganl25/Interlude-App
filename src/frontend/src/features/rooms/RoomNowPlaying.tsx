@@ -4,7 +4,7 @@
 
 import { useContext, useEffect } from 'react';
 
-import { Icon } from '../../components/Icon';
+import { RoomSongArtwork } from './RoomSongArtwork';
 import { PlayerContext } from '../player/PlayerContext';
 import type { RoomSong } from './api';
 import { RoomHostControls } from './RoomHostControls';
@@ -69,7 +69,7 @@ export function RoomNowPlaying({ roomId, roomName, enabled, fallbackSong, host }
   return (
     <section className="room-panel room-now-playing" aria-labelledby="now-playing-title">
       <span className="feature-icon feature-icon-lavender">
-        <Icon name="music" />
+        <RoomSongArtwork song={song} fallback="music" />
       </span>
 
       <h2 id="now-playing-title">Now playing</h2>
