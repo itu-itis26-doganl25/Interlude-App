@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from 'react';
 
+import type { RepeatMode } from '../../lib/analytics/playbackRecovery';
+
 import type {
   PlaybackQueue,
   PlaybackStatus,
@@ -18,6 +20,8 @@ export interface PlayerContextValue {
   volume: number;
   muted: boolean;
   error: string;
+  /** off, repeat the queue (all) or repeat the current song (one). */
+  repeat: RepeatMode;
 
   playTracks: (
     tracks: readonly PlayerTrack[],
@@ -34,6 +38,7 @@ export interface PlayerContextValue {
   seek: (seconds: number) => void;
   setVolume: (volume: number) => void;
   toggleMute: () => void;
+  setRepeat: (mode: RepeatMode) => void;
   retry: () => void;
 }
 

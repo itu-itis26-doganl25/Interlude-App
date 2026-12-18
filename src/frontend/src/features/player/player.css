@@ -43,6 +43,7 @@
 
 .player-transport-buttons {
   justify-content: center;
+  gap: 6px;
 }
 
 .player-control-button {
@@ -61,10 +62,86 @@
   cursor: not-allowed;
 }
 
-.player-play-button {
-  background: #d0b5ff;
-  color: #20162f;
-  font-weight: 600;
+/* Icon buttons in the bar: borderless until hovered. Owner: A (Şevval). */
+.player-icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #cfc7df;
+  cursor: pointer;
+  transition: color .12s ease, background .12s ease;
+}
+
+.player-icon-button:hover:not(:disabled),
+.player-icon-button[aria-expanded="true"] {
+  color: #fff;
+  background: rgba(255, 255, 255, .08);
+}
+
+.player-icon-button:focus-visible {
+  outline: 2px solid #c2a8ff;
+  outline-offset: 2px;
+}
+
+.player-icon-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+/* Repeat on: accent colour and a dot underneath, as in most players. */
+.player-icon-button[aria-pressed="true"],
+.player-icon-button[aria-expanded="true"] {
+  color: #d0b5ff;
+}
+
+.player-icon-button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.player-controls .player-play-button {
+  width: 40px;
+  height: 40px;
+  margin: 0 4px;
+}
+
+.player-controls .player-play-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The bar sits at the bottom of the screen, so its tooltips open upwards. */
+.player-icon-button[data-tooltip]::after,
+.player-play-button[data-tooltip]::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 4px);
+}
+
+.player-icon-button[data-tooltip]:hover::after,
+.player-icon-button[data-tooltip]:focus-visible::after,
+.player-play-button[data-tooltip]:hover::after,
+.player-play-button[data-tooltip]:focus-visible::after {
+  transform: translate(-50%, 0);
+}
+
+/* No tooltip while a popup from the same button is open. */
+.player-icon-button[aria-expanded="true"]::after {
+  display: none;
 }
 
 .player-progress {
@@ -84,12 +161,13 @@
 }
 
 .player-extras {
-  flex-wrap: wrap;
+  gap: 4px;
   justify-content: flex-end;
 }
 
 .player-extras input {
-  width: 75px;
+  width: 90px;
+  margin-left: 4px;
 }
 
 .player-feedback {
@@ -101,35 +179,139 @@
   font-size: 13px;
 }
 
-.player-queue {
-  grid-column: 1 / -1;
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
+/* Popups above the bar (queue, add to playlist). They are placed against the
+   bar itself, which is position: sticky. */
+.player-popup,
+.player-extras .playlist-panel {
+  position: absolute;
+  right: clamp(16px, 5.2vw, 72px);
+  bottom: calc(100% + 10px);
+  z-index: 30;
+  width: min(380px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #1a1828;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+}
+
+.player-extras .playlist-panel {
+  padding: 18px;
+}
+
+.player-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(60vh, 520px);
+  max-height: min(60dvh, 520px);
+}
+
+.player-popup-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px 10px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.player-popup-header h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.player-popup-header span {
+  color: #928ba9;
+  font-size: 12px;
+}
+
+.player-popup-header .player-icon-button {
+  margin-left: auto;
+}
+
+.player-queue-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px 12px;
+}
+
+.player-queue-body h3 {
+  margin: 10px 10px 6px;
+  color: #928ba9;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.player-queue-body ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+
+.player-queue-row:hover {
+  background: rgba(255, 255, 255, .05);
+}
+
+.player-queue-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: #928ba9;
+  background: #2c2441;
+}
+
+.player-queue-art svg {
+  width: 16px;
+  height: 16px;
+}
+
+.player-queue-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   font-size: 13px;
 }
 
-.player-queue summary {
-  cursor: pointer;
+.player-queue-text strong,
+.player-queue-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-queue-text span {
+  color: #928ba9;
+  font-size: 11px;
+}
+
+.player-queue-row[aria-current="true"] strong,
+.player-queue-row[aria-current="true"] .player-queue-art {
   color: #d0b5ff;
 }
 
-.player-queue ol {
-  max-height: 220px;
-  overflow-y: auto;
-  padding-left: 24px;
+.player-queue-empty {
+  margin: 4px 10px 8px;
+  color: #928ba9;
+  font-size: 12px;
 }
 
-.player-queue li {
-  padding: 8px;
-}
-
-.player-queue li button {
-  margin-left: 12px;
-}
-
-.player-queue li[aria-current="true"] {
-  color: #d0b5ff;
-  font-weight: 600;
+/* The remove button is the last thing in a row inside a scrolling list:
+   no tooltip there, its label says what it does. */
+.player-queue-row .round-button-remove::after {
+  display: none;
 }
 
 @media (max-width: 900px) {
@@ -227,4 +409,34 @@
   height: 36px;
   padding: 0;
   flex-shrink: 0;
+}
+
+/* Like heart next to the song in the bar. */
+.player-like-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.player-like-button.player-like-on {
+  color: #c2a8ff;
+}
+
+.player-like-button.player-like-on svg {
+  fill: #c2a8ff;
+}
+
+/* A liked song is shown by the filled heart, not by the pressed-button dot. */
+.player-like-button[aria-pressed="true"]::before {
+  display: none;
+}
+
+.player-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

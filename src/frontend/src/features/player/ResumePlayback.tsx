@@ -51,6 +51,7 @@ export function ResumePlayback({ userId }: { userId: string }) {
         return;
       }
 
+      player.setRepeat(saved.repeat);
       player.playTracks(
         restored.tracks,
         restored.index,

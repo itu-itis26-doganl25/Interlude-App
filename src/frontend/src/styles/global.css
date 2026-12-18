@@ -257,10 +257,7 @@ button { cursor: pointer; }
   z-index: 15;
   flex: 0 0 auto;
   width: 100%;
-  max-height: 45vh;
-  max-height: 45dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  /* No overflow clipping: the queue and playlist popups open above the bar. */
   padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   box-shadow: 0 -8px 24px rgba(0, 0, 0, .24);
 }

@@ -9,6 +9,8 @@ export interface PlayerTrack {
   };
   duration_seconds: number | null;
   cover?: string | null;
+  /** Present when the track came from a catalogue song. */
+  is_liked?: boolean;
 }
 
 export type PlaybackStatus =
