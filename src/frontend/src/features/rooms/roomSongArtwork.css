@@ -1,7 +1,10 @@
+/* Cover art in the room's now-playing panel and the player bar in room mode.
+   It fills its frame; the frame (a square slab) is styled by the caller. */
 .room-song-artwork {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   border-radius: inherit;
+  background: var(--ink-2);
 }

@@ -76,7 +76,7 @@ export function RoomListPage() {
 
           <h1 className="page-heading">Listening rooms</h1>
           <p className="page-lede">
-            Find a shared space to listen and connect through music.
+            Join a room to hear the host's queue in sync, with the chat running beside it.
           </p>
         </div>
 

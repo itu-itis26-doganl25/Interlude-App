@@ -1,3 +1,7 @@
+/* Room atmospheres: chat-triggered visual effects behind the room page.
+   ACID palette only (tokens from global.css): hard dots, slabs and melts,
+   no blurred glows. Every layer is decoration: aria-hidden, no pointer events. */
+
 .room-detail-page {
   position: relative;
   isolation: isolate;
@@ -18,573 +22,357 @@
   top: -12px;
   width: var(--size);
   height: var(--size);
-  opacity: 0.5;
+  opacity: .5;
   pointer-events: none;
 }
 
-/* Snow */
+/* Snow: square bone flakes, like a coarse halftone falling. */
 .atmosphere-snow span {
-  border-radius: 50%;
-  background: #edf2ff;
-  box-shadow: 0 0 6px #d9d8ff;
-  animation: interlude-snow
-    var(--duration) linear var(--delay) infinite;
+  background: var(--text);
+  animation: interlude-snow var(--duration) linear var(--delay) infinite;
 }
 
 @keyframes interlude-snow {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(24px, 50dvh, 0);
-  }
-  100% {
-    transform: translate3d(-12px, 110dvh, 0);
-  }
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(24px, 50dvh, 0); }
+  100% { transform: translate3d(-12px, 110dvh, 0); }
 }
 
-/* Rain */
+/* Rain: hard cyan streaks. */
 .atmosphere-rain span {
   width: 1px;
   height: 22px;
-  opacity: 0.25;
-  background: linear-gradient(
-    transparent, #a7b8e8
-  );
-  animation: interlude-rain
-    calc(var(--duration) / 8)
-    linear var(--delay) infinite;
+  opacity: .4;
+  background: linear-gradient(transparent, var(--volt));
+  animation: interlude-rain calc(var(--duration) / 8) linear var(--delay) infinite;
 }
 
 @keyframes interlude-rain {
-  from {
-    transform: translate3d(0, 0, 0) rotate(10deg);
-  }
-  to {
-    transform: translate3d(-70px, 110dvh, 0)
-      rotate(10deg);
-  }
+  from { transform: translate3d(0, 0, 0) rotate(10deg); }
+  to { transform: translate3d(-70px, 110dvh, 0) rotate(10deg); }
 }
 
-/* Stars */
+/* Stars: lime and magenta pixels that blink. */
 .atmosphere-stars span {
   top: var(--top);
-  border-radius: 50%;
-  background: #e4d1ff;
-  box-shadow: 0 0 10px #bda1f5;
-  animation: interlude-stars
-    var(--duration) ease-in-out
-    var(--delay) infinite;
+  background: var(--acid);
+  animation: interlude-stars var(--duration) steps(4, end) var(--delay) infinite;
+}
+
+.atmosphere-stars span:nth-child(3n) {
+  background: var(--hot);
 }
 
 @keyframes interlude-stars {
-  0%, 100% { opacity: 0.15; }
-  50% { opacity: 0.85; }
+  0%, 100% { opacity: .15; }
+  50% { opacity: .9; }
 }
 
-/* Accessibility */
-@media (prefers-reduced-motion: reduce) {
-  .room-atmosphere span {
-    animation: none;
-    top: var(--top);
-    opacity: 0.25;
-  }
-}
-
-
-/* Flower atmosphere */
+/* Flowers: printed glyphs in the acid inks. */
 .atmosphere-flowers span {
-    width: auto;
-    height: auto;
-    font-size: calc(var(--size) * 3);
-    color: #eab4d4;
-    opacity: 0.65;
-    text-shadow: 0 0 8px rgba(225, 175, 220, 0.2);
-    animation: interlude-flowers
-        calc(var(--duration) * 1.4)
-        linear var(--delay) infinite;
+  width: auto;
+  height: auto;
+  font-size: calc(var(--size) * 3);
+  line-height: 1;
+  color: var(--hot);
+  opacity: .7;
+  animation: interlude-flowers calc(var(--duration) * 1.4) linear var(--delay) infinite;
 }
 
 .atmosphere-flowers span:nth-child(3n) {
-    color: #c7a5ef;
+  color: var(--acid);
 }
 
 .atmosphere-flowers span:nth-child(3n + 1) {
-    color: #f5dce9;
+  color: var(--volt);
 }
 
 @keyframes interlude-flowers {
-    0% {
-        transform: translate3d(0, -20px, 0)
-            rotate(0deg);
-    }
-    33% {
-        transform: translate3d(35px, 35dvh, 0)
-            rotate(120deg);
-    }
-    66% {
-        transform: translate3d(-25px, 70dvh, 0)
-            rotate(240deg);
-    }
-    100% {
-        transform: translate3d(15px, 110dvh, 0)
-            rotate(360deg);
-    }
+  0% { transform: translate3d(0, -20px, 0) rotate(0deg); }
+  33% { transform: translate3d(35px, 35dvh, 0) rotate(120deg); }
+  66% { transform: translate3d(-25px, 70dvh, 0) rotate(240deg); }
+  100% { transform: translate3d(15px, 110dvh, 0) rotate(360deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .atmosphere-flowers span {
-        animation: none;
-        top: var(--top);
-        opacity: 0.25;
-    }
-}
-
-
-/* Extended atmosphere effects */
-
-/* Fireflies */
+/* Fireflies: round lime dots with a hard magenta offset instead of a glow. */
 .atmosphere-fireflies span {
-    top: var(--top);
-    border-radius: 50%;
-    background: #ffe8a3;
-    box-shadow: 0 0 12px 3px #e6bb6555;
-    animation: interlude-fireflies
-        var(--duration) ease-in-out
-        var(--delay) infinite;
+  top: var(--top);
+  border-radius: var(--radius-pill);
+  background: var(--acid);
+  box-shadow: 2px 2px 0 var(--hot);
+  animation: interlude-fireflies var(--duration) ease-in-out var(--delay) infinite;
 }
 
 @keyframes interlude-fireflies {
-    0%, 100% {
-        opacity: 0.2;
-        transform: translate3d(0, 0, 0);
-    }
-    50% {
-        opacity: 0.9;
-        transform: translate3d(30px, -40px, 0);
-    }
+  0%, 100% { opacity: .2; transform: translate3d(0, 0, 0); }
+  50% { opacity: .9; transform: translate3d(30px, -40px, 0); }
 }
 
-/* Bubbles */
+/* Bubbles: hairline rings with a melt fill, rising. */
 .atmosphere-bubbles span {
-    top: auto;
-    bottom: -40px;
-    width: calc(var(--size) * 5);
-    height: calc(var(--size) * 5);
-    border: 1px solid #dec9ff66;
-    border-radius: 50%;
-    background: radial-gradient(
-        circle at 30% 30%,
-        #ffffff55,
-        #bfa3f510 60%
-    );
-    animation: interlude-bubbles
-        var(--duration) linear
-        var(--delay) infinite;
+  top: auto;
+  bottom: -40px;
+  width: calc(var(--size) * 5);
+  height: calc(var(--size) * 5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--grad-melt);
+  opacity: .35;
+  animation: interlude-bubbles var(--duration) linear var(--delay) infinite;
 }
 
 @keyframes interlude-bubbles {
-    from {
-        transform: translate3d(0, 0, 0);
-        opacity: 0.7;
-    }
-    to {
-        transform: translate3d(30px, -110dvh, 0);
-        opacity: 0;
-    }
+  from { transform: translate3d(0, 0, 0); opacity: .5; }
+  to { transform: translate3d(30px, -110dvh, 0); opacity: 0; }
 }
 
-/* Lofi */
-.atmosphere-lofi {
-    background:
-        radial-gradient(
-            ellipse at 15% 20%,
-            #a76dc626,
-            transparent 60%
-        ),
-        radial-gradient(
-            ellipse at 90% 80%,
-            #e4a17a17,
-            transparent 55%
-        );
-}
-
+/* Lofi: a slow violet-cyan melt under a halftone screen, plus drizzle. */
 .atmosphere-lofi span {
-    width: 1px;
-    height: 26px;
-    opacity: 0.18;
-    background: linear-gradient(
-        transparent, #c5b1f5
-    );
-    animation: interlude-rain
-        calc(var(--duration) / 4)
-        linear var(--delay) infinite;
+  width: 1px;
+  height: 26px;
+  opacity: .25;
+  background: linear-gradient(transparent, var(--text-dim));
+  animation: interlude-rain calc(var(--duration) / 4) linear var(--delay) infinite;
 }
 
-/* Party */
+/* Party: hard-edged confetti in all four inks. */
 .atmosphere-party span {
-    width: 6px;
-    height: 10px;
-    border-radius: 2px;
-    background: #eab4d4;
-    animation: interlude-party
-        4.5s ease-out var(--party-delay) both;
+  width: 6px;
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--acid);
+  animation: interlude-party 4.5s ease-out var(--party-delay) both;
 }
 
 .atmosphere-party span:nth-child(4n) {
-    background: #c5a3ff;
+  background: var(--hot);
 }
 
 .atmosphere-party span:nth-child(4n + 1) {
-    background: #ffe39c;
+  background: var(--sun);
 }
 
 .atmosphere-party span:nth-child(4n + 2) {
-    background: #8cdac8;
+  background: var(--volt);
 }
 
 @keyframes interlude-party {
-    0% {
-        opacity: 0;
-        transform: translate3d(0, 0, 0)
-            rotate(0);
-    }
-    15% {
-        opacity: 0.9;
-    }
-    100% {
-        opacity: 0;
-        transform: translate3d(50px, 100dvh, 0)
-            rotate(720deg);
-    }
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0); }
+  15% { opacity: .95; }
+  100% { opacity: 0; transform: translate3d(50px, 100dvh, 0) rotate(720deg); }
 }
 
 /* Secret cat */
 .atmosphere-cat {
-    z-index: 2;
+  z-index: 2;
 }
 
 .atmosphere-cat .atmosphere-cat-walker {
-    top: auto;
-    bottom: 8px;
-    left: 100%;
-    width: auto;
-    height: auto;
-    font-size: 32px;
-    opacity: 0.95;
-    animation: interlude-cat 11s linear both;
+  top: auto;
+  bottom: 8px;
+  left: 100%;
+  width: auto;
+  height: auto;
+  font-size: 32px;
+  opacity: .95;
+  animation: interlude-cat 11s linear both;
 }
 
 @keyframes interlude-cat {
-    from {
-        transform: translateX(0);
-    }
-    to {
-        transform: translateX(-110vw);
-    }
+  from { transform: translateX(0); }
+  to { transform: translateX(-110vw); }
 }
 
-/* Respect reduced-motion preferences */
-@media (prefers-reduced-motion: reduce) {
-    .room-atmosphere span {
-        animation: none;
-        top: var(--top);
-        bottom: auto;
-        opacity: 0.25;
-    }
-
-    .atmosphere-cat .atmosphere-cat-walker {
-        animation: none;
-        top: auto;
-        bottom: 8px;
-        left: 10%;
-        opacity: 0.9;
-    }
-}
-
-
-/* New Year atmosphere */
-.atmosphere-newyear {
-    background:
-        radial-gradient(
-            ellipse at 15% 15%,
-            #f2c66d24,
-            transparent 55%
-        ),
-        radial-gradient(
-            ellipse at 85% 20%,
-            #b38aff30,
-            transparent 55%
-        ),
-        radial-gradient(
-            ellipse at 50% 90%,
-            #eab4d417,
-            transparent 60%
-        );
-}
-
-
-/* Real fireworks animation */
-
-.atmosphere-fireworks {
-    z-index: 1;
-    pointer-events: none;
-}
-
-.firework-burst {
-    position: absolute;
-    left: var(--x);
-    top: var(--y);
-    width: 0;
-    height: 0;
-    color: var(--firework-color);
-}
-
-.firework-rocket {
-    position: absolute;
-    width: 2px;
-    height: 38px;
-    border-radius: 50%;
-    background: linear-gradient(
-        to bottom, #fff8dc, currentColor, transparent
-    );
-    box-shadow: 0 -4px 10px currentColor;
-    opacity: 0;
-    animation: firework-launch
-        .7s ease-out var(--burst-delay) both;
-}
-
-@keyframes firework-launch {
-    0% {
-        opacity: 1;
-        transform: translateY(100dvh);
-    }
-    85% {
-        opacity: 1;
-    }
-    100% {
-        opacity: 0;
-        transform: translateY(0);
-    }
-}
-
-.firework-spark {
-    position: absolute;
-    width: 13px;
-    height: 2px;
-    border-radius: 50%;
-    background: linear-gradient(
-        to right, transparent, currentColor, #fff8e7
-    );
-    box-shadow: 0 0 7px currentColor;
-    opacity: 0;
-    animation: firework-explode
-        1.8s cubic-bezier(.1,.65,.3,1)
-        calc(var(--burst-delay) + .7s) both;
-}
-
-@keyframes firework-explode {
-    0% {
-        opacity: 0;
-        transform: translate(0, 0)
-            rotate(var(--angle)) scale(.15);
-    }
-    12% {
-        opacity: .9;
-    }
-    65% {
-        opacity: .55;
-    }
-    100% {
-        opacity: 0;
-        transform:
-            translate(var(--dx), calc(var(--dy) + 25px))
-            rotate(var(--angle)) scale(.5);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .firework-rocket {
-        display: none;
-    }
-
-    .firework-spark {
-        animation: none;
-        opacity: .3;
-        transform: translate(var(--dx), var(--dy))
-            rotate(var(--angle));
-    }
-}
-
-
-/* Continuous fireworks */
-
-@media (prefers-reduced-motion: no-preference) {
-    .firework-rocket {
-        animation: firework-launch-loop
-            7s ease-out var(--burst-delay) infinite;
-    }
-
-    .firework-spark {
-        animation: firework-explode-loop
-            7s cubic-bezier(.1,.65,.3,1)
-            calc(var(--burst-delay) + .7s) infinite;
-    }
-}
-
-@keyframes firework-launch-loop {
-    0% {
-        opacity: 1;
-        transform: translateY(100dvh);
-    }
-
-    8% {
-        opacity: 1;
-    }
-
-    10%, 100% {
-        opacity: 0;
-        transform: translateY(0);
-    }
-}
-
-@keyframes firework-explode-loop {
-    0% {
-        opacity: 0;
-        transform: translate(0, 0)
-            rotate(var(--angle)) scale(.15);
-    }
-
-    3% {
-        opacity: .9;
-    }
-
-    16% {
-        opacity: .55;
-    }
-
-    26%, 100% {
-        opacity: 0;
-        transform:
-            translate(var(--dx), calc(var(--dy) + 25px))
-            rotate(var(--angle)) scale(.5);
-    }
-}
-
-
-/* Santa sleigh atmosphere */
-
-.atmosphere-santa {
-    z-index: -1;
-    pointer-events: none;
-}
-
-.santa-sleigh {
-    position: absolute;
-    top: 12%;
-    left: 100%;
-    width: clamp(140px, 26vw, 280px);
-    height: auto;
-    color: #a18bb9;
-    opacity: 0;
-    filter: drop-shadow(0 0 8px #bba0e322);
-    animation: interlude-santa-flight
-        25s linear infinite;
-}
-
-@keyframes interlude-santa-flight {
-    0% {
-        opacity: 0;
-        transform: translate(0, 12px) rotate(-3deg);
-    }
-    5% {
-        opacity: 0.45;
-    }
-    18% {
-        transform:
-            translate(calc(-50vw - 50%), -12px)
-            rotate(2deg);
-    }
-    30% {
-        opacity: 0.45;
-    }
-    40%, 100% {
-        opacity: 0;
-        transform:
-            translate(calc(-100vw - 100%), 8px)
-            rotate(-2deg);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .santa-sleigh {
-        display: none;
-        animation: none;
-    }
-}
-
-
-/* Seamless atmosphere lighting */
-
-.atmosphere-newyear,
-.atmosphere-lofi {
-    background: none;
+/* Melt blobs (New Year and Lofi): the conic acid melt, masked to soft-edged
+   blobs and drifting. Masks give the soft edge, so no blur filter or glow. */
+.atmosphere-newyear::before,
+.atmosphere-lofi::before,
+.atmosphere-newyear::after,
+.atmosphere-lofi::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
 }
 
 .atmosphere-newyear::before,
 .atmosphere-lofi::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: -1;
-
-    -webkit-mask-image: linear-gradient(
-        to bottom,
-        transparent 0%,
-        black 18%,
-        black 82%,
-        transparent 100%
-    );
-
-    mask-image: linear-gradient(
-        to bottom,
-        transparent 0%,
-        black 18%,
-        black 82%,
-        transparent 100%
-    );
+  background: var(--grad-melt);
+  background-size: 160% 160%;
+  opacity: .16;
+  -webkit-mask-image:
+    radial-gradient(ellipse 38% 30% at 15% 18%, black 0%, transparent 100%),
+    radial-gradient(ellipse 34% 28% at 86% 78%, black 0%, transparent 100%);
+  mask-image:
+    radial-gradient(ellipse 38% 30% at 15% 18%, black 0%, transparent 100%),
+    radial-gradient(ellipse 34% 28% at 86% 78%, black 0%, transparent 100%);
+  animation: acid-drift 22s ease-in-out infinite alternate;
 }
 
 .atmosphere-newyear::before {
-    background:
-        radial-gradient(
-            ellipse at 15% 15%,
-            #f2c66d24,
-            transparent 55%
-        ),
-        radial-gradient(
-            ellipse at 85% 20%,
-            #b38aff30,
-            transparent 55%
-        ),
-        radial-gradient(
-            ellipse at 50% 90%,
-            #eab4d417,
-            transparent 60%
-        );
+  opacity: .2;
+  -webkit-mask-image:
+    radial-gradient(ellipse 36% 30% at 15% 15%, black 0%, transparent 100%),
+    radial-gradient(ellipse 36% 30% at 85% 20%, black 0%, transparent 100%),
+    radial-gradient(ellipse 44% 30% at 50% 92%, black 0%, transparent 100%);
+  mask-image:
+    radial-gradient(ellipse 36% 30% at 15% 15%, black 0%, transparent 100%),
+    radial-gradient(ellipse 36% 30% at 85% 20%, black 0%, transparent 100%),
+    radial-gradient(ellipse 44% 30% at 50% 92%, black 0%, transparent 100%);
 }
 
-.atmosphere-lofi::before {
-    background:
-        radial-gradient(
-            ellipse at 15% 20%,
-            #a76dc626,
-            transparent 60%
-        ),
-        radial-gradient(
-            ellipse at 90% 80%,
-            #e4a17a17,
-            transparent 55%
-        );
+/* Halftone screen over the melt, fading out top and bottom. */
+.atmosphere-newyear::after,
+.atmosphere-lofi::after {
+  opacity: .1;
+  background-image: radial-gradient(var(--text) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+}
+
+/* Fireworks: each burst prints in one ink. The colour set inline by the
+   component is replaced here with the token palette. */
+.atmosphere-fireworks {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.firework-burst {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 0;
+  height: 0;
+  color: var(--acid);
+}
+
+.firework-burst:nth-child(5n + 2) { color: var(--hot); }
+.firework-burst:nth-child(5n + 3) { color: var(--volt); }
+.firework-burst:nth-child(5n + 4) { color: var(--sun); }
+.firework-burst:nth-child(5n + 5) { color: var(--text); }
+
+.firework-rocket {
+  position: absolute;
+  width: 2px;
+  height: 38px;
+  background: linear-gradient(to bottom, var(--text), currentColor, transparent);
+  opacity: 0;
+  animation: firework-launch .7s ease-out var(--burst-delay) both;
+}
+
+@keyframes firework-launch {
+  0% { opacity: 1; transform: translateY(100dvh); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(0); }
+}
+
+.firework-spark {
+  position: absolute;
+  width: 13px;
+  height: 2px;
+  background: linear-gradient(to right, transparent, currentColor, var(--text));
+  opacity: 0;
+  animation: firework-explode 1.8s cubic-bezier(.1, .65, .3, 1) calc(var(--burst-delay) + .7s) both;
+}
+
+@keyframes firework-explode {
+  0% { opacity: 0; transform: translate(0, 0) rotate(var(--angle)) scale(.15); }
+  12% { opacity: .9; }
+  65% { opacity: .55; }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 25px)) rotate(var(--angle)) scale(.5);
+  }
+}
+
+/* Continuous fireworks */
+@media (prefers-reduced-motion: no-preference) {
+  .firework-rocket {
+    animation: firework-launch-loop 7s ease-out var(--burst-delay) infinite;
+  }
+
+  .firework-spark {
+    animation: firework-explode-loop 7s cubic-bezier(.1, .65, .3, 1) calc(var(--burst-delay) + .7s) infinite;
+  }
+}
+
+@keyframes firework-launch-loop {
+  0% { opacity: 1; transform: translateY(100dvh); }
+  8% { opacity: 1; }
+  10%, 100% { opacity: 0; transform: translateY(0); }
+}
+
+@keyframes firework-explode-loop {
+  0% { opacity: 0; transform: translate(0, 0) rotate(var(--angle)) scale(.15); }
+  3% { opacity: .9; }
+  16% { opacity: .55; }
+  26%, 100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 25px)) rotate(var(--angle)) scale(.5);
+  }
+}
+
+/* Santa sleigh: a flat silhouette, no glow. */
+.atmosphere-santa {
+  z-index: -1;
+  pointer-events: none;
+}
+
+.santa-sleigh {
+  position: absolute;
+  top: 12%;
+  left: 100%;
+  width: clamp(140px, 26vw, 280px);
+  height: auto;
+  color: var(--faint);
+  opacity: 0;
+  animation: interlude-santa-flight 25s linear infinite;
+}
+
+@keyframes interlude-santa-flight {
+  0% { opacity: 0; transform: translate(0, 12px) rotate(-3deg); }
+  5% { opacity: .5; }
+  18% { transform: translate(calc(-50vw - 50%), -12px) rotate(2deg); }
+  30% { opacity: .5; }
+  40%, 100% { opacity: 0; transform: translate(calc(-100vw - 100%), 8px) rotate(-2deg); }
+}
+
+/* Reduced motion: particles settle where they are, nothing travels. */
+@media (prefers-reduced-motion: reduce) {
+  .room-atmosphere span {
+    animation: none;
+    top: var(--top);
+    bottom: auto;
+    opacity: .25;
+  }
+
+  .atmosphere-cat .atmosphere-cat-walker {
+    animation: none;
+    top: auto;
+    bottom: 8px;
+    left: 10%;
+    opacity: .9;
+  }
+
+  .atmosphere-newyear::before,
+  .atmosphere-lofi::before {
+    animation: none;
+  }
+
+  .firework-rocket {
+    display: none;
+  }
+
+  .firework-spark {
+    animation: none;
+    opacity: .3;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--angle));
+  }
+
+  .santa-sleigh {
+    display: none;
+    animation: none;
+  }
 }
