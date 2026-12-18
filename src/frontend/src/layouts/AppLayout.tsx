@@ -67,13 +67,6 @@ function AppLayoutContent() {
       <aside className={`sidebar${mobileNavOpen ? ' sidebar-open' : ''}`}>
         <div className="sidebar-brand"><Brand /></div>
         <Navigation onNavigate={() => setMobileNavOpen(false)} />
-        <div className="sidebar-bottom">
-          <span className="sidebar-bottom-icon"><Icon name="headphones" /></span>
-          <div>
-            <strong>Better together.</strong>
-            <p>Find your next favourite sound.</p>
-          </div>
-        </div>
       </aside>
       <div className="workspace">
         <header className="topbar">
@@ -100,7 +93,7 @@ function AppLayoutContent() {
         <main id="main-content" className="main-content" tabIndex={-1}>
           <Outlet />
         </main>
-        <footer className="app-footer">Interlude <span aria-hidden="true">·</span> Built for listening together</footer>
+        <footer className="app-footer">Interlude <span aria-hidden="true">/</span> BLG 411E <span aria-hidden="true">/</span> Team Nova</footer>
         <PlayerBar />
         {/* Room audio carries on while you browse (WBS-11.2). */}
         <RoomListening />
