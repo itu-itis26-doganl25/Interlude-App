@@ -1,5 +1,6 @@
 // Owner: B (Lara Doğan). Playback controls (WBS-8.2).
 
+import type { CSSProperties } from 'react';
 import { Icon } from '../../components/Icon';
 import { AddToPlaylist } from '../playlists/AddToPlaylist';
 import { RoomPlayerControls } from '../rooms/RoomPlayerControls';
@@ -17,6 +18,12 @@ function formatTime(seconds: number): string {
     : 0;
 
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+/** How far a range input is filled, for the acid fill drawn in player.css. */
+function fill(value: number, max: number): CSSProperties {
+  const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  return { '--fill': `${share * 100}%` } as CSSProperties;
 }
 
 // Spotify-style cycle: off → repeat the queue → repeat this song → off.
@@ -167,6 +174,7 @@ export function PlayerControls() {
             max={duration || 1}
             step={0.1}
             value={Math.min(position, duration || 1)}
+            style={fill(position, duration)}
             disabled={
               duration <= 0 ||
               status === 'loading' ||
@@ -210,6 +218,7 @@ export function PlayerControls() {
           max={1}
           step={0.01}
           value={volume}
+          style={fill(muted ? 0 : volume, 1)}
           onChange={(event) =>
             player.setVolume(Number(event.target.value))
           }

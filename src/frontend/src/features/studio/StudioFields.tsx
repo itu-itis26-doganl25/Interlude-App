@@ -21,11 +21,20 @@ export function FilePicker({ label, kind, accept, file, hint, error, disabled, o
   onChange: (file: File | null) => void;
 }) {
   const [problem, setProblem] = useState('');
+  // Only for the look of the drop area while a file is dragged over it.
+  const [dragging, setDragging] = useState(false);
   const shown = problem || error;
 
   return (
     <div className="studio-file">
-      <label className={`playlist-button studio-file-button${disabled ? ' studio-file-disabled' : ''}`}>
+      <label
+        className={`playlist-button studio-file-button${disabled ? ' studio-file-disabled' : ''}${dragging ? ' studio-file-drag' : ''}`}
+        onDragOver={() => { if (!dragging) setDragging(true); }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={() => setDragging(false)}
+      >
         <Icon name="upload" width="16" height="16" />
         {file ? 'Change file' : 'Choose file'}
         <input

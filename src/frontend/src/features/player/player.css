@@ -1,4 +1,5 @@
-/* Music Player — WBS-8.2 */
+/* Music Player — WBS-8.2. Tokens from styles/global.css (ACID). The outer
+   .player-bar shell (gradient top border, panel ground) lives in global.css. */
 
 .player-controls {
   display: grid;
@@ -16,8 +17,27 @@
   min-width: 0;
 }
 
+/* Now-playing artwork: a square acid slab. */
+.player-controls .player-art {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius);
+}
+
 .player-track-info .player-message {
   min-width: 0;
+}
+
+.player-track-info strong {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.player-track-info .player-message span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
 }
 
 .player-track-info strong,
@@ -38,23 +58,31 @@
 .player-progress {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .player-transport-buttons {
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .player-control-button {
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
   background: transparent;
-  color: inherit;
-  padding: 7px 10px;
-  font: inherit;
-  font-size: 12px;
+  color: var(--text);
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .1em;
   cursor: pointer;
+}
+
+.player-control-button:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--ink-3);
 }
 
 .player-control-button:disabled {
@@ -72,21 +100,21 @@
   height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: #cfc7df;
+  color: var(--text-dim);
   cursor: pointer;
   transition: color .12s ease, background .12s ease;
 }
 
 .player-icon-button:hover:not(:disabled),
 .player-icon-button[aria-expanded="true"] {
-  color: #fff;
-  background: rgba(255, 255, 255, .08);
+  color: var(--text);
+  background: var(--ink-3);
 }
 
 .player-icon-button:focus-visible {
-  outline: 2px solid #c2a8ff;
+  outline: 2px solid var(--acid);
   outline-offset: 2px;
 }
 
@@ -95,10 +123,10 @@
   cursor: not-allowed;
 }
 
-/* Repeat on: accent colour and a dot underneath, as in most players. */
+/* Repeat on: acid colour and a dot underneath, as in most players. */
 .player-icon-button[aria-pressed="true"],
 .player-icon-button[aria-expanded="true"] {
-  color: #d0b5ff;
+  color: var(--acid);
 }
 
 .player-icon-button[aria-pressed="true"]::before {
@@ -108,15 +136,29 @@
   left: 50%;
   width: 4px;
   height: 4px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: currentColor;
   transform: translateX(-50%);
 }
 
+/* Play: the acid round button (base look from .round-button-play in global.css). */
 .player-controls .player-play-button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   margin: 0 4px;
+  background: var(--acid);
+  color: var(--on-acid);
+  box-shadow: var(--shadow-hard-hot);
+  transition: transform .1s, box-shadow .1s, background .1s;
+}
+
+.player-controls .player-play-button:hover:not(:disabled) {
+  background: var(--text);
+}
+
+.player-controls .player-play-button:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
 }
 
 .player-controls .player-play-button svg {
@@ -144,20 +186,104 @@
   display: none;
 }
 
+/* Time stamps in mono. */
 .player-progress {
-  color: #928ba9;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
 }
 
 .player-progress input,
 .player-extras input {
-  accent-color: #d0b5ff;
+  accent-color: var(--acid);
   min-width: 0;
 }
 
 .player-progress input {
   flex: 1;
   width: 100%;
+}
+
+/* Range inputs: a flat --ink-3 track, filled up to --fill (set inline by
+   PlayerControls). Seek fills with the acid gradient, volume with solid acid. */
+.player-progress input[type="range"],
+.player-extras input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.player-progress input[type="range"]:disabled,
+.player-extras input[type="range"]:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.player-progress input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius);
+  background: var(--grad-acid) 0 0 / var(--fill, 0%) 100% no-repeat, var(--ink-3);
+}
+
+.player-extras input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--acid), var(--acid)) 0 0 / var(--fill, 0%) 100% no-repeat, var(--ink-3);
+}
+
+.player-progress input[type="range"]::-webkit-slider-thumb,
+.player-extras input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--text);
+}
+
+.player-progress input[type="range"]::-moz-range-track,
+.player-extras input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius);
+  background: var(--ink-3);
+}
+
+.player-progress input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius);
+  background: var(--grad-acid);
+}
+
+.player-extras input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius);
+  background: var(--acid);
+}
+
+.player-progress input[type="range"]::-moz-range-thumb,
+.player-extras input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--text);
+}
+
+.player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
+.player-extras input[type="range"]:hover::-webkit-slider-thumb {
+  background: var(--acid);
+}
+
+.player-progress input[type="range"]:hover:not(:disabled)::-moz-range-thumb,
+.player-extras input[type="range"]:hover::-moz-range-thumb {
+  background: var(--acid);
 }
 
 .player-extras {
@@ -175,27 +301,27 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #f0aebe;
+  color: var(--danger);
   font-size: 13px;
 }
 
-/* Popups above the bar (queue, add to playlist). They are placed against the
-   bar itself, which is position: sticky. */
+/* Popups above the bar (queue, add to playlist): black panel, strong hairline,
+   square. They are placed against the bar itself, which is position: sticky. */
 .player-popup,
 .player-extras .playlist-panel {
   position: absolute;
   right: clamp(16px, 5.2vw, 72px);
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 12px);
   z-index: 30;
   width: min(380px, calc(100vw - 32px));
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: #1a1828;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--ink-0);
+  box-shadow: var(--shadow-pop);
 }
 
 .player-extras .playlist-panel {
-  padding: 18px;
+  padding: 20px;
 }
 
 .player-popup {
@@ -208,19 +334,25 @@
 .player-popup-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 12px 10px 18px;
-  border-bottom: 1px solid var(--border);
+  gap: 12px;
+  padding: 12px 12px 12px 20px;
+  border-bottom: 1px solid var(--line-strong);
 }
 
 .player-popup-header h2 {
   margin: 0;
   font-size: 15px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -.02em;
 }
 
 .player-popup-header span {
-  color: #928ba9;
-  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
 }
 
 .player-popup-header .player-icon-button {
@@ -230,15 +362,19 @@
 .player-queue-body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px 8px 12px;
+  padding: 0 0 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
 }
 
 .player-queue-body h3 {
-  margin: 10px 10px 6px;
-  color: #928ba9;
+  margin: 0;
+  padding: 16px 20px 8px;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 650;
-  letter-spacing: .06em;
+  font-weight: 500;
+  letter-spacing: .14em;
   text-transform: uppercase;
 }
 
@@ -246,29 +382,32 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--line);
 }
 
 .player-queue-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: 10px;
+  gap: 12px;
+  padding: 8px 12px 8px 20px;
+  border-bottom: 1px solid var(--line);
 }
 
 .player-queue-row:hover {
-  background: rgba(255, 255, 255, .05);
+  background: var(--ink-2);
 }
 
 .player-queue-art {
   flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  color: #928ba9;
-  background: #2c2441;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  color: var(--faint);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
 }
 
 .player-queue-art svg {
@@ -280,7 +419,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   font-size: 13px;
 }
@@ -293,19 +432,38 @@
 }
 
 .player-queue-text span {
-  color: #928ba9;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
 }
 
-.player-queue-row[aria-current="true"] strong,
+/* Now playing in the queue: left --grad-hot bar, acid artwork. */
+.player-queue-row[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--grad-hot);
+}
+
+.player-queue-row[aria-current="true"] strong {
+  color: var(--acid);
+}
+
 .player-queue-row[aria-current="true"] .player-queue-art {
-  color: #d0b5ff;
+  color: var(--on-acid);
+  background: var(--grad-acid);
+  border-color: transparent;
 }
 
 .player-queue-empty {
-  margin: 4px 10px 8px;
-  color: #928ba9;
-  font-size: 12px;
+  margin: 8px 20px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* The remove button is the last thing in a row inside a scrolling list:
@@ -328,6 +486,12 @@
 @media (max-width: 620px) {
   .player-controls {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .player-controls .player-art {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -343,17 +507,29 @@
   flex-direction: column;
   gap: 8px;
   margin-left: auto;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .player-resume > span {
-  color: #cfc7df;
+  color: var(--text-dim);
 }
 
 .player-resume-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Resume: the primary action is acid. */
+.player-resume .player-play-button {
+  border-color: var(--acid);
+  background: var(--acid);
+  color: var(--on-acid);
+}
+
+.player-resume .player-play-button:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--text);
 }
 
 @media (max-width: 620px) {
@@ -369,26 +545,49 @@
 
 /* Room mode: the bar follows the listening room (WBS-11.2) */
 .player-room-label {
-  color: #928ba9;
-  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .12em;
 }
 
 .player-room-mode progress {
   flex: 1;
   width: 100%;
-  height: 6px;
-  accent-color: #d0b5ff;
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink-3);
+  accent-color: var(--acid);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.player-room-mode progress::-webkit-progress-bar {
+  border-radius: var(--radius);
+  background: var(--ink-3);
+}
+
+.player-room-mode progress::-webkit-progress-value {
+  border-radius: var(--radius);
+  background: var(--grad-acid);
+}
+
+.player-room-mode progress::-moz-progress-bar {
+  border-radius: var(--radius);
+  background: var(--grad-acid);
 }
 
 /* Room mode away from the room page: back to the room, or leave it. */
 .player-room-link {
-  color: inherit;
+  color: var(--volt);
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 4px;
 }
 
 .player-room-link:hover {
-  color: #d0b5ff;
+  color: var(--acid);
 }
 
 .player-room-leave {
@@ -396,8 +595,8 @@
 }
 
 .player-room-error {
-  color: #ff9aa8;
-  font-size: 12px;
+  color: var(--danger);
+  font-size: 13px;
 }
 
 /* Icon-only playback controls */
@@ -420,11 +619,11 @@
 }
 
 .player-like-button.player-like-on {
-  color: #c2a8ff;
+  color: var(--hot);
 }
 
 .player-like-button.player-like-on svg {
-  fill: #c2a8ff;
+  fill: var(--hot);
 }
 
 /* A liked song is shown by the filled heart, not by the pressed-button dot. */
