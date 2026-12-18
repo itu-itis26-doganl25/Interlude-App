@@ -10,6 +10,7 @@ import { PlaylistCover } from '../playlists/PlaylistDialogs';
 import '../playlists/playlists.css';
 import { LIBRARY_PAGE_SIZE, libraryApi } from './api';
 import type { LibraryOverview, SavedAlbum, SavedPlaylist } from './api';
+import { publishLibraryPlaylists } from './sidebarLibrary';
 
 type Entry =
   | { kind: 'liked'; key: string; count: number }
@@ -158,7 +159,9 @@ export function LibraryGrid() {
     setMoreError('');
     libraryApi.overview()
       .then((result) => {
-        if (active) setOverview(result);
+        if (!active) return;
+        setOverview(result);
+        publishLibraryPlaylists(result.playlists.results);
       })
       .catch((err: unknown) => {
         if (active) setError(playlistErrorMessage(err));

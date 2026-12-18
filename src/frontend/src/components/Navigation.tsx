@@ -1,5 +1,6 @@
 // Owner: B (Lara Doğan). Shared navigation (WBS-1.5).
 
+import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useSession } from '../auth/SessionContext';
 import { SignOutButton } from '../features/auth/SignOutButton';
@@ -13,13 +14,13 @@ const primary: NavItem[] = [
   { to: paths.catalogue, label: 'Music catalogue', icon: 'music' },
   { to: paths.search, label: 'Search', icon: 'search' },
   { to: paths.rooms, label: 'Listening rooms', icon: 'rooms' },
-  { to: paths.friends, label: 'Friends', icon: 'headphones' },
-  { to: paths.playlists, label: 'My library', icon: 'disc' },
+  { to: paths.friends, label: 'Friends', icon: 'friends' },
+  { to: paths.playlists, label: 'My library', icon: 'library' },
 ];
 const personal: NavItem[] = [
   { to: paths.profile, label: 'My profile', icon: 'user' },
   { to: paths.settings, label: 'Settings', icon: 'settings' },
-  { to: paths.stats, label: 'Your stats', icon: 'play' },
+  { to: paths.stats, label: 'Your stats', icon: 'pulse' },
 ];
 const musician: NavItem[] = [
   { to: paths.studio, label: 'Studio', icon: 'upload' },
@@ -40,7 +41,7 @@ function NavGroup({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
   );
 }
 
-export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+export function Navigation({ onNavigate, children }: { onNavigate?: () => void; children?: ReactNode }) {
   const { session } = useSession();
   const extra = session.status === 'authenticated'
     ? (session.role === 'musician' ? musician : session.role === 'admin' ? admin : [])
@@ -51,6 +52,7 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
       <NavGroup items={primary} onNavigate={onNavigate} />
       <span className="nav-caption nav-caption-separated">YOUR SPACE</span>
       <NavGroup items={[...personal, ...extra]} onNavigate={onNavigate} />
+      {children}
       <SignOutButton />
     </nav>
   );
