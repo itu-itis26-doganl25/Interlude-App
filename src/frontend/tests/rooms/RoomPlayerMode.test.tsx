@@ -37,6 +37,7 @@ function player(overrides: Partial<PlayerContextValue> = {}): PlayerContextValue
     volume: 1,
     muted: false,
     error: '',
+    repeat: 'off',
     playTracks: vi.fn(),
     enqueue: vi.fn(),
     remove: vi.fn(),
@@ -47,6 +48,7 @@ function player(overrides: Partial<PlayerContextValue> = {}): PlayerContextValue
     seek: vi.fn(),
     setVolume: vi.fn(),
     toggleMute: vi.fn(),
+    setRepeat: vi.fn(),
     retry: vi.fn(),
     ...overrides,
   };

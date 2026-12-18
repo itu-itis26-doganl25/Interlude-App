@@ -5,7 +5,10 @@ import { AddToPlaylist } from '../playlists/AddToPlaylist';
 import { RoomPlayerControls } from '../rooms/RoomPlayerControls';
 import { useRoomPlayback } from '../rooms/roomPlayback';
 import { usePlayer } from './PlayerContext';
+import { PlayerLike } from './PlayerLike';
+import { PlayerQueue } from './PlayerQueue';
 import { ResumePlayback } from './ResumePlayback';
+import type { RepeatMode } from '../../lib/analytics/playbackRecovery';
 import './player.css';
 
 function formatTime(seconds: number): string {
@@ -15,6 +18,19 @@ function formatTime(seconds: number): string {
 
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 }
+
+// Spotify-style cycle: off → repeat the queue → repeat this song → off.
+const nextRepeat: Record<RepeatMode, RepeatMode> = {
+  off: 'all',
+  all: 'one',
+  one: 'off',
+};
+
+const repeatLabel: Record<RepeatMode, string> = {
+  off: 'Repeat queue',
+  all: 'Repeat this song',
+  one: 'Turn off repeat',
+};
 
 export function PlayerControls() {
   const player = usePlayer();
@@ -29,7 +45,13 @@ export function PlayerControls() {
     volume,
     muted,
     error,
+    repeat,
   } = player;
+
+  // With repeat on, Next and Previous go round the ends of the queue.
+  const wraps = repeat === 'all' && queue.tracks.length > 1;
+  const canGoBack = wraps || queue.index > 0;
+  const canGoForward = wraps || queue.index < queue.tracks.length - 1;
 
   if (room) return <RoomPlayerControls room={room} />;
 
@@ -69,6 +91,8 @@ export function PlayerControls() {
           <strong>{track.title}</strong>
           <span>{track.artist.username}</span>
         </div>
+
+        <PlayerLike key={track.id} track={track} />
       </div>
 
       <div className="player-transport">
@@ -77,21 +101,25 @@ export function PlayerControls() {
 
           <button
             type="button"
-            className="player-control-button player-transport-icon"
+            className="player-icon-button"
             aria-label="Previous track"
-            title="Previous track"
-            disabled={queue.index <= 0}
+            data-tooltip="Previous"
+            disabled={!canGoBack}
             onClick={player.previous}
           >
-            <Icon name="skip-previous" />
+            <Icon name="skip-previous" className="icon-filled" />
           </button>
 
           <button
             type="button"
-            className="player-control-button player-play-button player-transport-icon"
+            className="round-button round-button-play player-play-button"
             aria-label={status === 'playing' ? 'Pause' : 'Play'}
-            aria-busy={status === 'loading'}
-            title={status === 'loading' ? 'Loading...' : status === 'playing' ? 'Pause' : 'Play'}
+            data-tooltip={
+              status === 'loading'
+                ? 'Loading…'
+                : status === 'playing' ? 'Pause' : 'Play'
+            }
+            aria-busy={status === 'loading' || undefined}
             disabled={status === 'loading'}
             onClick={
               status === 'playing'
@@ -99,18 +127,32 @@ export function PlayerControls() {
                 : player.play
             }
           >
-            <Icon name={status === 'playing' ? 'pause' : status === 'loading' ? 'refresh' : 'play'} />
+            <Icon
+              name={status === 'playing' ? 'pause' : 'play'}
+              className="icon-filled"
+            />
           </button>
 
           <button
             type="button"
-            className="player-control-button player-transport-icon"
+            className="player-icon-button"
             aria-label="Next track"
-            title="Next track"
-            disabled={queue.index >= queue.tracks.length - 1}
+            data-tooltip="Next"
+            disabled={!canGoForward}
             onClick={player.next}
           >
-            <Icon name="skip-next" />
+            <Icon name="skip-next" className="icon-filled" />
+          </button>
+
+          <button
+            type="button"
+            className="player-icon-button player-repeat-button"
+            aria-label={repeatLabel[repeat]}
+            aria-pressed={repeat !== 'off'}
+            data-tooltip={repeatLabel[repeat]}
+            onClick={() => player.setRepeat(nextRepeat[repeat])}
+          >
+            <Icon name={repeat === 'one' ? 'repeat-one' : 'repeat'} />
           </button>
 
         </div>
@@ -141,13 +183,24 @@ export function PlayerControls() {
       </div>
 
       <div className="player-extras">
+        <PlayerQueue />
+
+        <AddToPlaylist
+          key={track.id}
+          songId={track.id}
+          className="player-icon-button"
+          icon={<Icon name="playlist-add" />}
+          tooltip="Add to playlist"
+        />
+
         <button
           type="button"
-          className="player-control-button"
+          className="player-icon-button"
           onClick={player.toggleMute}
           aria-label={muted ? 'Unmute' : 'Mute'}
+          data-tooltip={muted ? 'Unmute' : 'Mute'}
         >
-          {muted ? 'Unmute' : 'Mute'}
+          <Icon name={muted || volume === 0 ? 'volume-off' : 'volume'} />
         </button>
 
         <input
@@ -161,8 +214,6 @@ export function PlayerControls() {
             player.setVolume(Number(event.target.value))
           }
         />
-
-        <AddToPlaylist key={track.id} songId={track.id} />
       </div>
 
       {error && (
@@ -180,37 +231,6 @@ export function PlayerControls() {
           )}
         </div>
       )}
-
-      <details className="player-queue">
-        <summary>Queue ({queue.tracks.length})</summary>
-
-        <ol>
-          {queue.tracks.map((item, index) => (
-            <li
-              key={`${item.id}-${index}`}
-              aria-current={
-                index === queue.index ? 'true' : undefined
-              }
-            >
-              <span>
-                {item.title}
-                {index === queue.index && ' · Current track'}
-              </span>
-
-              {index !== queue.index && (
-                <button
-                  type="button"
-                  className="player-control-button"
-                  aria-label={`Remove queue item ${index + 1}`}
-                  onClick={() => player.remove(index)}
-                >
-                  Remove
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
-      </details>
 
     </div>
   );

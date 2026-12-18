@@ -24,13 +24,18 @@ export function currentTrack(
   return queue.tracks[queue.index] ?? null;
 }
 
+/** With `wrap` (repeat all), stepping past either end goes round to the other. */
 export function moveQueue(
   queue: PlaybackQueue,
   direction: -1 | 1,
+  wrap = false,
 ): PlaybackQueue {
-  const index = queue.index + direction;
+  const count = queue.tracks.length;
+  let index = queue.index + direction;
 
-  if (index < 0 || index >= queue.tracks.length) {
+  if (wrap && count > 1) index = (index + count) % count;
+
+  if (index < 0 || index >= count) {
     return queue;
   }
 

@@ -16,6 +16,10 @@ export type IconName =
   | 'pause'
   | 'skip-previous'
   | 'skip-next'
+  | 'repeat'
+  | 'repeat-one'
+  | 'volume'
+  | 'volume-off'
   | 'queue'
   | 'playlist-add'
   | 'bookmark'
@@ -45,6 +49,10 @@ const shapes: Record<IconName, ReactNode> = {
   pause: <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></>,
   'skip-previous': <><path d="M19 5v14L9 12z" /><path d="M5 5v14" /></>,
   'skip-next': <><path d="M5 5v14l10-7z" /><path d="M19 5v14" /></>,
+  repeat: <><path d="m17 2 4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="m7 22-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></>,
+  'repeat-one': <><path d="m17 2 4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="m7 22-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /><path d="M11 10h1v4" /></>,
+  volume: <><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></>,
+  'volume-off': <><path d="M11 5 6 9H3v6h3l5 4z" /><path d="m16 9 6 6m0-6-6 6" /></>,
   queue: <><path d="M4 6h12M4 11h12M4 16h7" /><path d="m15 14 5 3-5 3z" /></>,
   'playlist-add': <><path d="M4 6h11M4 11h11M4 16h7" /><path d="M18 13v7m-3.5-3.5h7" /></>,
   bookmark: <><path d="M6 3h12v18l-6-4-6 4z" /></>,

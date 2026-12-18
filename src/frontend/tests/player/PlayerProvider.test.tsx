@@ -590,13 +590,13 @@ describe('PlayerControls UI', () => {
   it('removes queue entries and updates transport controls', async () => {
     await openPlayer();
 
-    fireEvent.click(screen.getByText('Queue (2)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Queue (2)' }));
 
     fireEvent.click(screen.getByLabelText(
       'Remove queue item 2',
     ));
 
-    expect(screen.getByText('Queue (1)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Queue (1)' })).toBeInTheDocument();
 
     expect(screen.getByRole('button', {
       name: 'Next track',
@@ -765,7 +765,7 @@ describe('Catalogue track actions', () => {
       name: 'Add Second track to queue',
     }));
 
-    expect(screen.getByText('Queue (2)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Queue (2)' })).toBeInTheDocument();
     expect(resolveStream).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', {
@@ -870,10 +870,15 @@ describe('Resume playback UI', () => {
 
     expect(MockAudio.instances[0].currentTime).toBe(84);
 
-    expect(screen.getByText('Queue (2)'))
+    expect(screen.getByRole('button', { name: 'Queue (2)' }))
       .toBeInTheDocument();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // One batch request for the queue; the other request is the player's
+    // like heart looking up the current song.
+    expect(
+      (fetchMock.mock.calls as unknown[][]).filter(([url]) =>
+        String(url).includes('/stream-urls/')),
+    ).toHaveLength(1);
 
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/stream-urls/'),

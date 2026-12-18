@@ -14,6 +14,7 @@ import {
   saveResumePoint,
   clearResumePoint,
 } from '../../lib/analytics/playbackRecovery';
+import type { RepeatMode } from '../../lib/analytics/playbackRecovery';
 import type {
   EventQueue,
   ListeningEventType,
@@ -84,10 +85,14 @@ export function PlayerProvider({
   const [volume, setVolumeState] = useState(0.8);
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState('');
+  const [repeat, setRepeatState] = useState<RepeatMode>('off');
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const volumeRef = useRef(0.8);
   const mutedRef = useRef(false);
+  // Read when a song ends, inside the audio listeners.
+  const repeatRef = useRef<RepeatMode>('off');
+  const queueLengthRef = useRef(0);
 
   const recoveryRef = useRef<{
     track: PlayerTrack;
@@ -99,6 +104,10 @@ export function PlayerProvider({
   } | null>(null);
 
   const track = currentTrack(queue);
+
+  useEffect(() => {
+    queueLengthRef.current = queue.tracks.length;
+  }, [queue]);
 
   useEffect(() => {
     if (!analytics) return;
@@ -183,8 +192,6 @@ export function PlayerProvider({
     function onEnded() {
       if (!active) return;
 
-      setStatus('ended');
-
       if (recovery.started && !recovery.completed) {
         recovery.completed = true;
 
@@ -196,7 +203,25 @@ export function PlayerProvider({
         );
       }
 
-      setQueue((current) => moveQueue(current, 1));
+      const mode = repeatRef.current;
+
+      // Repeat one, or repeat all with a one-song queue: play it again.
+      if (
+        audio &&
+        (mode === 'one' ||
+          (mode === 'all' && queueLengthRef.current === 1))
+      ) {
+        recovery.position = 0;
+        recovery.started = false;
+        recovery.completed = false;
+        audio.currentTime = 0;
+        setPosition(0);
+        void audio.play().catch(() => onError());
+        return;
+      }
+
+      setStatus('ended');
+      setQueue((current) => moveQueue(current, 1, mode === 'all'));
     }
 
     function onError() {
@@ -334,7 +359,8 @@ export function PlayerProvider({
     if (
       status === 'ended' &&
       recovery.completed &&
-      queue.index === queue.tracks.length - 1
+      queue.index === queue.tracks.length - 1 &&
+      repeat === 'off'
     ) {
       clearResumePoint(userId);
       return;
@@ -354,10 +380,10 @@ export function PlayerProvider({
       queue: queue.tracks.map((item) => item.id),
       queue_index: queue.index,
       shuffle: false,
-      repeat: 'off',
+      repeat,
       autoplay: false,
     });
-  }, [userId, track, queue, status, savedPosition]);
+  }, [userId, track, queue, status, savedPosition, repeat]);
 
   function skipCurrent() {
     const recovery = recoveryRef.current;
@@ -476,7 +502,7 @@ export function PlayerProvider({
   }
 
   function next() {
-    const updated = moveQueue(queue, 1);
+    const updated = moveQueue(queue, 1, repeat === 'all');
 
     if (updated !== queue) {
       skipCurrent();
@@ -485,7 +511,7 @@ export function PlayerProvider({
   }
 
   function previous() {
-    const updated = moveQueue(queue, -1);
+    const updated = moveQueue(queue, -1, repeat === 'all');
 
     if (updated !== queue) {
       skipCurrent();
@@ -526,6 +552,11 @@ export function PlayerProvider({
     }
   }
 
+  function setRepeat(mode: RepeatMode) {
+    repeatRef.current = mode;
+    setRepeatState(mode);
+  }
+
   function toggleMute() {
     const nextMuted = !mutedRef.current;
 
@@ -549,6 +580,7 @@ export function PlayerProvider({
         volume,
         muted,
         error,
+        repeat,
         playTracks,
         enqueue,
         remove,
@@ -559,6 +591,7 @@ export function PlayerProvider({
         seek,
         setVolume,
         toggleMute,
+        setRepeat,
         retry,
       }}
     >
