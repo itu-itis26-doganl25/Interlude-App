@@ -41,7 +41,9 @@ export default defineConfig(({ mode }) => {
       dir: frontendTests,
       setupFiles: [fileURLToPath(new URL('./tests/setup.ts', import.meta.url))],
       include: ['**/*.{test,spec}.{ts,tsx}'],
-      css: true,
+      // Tests do not check styles. Loading the stylesheets makes jsdom apply every
+      // rule on each getByRole() call, which made tests time out once the CSS grew.
+      css: false,
       coverage: {
         provider: 'v8',
         include: ['src/**/*.{ts,tsx}'],
