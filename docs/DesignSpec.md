@@ -64,11 +64,8 @@ Reported 21–26 ms drift and chat target (<300 ms) need test setup, samples, me
 - **Internal components:** Web, mobile, backend, media server, TURN relay, PostgreSQL.
 - **External components:** Azure Blob Storage (UT-08), GitHub Actions (UT-07).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/a.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/a.png">
-  <img alt="System architecture" src="d/a.png">
-</picture>
+![System architecture](d/a.png#gh-light-mode-only)
+![System architecture](d/dark/a.png#gh-dark-mode-only)
 
 #### Internal Components
 
@@ -92,11 +89,8 @@ Reported 21–26 ms drift and chat target (<300 ms) need test setup, samples, me
 
 #### Deployment Architecture
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c.png">
-  <img alt="Azure deployment architecture" src="d/c.png">
-</picture>
+![Azure deployment architecture](d/c.png#gh-light-mode-only)
+![Azure deployment architecture](d/dark/c.png#gh-dark-mode-only)
 
 Container Apps hosts web/API; media/TURN use a VM for inbound UDP. ACR, managed identities, VNet and NSG support deployment. Verify resource inventory and release configuration.
 
@@ -116,11 +110,8 @@ Constraints: one backend replica without Redis, browser-dependent drift alignmen
 
 ### 2.2 Component (Package) Diagram
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/b.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/b.png">
-  <img alt="Component diagram" src="d/b.png">
-</picture>
+![Component diagram](d/b.png#gh-light-mode-only)
+![Component diagram](d/dark/b.png#gh-dark-mode-only)
 
 **Component diagram notes:** Django apps own rules and tables. Solid arrows show requests; dashed arrows show dependencies. All use CMP-03 for users; search crosses catalogue, rooms and profiles.
 
@@ -149,101 +140,71 @@ Views/consumers → serializers → services → models. Reads may skip services
 
 #### CMP-01 Web client
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c1.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c1.png">
-  <img alt="CMP-01 class diagram" src="d/c1.png">
-</picture>
+![CMP-01 class diagram](d/c1.png#gh-light-mode-only)
+![CMP-01 class diagram](d/dark/c1.png#gh-dark-mode-only)
 
 PlayerProvider persists across routes; EventQueue stores events locally. Web does not preload next URLs (FR-64).
 
 #### CMP-02 Mobile client
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c2.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c2.png">
-  <img alt="CMP-02 class diagram" src="d/c2.png">
-</picture>
+![CMP-02 class diagram](d/c2.png#gh-light-mode-only)
+![CMP-02 class diagram](d/dark/c2.png#gh-dark-mode-only)
 
 MVVM and Strategy select services; mobile prefetches URLs. WebRTC requires a development build.
 
 #### CMP-03 Accounts
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c3.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c3.png">
-  <img alt="CMP-03 class diagram" src="d/c3.png">
-</picture>
+![CMP-03 class diagram](d/c3.png#gh-light-mode-only)
+![CMP-03 class diagram](d/dark/c3.png#gh-dark-mode-only)
 
 HasRole enforces permissions; Argon2 hashes passwords.
 
 #### CMP-04 Profiles and social
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c4.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c4.png">
-  <img alt="CMP-04 class diagram" src="d/c4.png">
-</picture>
+![CMP-04 class diagram](d/c4.png#gh-light-mode-only)
+![CMP-04 class diagram](d/dark/c4.png#gh-dark-mode-only)
 
 Unique pairs and self-follow constraints; status only for consenting mutual friends.
 
 #### CMP-05 Catalogue and media
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c5.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c5.png">
-  <img alt="CMP-05 class diagram" src="d/c5.png">
-</picture>
+![CMP-05 class diagram](d/c5.png#gh-light-mode-only)
+![CMP-05 class diagram](d/dark/c5.png#gh-dark-mode-only)
 
 visible_to() centralizes visibility. Deactivation alone does not hide published songs. Album genres are absent.
 
 #### CMP-06 Playlists and library
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c6.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c6.png">
-  <img alt="CMP-06 class diagram" src="d/c6.png">
-</picture>
+![CMP-06 class diagram](d/c6.png#gh-light-mode-only)
+![CMP-06 class diagram](d/dark/c6.png#gh-dark-mode-only)
 
 Row locking protects playlist order during concurrent additions.
 
 #### CMP-07 Rooms and real time
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c7.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c7.png">
-  <img alt="CMP-07 class diagram" src="d/c7.png">
-</picture>
+![CMP-07 class diagram](d/c7.png#gh-light-mode-only)
+![CMP-07 class diagram](d/dark/c7.png#gh-dark-mode-only)
 
 JoinRequest, QueuedSong, RoomBan and RoomConnection are omitted from the figure. controls_music() allows hosts/co-hosts; events follow commit.
 
 #### CMP-08 Analytics and discovery
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c8.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c8.png">
-  <img alt="CMP-08 class diagram" src="d/c8.png">
-</picture>
+![CMP-08 class diagram](d/c8.png#gh-light-mode-only)
+![CMP-08 class diagram](d/dark/c8.png#gh-dark-mode-only)
 
 Unique (user, client_event_id) deduplicates retries; counted_play() applies the 30 s rule.
 
 #### CMP-09 Moderation
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c9.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c9.png">
-  <img alt="CMP-09 class diagram" src="d/c9.png">
-</picture>
+![CMP-09 class diagram](d/c9.png#gh-light-mode-only)
+![CMP-09 class diagram](d/dark/c9.png#gh-dark-mode-only)
 
 Report decisions lock open reports and run transactionally.
 
 #### CMP-10 Media server
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/c10.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/c10.png">
-  <img alt="CMP-10 class diagram" src="d/c10.png">
-</picture>
+![CMP-10 class diagram](d/c10.png#gh-light-mode-only)
+![CMP-10 class diagram](d/dark/c10.png#gh-dark-mode-only)
 
 Idle rooms close; shared delay is slowest peer need + 20 ms, capped at 500 ms.
 
@@ -294,11 +255,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u2.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u2.png">
-  <img alt="UC-02 sequence diagram" src="d/u2.png">
-</picture>
+![UC-02 sequence diagram](d/u2.png#gh-light-mode-only)
+![UC-02 sequence diagram](d/dark/u2.png#gh-dark-mode-only)
 
 **Main success flow:** Validate fields and password; store Argon2 hash.
 
@@ -319,11 +277,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u3.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u3.png">
-  <img alt="UC-03 sequence diagram" src="d/u3.png">
-</picture>
+![UC-03 sequence diagram](d/u3.png#gh-light-mode-only)
+![UC-03 sequence diagram](d/dark/u3.png#gh-dark-mode-only)
 
 **Main success flow:** Web HTTP-only session; mobile secure storage and JWT refresh.
 
@@ -344,11 +299,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u4.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u4.png">
-  <img alt="UC-04 sequence diagram" src="d/u4.png">
-</picture>
+![UC-04 sequence diagram](d/u4.png#gh-light-mode-only)
+![UC-04 sequence diagram](d/dark/u4.png#gh-dark-mode-only)
 
 **Main success flow:** Admin lists and updates users.
 
@@ -369,11 +321,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u5.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u5.png">
-  <img alt="UC-05 sequence diagram" src="d/u5.png">
-</picture>
+![UC-05 sequence diagram](d/u5.png#gh-light-mode-only)
+![UC-05 sequence diagram](d/dark/u5.png#gh-dark-mode-only)
 
 **Main success flow:** Own profile/privacy; password-confirmed deletion; files removed after commit.
 
@@ -394,11 +343,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u6.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u6.png">
-  <img alt="UC-06 sequence diagram" src="d/u6.png">
-</picture>
+![UC-06 sequence diagram](d/u6.png#gh-light-mode-only)
+![UC-06 sequence diagram](d/dark/u6.png#gh-dark-mode-only)
 
 **Main success flow:** Return visible releases, counts and displayed playlists.
 
@@ -419,11 +365,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u7.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u7.png">
-  <img alt="UC-07 sequence diagram" src="d/u7.png">
-</picture>
+![UC-07 sequence diagram](d/u7.png#gh-light-mode-only)
+![UC-07 sequence diagram](d/dark/u7.png#gh-dark-mode-only)
 
 **Main success flow:** Create drafts; enforce ownership, rights and album track uniqueness.
 
@@ -444,11 +387,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u8.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u8.png">
-  <img alt="UC-08 sequence diagram" src="d/u8.png">
-</picture>
+![UC-08 sequence diagram](d/u8.png#gh-light-mode-only)
+![UC-08 sequence diagram](d/dark/u8.png#gh-dark-mode-only)
 
 **Main success flow:** Validate audio (50 MB) and image (5 MB) type/content; store privately.
 
@@ -469,11 +409,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u9.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u9.png">
-  <img alt="UC-09 sequence diagram" src="d/u9.png">
-</picture>
+![UC-09 sequence diagram](d/u9.png#gh-light-mode-only)
+![UC-09 sequence diagram](d/dark/u9.png#gh-dark-mode-only)
 
 **Main success flow:** Rank matches; home lists history, trending and releases.
 
@@ -494,11 +431,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u10.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u10.png">
-  <img alt="UC-10 sequence diagram" src="d/u10.png">
-</picture>
+![UC-10 sequence diagram](d/u10.png#gh-light-mode-only)
+![UC-10 sequence diagram](d/dark/u10.png#gh-dark-mode-only)
 
 **Main success flow:** Signed URL (1 h), range requests, local resume and event queue.
 
@@ -519,11 +453,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u11.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u11.png">
-  <img alt="UC-11 sequence diagram" src="d/u11.png">
-</picture>
+![UC-11 sequence diagram](d/u11.png#gh-light-mode-only)
+![UC-11 sequence diagram](d/dark/u11.png#gh-dark-mode-only)
 
 **Main success flow:** Create room/host; private invite and optional join approval.
 
@@ -544,11 +475,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u12.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u12.png">
-  <img alt="UC-12 sequence diagram" src="d/u12.png">
-</picture>
+![UC-12 sequence diagram](d/u12.png#gh-light-mode-only)
+![UC-12 sequence diagram](d/dark/u12.png#gh-dark-mode-only)
 
 **Main success flow:** Lock room; check ban/invite/capacity (10); approve, snapshot, ICE and audio.
 
@@ -569,11 +497,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u13.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u13.png">
-  <img alt="UC-13 sequence diagram" src="d/u13.png">
-</picture>
+![UC-13 sequence diagram](d/u13.png#gh-light-mode-only)
+![UC-13 sequence diagram](d/dark/u13.png#gh-dark-mode-only)
 
 **Main success flow:** Validate/rate-limit chat; whispers reach only sender and recipient.
 
@@ -594,11 +519,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u14.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u14.png">
-  <img alt="UC-14 sequence diagram" src="d/u14.png">
-</picture>
+![UC-14 sequence diagram](d/u14.png#gh-light-mode-only)
+![UC-14 sequence diagram](d/dark/u14.png#gh-dark-mode-only)
 
 **Main success flow:** Backend controls media server; shared delay capped at 500 ms; same Opus stream.
 
@@ -619,11 +541,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u15.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u15.png">
-  <img alt="UC-15 sequence diagram" src="d/u15.png">
-</picture>
+![UC-15 sequence diagram](d/u15.png#gh-light-mode-only)
+![UC-15 sequence diagram](d/dark/u15.png#gh-dark-mode-only)
 
 **Main success flow:** Store locally, retry with unique ID; counted plays ≥30 s.
 
@@ -644,11 +563,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u16.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u16.png">
-  <img alt="UC-16 sequence diagram" src="d/u16.png">
-</picture>
+![UC-16 sequence diagram](d/u16.png#gh-light-mode-only)
+![UC-16 sequence diagram](d/dark/u16.png#gh-dark-mode-only)
 
 **Main success flow:** Aggregate own tracks by selected range; no listener IDs.
 
@@ -669,11 +585,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u17.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u17.png">
-  <img alt="UC-17 sequence diagram" src="d/u17.png">
-</picture>
+![UC-17 sequence diagram](d/u17.png#gh-light-mode-only)
+![UC-17 sequence diagram](d/dark/u17.png#gh-dark-mode-only)
 
 **Main success flow:** Services adapt API types; expo-audio player; offline outbox.
 
@@ -694,11 +607,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u20.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u20.png">
-  <img alt="UC-20 sequence diagram" src="d/u20.png">
-</picture>
+![UC-20 sequence diagram](d/u20.png#gh-light-mode-only)
+![UC-20 sequence diagram](d/dark/u20.png#gh-dark-mode-only)
 
 **Main success flow:** Mutual friends see allowed song/public-room status.
 
@@ -719,11 +629,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u21.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u21.png">
-  <img alt="UC-21 sequence diagram" src="d/u21.png">
-</picture>
+![UC-21 sequence diagram](d/u21.png#gh-light-mode-only)
+![UC-21 sequence diagram](d/dark/u21.png#gh-dark-mode-only)
 
 **Main success flow:** Lock additions; save tracks/albums and display settings.
 
@@ -744,11 +651,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u22.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u22.png">
-  <img alt="UC-22 sequence diagram" src="d/u22.png">
-</picture>
+![UC-22 sequence diagram](d/u22.png#gh-light-mode-only)
+![UC-22 sequence diagram](d/dark/u22.png#gh-dark-mode-only)
 
 **Main success flow:** Lock report; unpublish uploader songs, deactivate account, clear affected rooms.
 
@@ -769,11 +673,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u23.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u23.png">
-  <img alt="UC-23 sequence diagram" src="d/u23.png">
-</picture>
+![UC-23 sequence diagram](d/u23.png#gh-light-mode-only)
+![UC-23 sequence diagram](d/dark/u23.png#gh-dark-mode-only)
 
 **Main success flow:** Create/delete unique like; update count.
 
@@ -794,11 +695,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u24.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u24.png">
-  <img alt="UC-24 sequence diagram" src="d/u24.png">
-</picture>
+![UC-24 sequence diagram](d/u24.png#gh-light-mode-only)
+![UC-24 sequence diagram](d/dark/u24.png#gh-dark-mode-only)
 
 **Main success flow:** Request stored in chat; host/co-host decides and reorders.
 
@@ -819,11 +717,8 @@ Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in th
 
 **Sequence diagram:**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/u25.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/u25.png">
-  <img alt="UC-25 sequence diagram" src="d/u25.png">
-</picture>
+![UC-25 sequence diagram](d/u25.png#gh-light-mode-only)
+![UC-25 sequence diagram](d/dark/u25.png#gh-dark-mode-only)
 
 **Main success flow:** Kick/ban removes participant, closes peer, revokes media token.
 
@@ -835,21 +730,15 @@ External entities, processes and data stores are represented by rectangles, roun
 
 #### 3.3.1 Level 0 — Context Diagram
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/f0.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/f0.png">
-  <img alt="Level 0 context diagram" src="d/f0.png">
-</picture>
+![Level 0 context diagram](d/f0.png#gh-light-mode-only)
+![Level 0 context diagram](d/dark/f0.png#gh-dark-mode-only)
 
 **Diagram notes:** Listener exchanges credentials, catalogue, audio and room activity; musician uploads metadata/files and receives statistics; admin exchanges roles/reports; Blob supplies files/audio. The optional AI API is removed.
 
 #### 3.3.2 Level 1 — Main System Processes
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/f1.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/f1.png">
-  <img alt="Level 1 DFD" src="d/f1.png">
-</picture>
+![Level 1 DFD](d/f1.png#gh-light-mode-only)
+![Level 1 DFD](d/dark/f1.png#gh-dark-mode-only)
 
 | Process ID | Process name | Input data flows | Output data flows | Related data store(s) | Related FR / UC ID(s) |
 | --- | --- | --- | --- | --- | --- |
@@ -872,11 +761,8 @@ External entities, processes and data stores are represented by rectangles, roun
 | **Related functional requirement(s)** | FR-26–FR-34, 49–51, 57–62 |
 | **Reason for decomposition** | Concurrency, realtime delivery and separate media server |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="d/dark/f2.png">
-  <source media="(prefers-color-scheme: light)" srcset="d/f2.png">
-  <img alt="Level 2 DFD" src="d/f2.png">
-</picture>
+![Level 2 DFD](d/f2.png#gh-light-mode-only)
+![Level 2 DFD](d/dark/f2.png#gh-dark-mode-only)
 
 | Subprocess ID | Subprocess name | Input data | Output data | Purpose |
 | --- | --- | --- | --- | --- |
