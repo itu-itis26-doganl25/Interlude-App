@@ -78,7 +78,7 @@ export interface ListenerStats {
     song: { id: number; title: string; artist: Artist; cover: string | null };
     plays: number;
   }[];
-  top_artists: { artist: Artist; plays: number }[];
+  top_artists: { artist: Artist & { display_name: string }; plays: number }[];
   top_albums: {
     album: { id: number; title: string; artist: Artist; cover: string | null };
     plays: number;

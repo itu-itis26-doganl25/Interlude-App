@@ -1,92 +1,50 @@
-/* Owner: C (Sudenaz). Login and registration pages (WBS-2.2, UI-01).
-   GLASS: .auth-main (global.css) is already the frosted card in front of the sphere,
-   so the form sits straight inside it with no card of its own. */
+/* Owner: C (Sudenaz). Login and registration pages (WBS-2.2, UI-01). */
 
-.auth-card { width: 100%; max-width: 440px; margin: 0 auto; padding: 0; border: 0; background: none; }
-.auth-card h1 {
-  margin: 32px 0 10px; font-size: clamp(30px, 3.6vw, 42px); line-height: 1.05; font-weight: 500;
-  letter-spacing: -.045em;
+.auth-card {
+  max-width: 420px; margin: 0 auto; padding: clamp(24px, 4vw, 38px);
+  border: 1px solid var(--border); border-radius: 22px;
+  background: linear-gradient(120deg, #1d1a2c, #141420);
 }
-.auth-lede { margin: 0 0 28px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.auth-card h1 { margin: 24px 0 6px; font-size: 26px; letter-spacing: -.03em; }
+.auth-lede { margin: 0 0 22px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 
-/* Tabs: a pill segmented control; the current one is a white pill with dark text. */
-.auth-tabs {
-  display: flex; gap: 4px; padding: 4px;
-  background: rgba(255, 255, 255, .04); border: 1px solid var(--glass-border); border-radius: var(--radius-pill);
-  box-shadow: var(--glass-shine);
-}
-.auth-tab {
-  flex: 1; padding: 10px 12px; text-align: center; color: var(--muted); border-radius: var(--radius-pill);
-  font-size: 14px; font-weight: 500; letter-spacing: 0;
-  transition: background .15s, color .15s;
-}
-.auth-tab:hover { color: var(--text); background: var(--ink-2); }
-.auth-tab.active, .auth-tab.active:hover {
-  background: var(--acid); color: var(--on-acid); box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
-}
+.auth-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #0f0e19; }
+.auth-tab { flex: 1; padding: 9px; border-radius: 9px; text-align: center; font-size: 12px; font-weight: 720; color: var(--muted); }
+.auth-tab.active { background: #342949; color: #f4f2fc; }
 
-.auth-form { display: flex; flex-direction: column; gap: 18px; }
-.auth-field { display: flex; flex-direction: column; gap: 8px; }
-.auth-field label { color: var(--text-dim); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
+.auth-field { display: flex; flex-direction: column; gap: 6px; }
+.auth-field label { font-size: 13px; font-weight: 500; color: var(--text-dim); letter-spacing: 0; }
 .auth-field input {
-  height: 48px; padding: 0 16px; border: 1px solid var(--glass-border); border-radius: var(--radius);
-  background: var(--ink-2); color: var(--text); font-size: 15px; transition: border-color .15s, background .15s;
+  padding: 12px 14px; border: 1px solid var(--glass-border); border-radius: 12px;
+  background: var(--ink-2); color: inherit;
 }
-.auth-field input::placeholder { color: var(--faint); }
-.auth-field input:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); outline: none; }
-.auth-field input[aria-invalid='true'] { border-color: color-mix(in srgb, var(--danger) 70%, transparent); }
-.auth-field input[aria-invalid='true']:focus { border-color: var(--danger); }
-.auth-field-error { margin: 0; padding-left: 4px; color: var(--danger); font-size: 13px; line-height: 1.5; }
+.auth-field input:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); }
+.auth-field input[aria-invalid='true'] { border-color: #f2afbe; }
+.auth-field-error { margin: 0; font-size: 11px; color: #f2afbe; }
 
-/* Banners: a soft tinted box; the text colour carries the state. */
-.auth-banner {
-  margin: 0 0 20px; padding: 12px 16px; border: 1px solid; border-radius: var(--radius);
-  font-size: 14px; line-height: 1.5;
-}
-.auth-banner-error {
-  color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-}
-.auth-banner-success {
-  color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent);
-  background: color-mix(in srgb, var(--ok) 10%, transparent);
-}
+.auth-banner { margin: 0 0 16px; padding: 11px 14px; border-radius: 10px; font-size: 12px; }
+.auth-banner-error { background: #3a2230; color: #f8c7d1; }
+.auth-banner-success { background: #1f3433; color: #b6e6dd; }
 
-.auth-form .button { width: 100%; min-height: 52px; margin-top: 8px; border: 0; font-size: 15px; }
+.auth-form .button { width: 100%; margin-top: 4px; border: 0; }
 .auth-form .button:disabled { opacity: .6; cursor: progress; }
 
-/* Role choices: glass option cards; the chosen one gets a brighter edge and a soft glow. */
 .auth-roles { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
-.auth-roles legend { margin-bottom: 8px; padding: 0; color: var(--text-dim); font-size: 13px; font-weight: 500; }
+.auth-roles legend { margin-bottom: 8px; padding: 0; font-size: 12px; font-weight: 650; color: #d8d0ea; }
 .auth-role {
-  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; cursor: pointer;
-  border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--glass);
-  transition: border-color .15s, background .15s, box-shadow .15s;
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; cursor: pointer;
+  border: 1px solid #3a3352; border-radius: 10px; background: #100f1b;
 }
-.auth-role:hover { background: var(--ink-2); }
-.auth-role:has(input:checked) {
-  border-color: rgba(255, 255, 255, .5); background: var(--ink-3);
-  box-shadow: var(--glass-shine), 0 0 0 1px rgba(255, 255, 255, .08), 0 8px 30px rgba(154, 168, 255, .22);
-}
-.auth-role input { margin-top: 3px; accent-color: var(--acid); }
-.auth-role span { display: flex; flex-direction: column; gap: 4px; }
-.auth-role strong { font-family: var(--font-display); font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
-.auth-role small { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.auth-role:has(input:checked) { border-color: var(--accent); background: #1d1730; }
+.auth-role input { margin-top: 3px; accent-color: var(--accent); }
+.auth-role span { display: flex; flex-direction: column; gap: 2px; }
+.auth-role strong { font-size: 13px; }
+.auth-role small { color: var(--muted); font-size: 11px; }
 
-/* Sidebar account block: a small glass row with a quiet sign-out pill. */
-.nav-account {
-  margin: 12px 10px 0; padding: 10px; display: flex; flex-direction: column; gap: 8px;
-  background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: var(--glass-shine);
-}
-.nav-account-name {
-  margin: 0; padding: 0 4px; color: var(--muted); font-size: 12px; letter-spacing: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.nav-account-name strong { color: var(--text); font-weight: 550; }
-.nav-sign-out.nav-item {
-  width: 100%; min-height: 34px; padding: 6px 12px; gap: 8px; text-align: left; font-size: 13px;
-  border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .04); color: var(--text-dim);
-}
-.nav-sign-out.nav-item:hover:not(:disabled) { border-color: rgba(255, 255, 255, .45); background: var(--ink-2); color: var(--text); }
-.nav-sign-out svg { width: 16px; height: 16px; transform: rotate(180deg); }
+.nav-account { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.nav-account-name { margin: 0; padding: 6px 13px 0; color: #797589; font-size: 11px; }
+.nav-account-name strong { color: #d9caff; font-weight: 680; }
+.nav-sign-out { width: 100%; border: 0; background: none; text-align: left; }
+.nav-sign-out svg { transform: rotate(180deg); }
 .nav-sign-out:disabled { opacity: .6; cursor: progress; }

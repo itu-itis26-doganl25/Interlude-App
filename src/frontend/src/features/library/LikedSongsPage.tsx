@@ -68,7 +68,6 @@ export function LikedSongsPage() {
       <Link to={paths.playlists}>Back to my library</Link>
 
       <header className="playlist-header">
-        <span className="playlist-eyebrow">YOUR LIBRARY</span>
         <h1>Liked songs</h1>
         <p>Private · only you can see it</p>
         {data && <p>{count} {count === 1 ? 'song' : 'songs'}</p>}

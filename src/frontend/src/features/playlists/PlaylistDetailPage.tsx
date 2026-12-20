@@ -180,7 +180,6 @@ function PlaylistDetails({ id }: { id: number }) {
       <header className="playlist-header playlist-header-with-cover">
         <PlaylistCover src={playlist.cover_url} className="playlist-header-cover" />
         <div className="playlist-header-text">
-        <span className="playlist-eyebrow">YOUR LIBRARY</span>
         <h1>{playlist.name}</h1>
         {playlist.description && (
           <p className="playlist-description">{playlist.description}</p>

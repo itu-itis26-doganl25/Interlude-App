@@ -6,8 +6,6 @@ import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
 import { PlayerBar } from '../components/PlayerBar';
-import { SidebarLibrary } from '../components/SidebarLibrary';
-import { AmbientBackdrop } from '../features/player/AmbientBackdrop';
 import { useSearchBox } from '../features/catalogue/useSearchBox';
 
 import { useSession } from '../auth/SessionContext';
@@ -57,7 +55,6 @@ function AppLayoutContent() {
 
   return (
     <div className="app-shell">
-      <AmbientBackdrop />
       <a className="skip-link" href="#main-content">Skip to content</a>
       {mobileNavOpen && (
         <button
@@ -69,10 +66,14 @@ function AppLayoutContent() {
       )}
       <aside className={`sidebar${mobileNavOpen ? ' sidebar-open' : ''}`}>
         <div className="sidebar-brand"><Brand /></div>
-        <Navigation onNavigate={() => setMobileNavOpen(false)}>
-          <SidebarLibrary onNavigate={() => setMobileNavOpen(false)} />
-        </Navigation>
-        <p className="sidebar-credit">Interlude · BLG 411E · Team Nova</p>
+        <Navigation onNavigate={() => setMobileNavOpen(false)} />
+        <div className="sidebar-bottom">
+          <span className="sidebar-bottom-icon"><Icon name="headphones" /></span>
+          <div>
+            <strong>Better together.</strong>
+            <p>Find your next favourite sound.</p>
+          </div>
+        </div>
       </aside>
       <div className="workspace">
         <header className="topbar">
@@ -99,6 +100,7 @@ function AppLayoutContent() {
         <main id="main-content" className="main-content" tabIndex={-1}>
           <Outlet />
         </main>
+        <footer className="app-footer">Interlude <span aria-hidden="true">·</span> Built for listening together</footer>
         <PlayerBar />
         {/* Room audio carries on while you browse (WBS-11.2). */}
         <RoomListening />

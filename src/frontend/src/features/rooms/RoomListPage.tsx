@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { RoomTiles } from './RoomTile';
 import { Icon } from '../../components/Icon';
+import { RoomTiles } from './RoomTile';
 import { roomsApi } from './api';
 import { CreateRoomDialog } from './CreateRoomDialog';
 import type { RoomListResponse } from './api';
@@ -72,7 +72,7 @@ export function RoomListPage() {
 
           <h1 className="page-heading">Listening rooms</h1>
           <p className="page-lede">
-            Join a room to hear the host's queue in sync, with the chat running beside it.
+            Find a shared space to listen and connect through music.
           </p>
         </div>
 
@@ -93,6 +93,7 @@ export function RoomListPage() {
       <section aria-labelledby="active-rooms-title">
         <div className="section-heading">
           <div>
+            <span className="section-overline">LISTEN TOGETHER</span>
             <h2 id="active-rooms-title">Active rooms</h2>
           </div>
 

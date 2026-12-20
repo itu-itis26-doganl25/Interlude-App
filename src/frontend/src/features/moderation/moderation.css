@@ -1,91 +1,55 @@
 /* Copyright reports (WBS-3.3): the report form and the admin report list. */
 
-/* The form is one glass panel. */
-.report-form {
-  display: flex; flex-direction: column; gap: 20px; max-width: 620px;
-  padding: clamp(20px, 3vw, 32px); border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
-  background: var(--glass); box-shadow: var(--glass-shine);
-  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+.report-form { display: flex; flex-direction: column; gap: 18px; max-width: 620px; }
+.report-form .auth-field label {
+  color: var(--text-dim); font-size: 13px; font-weight: 500; letter-spacing: 0;
 }
-.report-form .auth-field label { color: var(--text-dim); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .report-form select,
 .report-form textarea {
-  min-width: 0; padding: 10px 14px; border-radius: var(--radius);
-  border: 1px solid var(--glass-border); background: var(--ink-2); color: var(--text); font: inherit; font-size: 14px;
-  transition: border-color .15s, background .15s;
+  min-width: 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--glass-border); background: var(--ink-2); color: var(--text); font: inherit; font-size: 13px;
 }
-.report-form select { height: 44px; }
-.report-form select option { background: #16161e; color: var(--text); }
+.report-form select { height: 42px; }
 .report-form textarea { line-height: 1.6; resize: vertical; }
 .report-form select:focus,
-.report-form textarea:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); box-shadow: none; outline: none; }
-.report-form [aria-invalid='true'] { border-color: color-mix(in srgb, var(--danger) 70%, transparent); }
-.report-count { align-self: flex-end; color: var(--muted); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
-.report-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.report-form textarea:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); outline: none; }
+.report-form [aria-invalid='true'] { border-color: #f2afbe; }
+.report-count { align-self: flex-end; color: var(--muted); font-size: 11px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* Sent: a glass panel lit by a soft green glow. */
-.report-sent {
-  max-width: 620px; padding: clamp(22px, 3vw, 32px);
-  border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--glass-border)); border-radius: var(--radius-lg);
-  background: radial-gradient(80% 140% at 0% 0%, color-mix(in srgb, var(--ok) 18%, transparent), transparent 60%), var(--glass);
-  box-shadow: var(--glass-shine);
-  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-}
-.report-sent h2 { margin: 0 0 8px; font-size: 22px; font-weight: 500; letter-spacing: -.03em; text-transform: none; }
-.report-sent p { margin: 0 0 20px; color: var(--text-dim); font-size: 14px; line-height: 1.7; }
+.report-sent { max-width: 620px; padding: 22px; border: 1px solid var(--border); border-radius: 14px; }
+.report-sent h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -.02em; }
+.report-sent p { margin: 0 0 18px; color: #aaa5bd; font-size: 14px; line-height: 1.7; }
 
-/* Status tabs: a pill segmented control; the current one is a white pill. */
-.report-tabs {
-  display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 24px; padding: 4px;
-  border: 1px solid var(--glass-border); border-radius: var(--radius-pill);
-  background: var(--glass); box-shadow: var(--glass-shine);
-  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-}
+.report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
 .report-tab {
-  padding: 8px 16px; border-radius: var(--radius-pill); border: 0;
-  background: transparent; color: var(--muted); cursor: pointer;
-  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; transition: background .15s, color .15s;
+  padding: 8px 16px; border-radius: 999px; border: 1px solid #837098;
+  background: transparent; color: #ede5f8; font-size: 12px; font-weight: 700; cursor: pointer;
 }
-.report-tab:hover { background: var(--ink-2); color: var(--text); }
-.report-tab[aria-pressed='true'] { background: var(--acid); color: var(--on-acid); }
+.report-tab:hover { background: rgba(255, 255, 255, .08); }
+.report-tab[aria-pressed='true'] { border-color: #c2a8ff; background: #c2a8ff; color: #24163a; }
 
-/* Reports: one glass panel, rows split by hairlines. */
-.report-list {
-  list-style: none; margin: 0; padding: 8px;
-  border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
-  background: var(--glass); box-shadow: var(--glass-shine);
-  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-}
+.report-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 .report-item {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
-  padding: 16px 14px; border-bottom: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 16px 8px; border-bottom: 1px solid var(--border);
 }
-.report-item:last-child { border-bottom: 0; }
-.report-item-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.report-item-title { margin: 0; font-size: 15px; }
-.report-item-title strong { font-weight: 550; }
+.report-item-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.report-item-title { margin: 0; font-size: 14px; }
 .report-item-title a,
-.report-item-meta a { color: var(--text); font-weight: 500; }
+.report-item-meta a { color: #f1ebff; font-weight: 650; }
 .report-item-title a:hover,
-.report-item-meta a:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
-.report-item-meta {
-  margin: 0; color: var(--muted); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; font-variant-numeric: tabular-nums;
-}
-/* The reporter's words: a soft warm-tinted quote box. */
+.report-item-meta a:hover { color: #d9caff; text-decoration: underline; }
+.report-item-meta { margin: 0; color: var(--muted); font-size: 12px; }
 .report-item-description {
-  margin: 4px 0 0; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--sun) 25%, transparent); border-radius: var(--radius);
-  background: color-mix(in srgb, var(--sun) 7%, transparent); color: var(--text-dim); font-size: 14px; line-height: 1.6;
+  margin: 4px 0 0; padding: 10px 12px; border-left: 3px solid #5a4a7a; border-radius: 4px;
+  background: rgba(255, 255, 255, .03); color: #ddd6ee; font-size: 13px; line-height: 1.6;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .report-item-actions { display: flex; flex: none; gap: 8px; }
-.report-danger {
-  border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
-  background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--danger);
-}
-.report-danger:hover { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
+.report-danger { background: #f2afbe; color: #3a1622; }
+.report-danger:hover { background: #f8c7d1; }
 
 @media (max-width: 640px) {
   .report-item { flex-direction: column; }
-  .report-item-actions { flex-wrap: wrap; }
-  .report-tabs { border-radius: var(--radius); }
 }

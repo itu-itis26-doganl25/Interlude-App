@@ -12,6 +12,7 @@ import { PlayerQueue } from './PlayerQueue';
 import { ResumePlayback } from './ResumePlayback';
 import type { RepeatMode } from '../../lib/analytics/playbackRecovery';
 import './player.css';
+import { coverPlaceholderClass } from '../rooms/gradientCut';
 
 function formatTime(seconds: number): string {
   const safe = Number.isFinite(seconds)
@@ -88,7 +89,7 @@ export function PlayerControls() {
     <div className="player-controls">
 
       <div className="player-track-info">
-        <span className="player-art" aria-hidden="true">
+        <span className={`player-art${track.cover ? '' : ` ${coverPlaceholderClass(track.id)}`}`} aria-hidden="true">
           {track.cover
             ? <img key={track.cover} src={track.cover} alt="" onError={(event) => event.currentTarget.remove()} />
             : <Icon name="disc" />}

@@ -68,7 +68,7 @@ function Album({ album }: { album: AlbumDetail }) {
   return (
     <section className="page-container cat-page" aria-label={album.title}>
       <div className="cat-hero">
-        <Cover src={album.cover} alt={`Cover of ${album.title}`} icon="disc" size="xl" />
+        <Cover src={album.cover} seed={album.id} alt={`Cover of ${album.title}`} icon="disc" size="xl" />
         <div className="cat-hero-main">
           <h1 className="page-heading cat-hero-title">{album.title}</h1>
           <p className="cat-hero-meta">

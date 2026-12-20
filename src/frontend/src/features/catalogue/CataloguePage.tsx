@@ -1,17 +1,16 @@
 // Owner: A (Şevval). Catalogue browse page (WBS-7.2, FR-17, FR-18).
-// Every filter lives in the URL (?view=albums&genre=jazz) so Back,
+// Every filter lives in the URL (?view=albums&genre=jazz&page=2) so Back,
 // reload and shared links keep the same view.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { catalogueApi } from './api';
+import { catalogueApi, PAGE_SIZE } from './api';
 import type { AlbumOrdering, SongOrdering } from './api';
 import {
-  AlbumCard, EmptyState, ErrorState, LoadMore, LoadingState, SongGrid, SongTile,
+  AlbumCard, EmptyState, ErrorState, LoadingState, Pager, SongList, SongRow,
 } from './shared';
 import { useLoad } from './useLoad';
-import { useMorePages } from './useMorePages';
 import './catalogue.css';
 
 type View = 'songs' | 'albums';
@@ -30,6 +29,11 @@ const ALBUM_SORTS: { value: AlbumOrdering; label: string }[] = [
   { value: 'title', label: 'Title A–Z' },
 ];
 
+function pageNumber(raw: string | null): number {
+  const page = Number(raw);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
 function pickSort<T extends string>(raw: string | null, options: { value: T }[]): T {
   return options.find((option) => option.value === raw)?.value ?? options[0].value;
 }
@@ -39,16 +43,17 @@ export function CataloguePage() {
   const view: View = params.get('view') === 'albums' ? 'albums' : 'songs';
   const filter = params.get('filter') ?? '';
   const genre = params.get('genre') ?? '';
+  const page = pageNumber(params.get('page'));
 
-  /** Changes some parameters; the list starts again from the top. */
-  function update(changes: Record<string, string>) {
+  /** Changes some parameters; anything that changes the results goes back to page 1. */
+  function update(changes: Record<string, string>, keepPage = false) {
     // Built from the latest URL, so a delayed filter update can't undo a newer change.
     setParams((current) => {
       const next = new URLSearchParams(current);
       for (const [key, value] of Object.entries(changes)) {
         if (value) next.set(key, value); else next.delete(key);
       }
-      next.delete('page'); // left over from links made before endless scrolling
+      if (!keepPage) next.delete('page');
       return next;
     });
   }
@@ -56,7 +61,7 @@ export function CataloguePage() {
   return (
     <section className="page-container cat-page" aria-label="Music catalogue">
       <h1 className="page-heading">Music catalogue</h1>
-      <p className="page-lede">Every song and album on Interlude, newest first. Dig through the crates.</p>
+      <p className="page-lede">Browse music from independent artists.</p>
 
       <div className="cat-tabs" role="tablist" aria-label="Catalogue view">
         {(['songs', 'albums'] as const).map((tab) => (
@@ -79,9 +84,11 @@ export function CataloguePage() {
 
       {view === 'songs'
         ? <SongResults filter={filter} genre={genre}
-            sort={pickSort(params.get('sort'), SONG_SORTS)} />
+            sort={pickSort(params.get('sort'), SONG_SORTS)} page={page}
+            onPage={(n) => update({ page: n > 1 ? String(n) : '' }, true)} />
         : <AlbumResults filter={filter}
-            sort={pickSort(params.get('sort'), ALBUM_SORTS)} />}
+            sort={pickSort(params.get('sort'), ALBUM_SORTS)} page={page}
+            onPage={(n) => update({ page: n > 1 ? String(n) : '' }, true)} />}
     </section>
   );
 }
@@ -149,59 +156,62 @@ function FilterBar({ view, filter, genre, sort, onChange }: {
   );
 }
 
-/** Songs, newest first by default, loading more as you scroll (no pages). */
-function SongResults({ filter, genre, sort }: { filter: string; genre: string; sort: SongOrdering }) {
+const totalPages = (count: number) => Math.max(1, Math.ceil(count / PAGE_SIZE));
+
+function SongResults({ filter, genre, sort, page, onPage }: {
+  filter: string; genre: string; sort: SongOrdering; page: number; onPage: (page: number) => void;
+}) {
   const [state, retry] = useLoad(
-    () => catalogueApi.songs({ page: 1, search: filter, genre, ordering: sort }),
-    JSON.stringify([filter, genre, sort]),
+    () => catalogueApi.songs({ page, search: filter, genre, ordering: sort }),
+    JSON.stringify([filter, genre, sort, page]),
   );
-  const fetchPage = useCallback(
-    (page: number) => catalogueApi.songs({ page, search: filter, genre, ordering: sort }),
-    [filter, genre, sort],
-  );
-  const more = useMorePages(state.status === 'ready' ? state.data : null, fetchPage);
 
   if (state.status === 'loading') return <LoadingState label="Loading songs…" />;
-  if (state.status === 'error') return <ErrorState message="We couldn't load the songs." onRetry={retry} />;
-  const { count } = state.data;
-  if (more.items.length === 0) {
+  if (state.status === 'error') {
+    return state.notFound && page > 1
+      ? <ErrorState message="That page doesn't exist." onRetry={() => onPage(1)} retryLabel="Go to page 1" />
+      : <ErrorState message="We couldn't load the songs." onRetry={retry} />;
+  }
+  const { results, count, next, previous } = state.data;
+  if (results.length === 0) {
     return <EmptyState>{filter || genre ? 'No songs match these filters.' : 'No songs have been published yet.'}</EmptyState>;
   }
   return (
     <div className="cat-results" aria-busy={state.refreshing}>
       <p className="cat-count">{count} {count === 1 ? 'song' : 'songs'}</p>
-      <SongGrid label="Songs">
-        {more.items.map((song) => <SongTile key={song.id} song={song} />)}
-      </SongGrid>
-      <LoadMore label="songs" hasNext={more.hasNext} loading={more.loading} error={more.error} onMore={more.loadMore} />
+      <SongList label="Songs">
+        {results.map((song) => <SongRow key={song.id} song={song} />)}
+      </SongList>
+      <Pager page={page} total={totalPages(count)} hasPrevious={!!previous} hasNext={!!next} onPage={onPage} />
     </div>
   );
 }
 
-function AlbumResults({ filter, sort }: { filter: string; sort: AlbumOrdering }) {
+function AlbumResults({ filter, sort, page, onPage }: {
+  filter: string; sort: AlbumOrdering; page: number; onPage: (page: number) => void;
+}) {
   const [state, retry] = useLoad(
-    () => catalogueApi.albums({ page: 1, search: filter, ordering: sort }),
-    JSON.stringify([filter, sort]),
+    () => catalogueApi.albums({ page, search: filter, ordering: sort }),
+    JSON.stringify([filter, sort, page]),
   );
-  const fetchPage = useCallback(
-    (page: number) => catalogueApi.albums({ page, search: filter, ordering: sort }),
-    [filter, sort],
-  );
-  const more = useMorePages(state.status === 'ready' ? state.data : null, fetchPage);
 
   if (state.status === 'loading') return <LoadingState label="Loading albums…" />;
-  if (state.status === 'error') return <ErrorState message="We couldn't load the albums." onRetry={retry} />;
-  const { count } = state.data;
-  if (more.items.length === 0) {
+  if (state.status === 'error') {
+    return state.notFound && page > 1
+      ? <ErrorState message="That page doesn't exist." onRetry={() => onPage(1)} retryLabel="Go to page 1" />
+      : <ErrorState message="We couldn't load the albums." onRetry={retry} />;
+  }
+  const { results, count, next, previous } = state.data;
+  if (results.length === 0) {
     return <EmptyState>{filter ? 'No albums match this filter.' : 'No albums have been released yet.'}</EmptyState>;
   }
   return (
     <div className="cat-results" aria-busy={state.refreshing}>
       <p className="cat-count">{count} {count === 1 ? 'album' : 'albums'}</p>
       <div className="cat-album-grid">
-        {more.items.map((album) => <AlbumCard key={album.id} album={album} />)}
+        {results.map((album) => <AlbumCard key={album.id} album={album} />)}
       </div>
-      <LoadMore label="albums" hasNext={more.hasNext} loading={more.loading} error={more.error} onMore={more.loadMore} />
+      <Pager page={page} total={totalPages(count)} hasPrevious={!!previous} hasNext={!!next} onPage={onPage} />
     </div>
   );
 }

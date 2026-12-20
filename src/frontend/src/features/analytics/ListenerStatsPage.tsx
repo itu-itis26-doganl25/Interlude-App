@@ -22,6 +22,7 @@ export function ListenerStatsPage() {
       <header className="analytics-header">
         <div>
           <h1 className="page-heading" id="listener-stats-title">Your stats</h1>
+          <p className="page-lede">What you have been listening to. Only you can see this page.</p>
         </div>
         <RangeFilter value={range} onChange={setRange} />
       </header>
@@ -63,7 +64,7 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
         <div className="top-lists">
           <TopList title="Top songs" empty="No songs in this period.">
             {stats.top_songs.map(({ song, plays }) => (
-              <TopRow key={song.id} plays={plays} cover={<Cover src={song.cover} size="sm" />}>
+              <TopRow key={song.id} plays={plays} cover={<Cover src={song.cover} seed={song.id} size="sm" />}>
                 <Link className="cat-song-title" to={links.track(String(song.id))}>{song.title}</Link>
                 <ArtistLink artist={song.artist} />
               </TopRow>
@@ -72,13 +73,15 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
           <TopList title="Top artists" empty="No artists in this period.">
             {stats.top_artists.map(({ artist, plays }) => (
               <TopRow key={artist.id} plays={plays}>
-                <Link className="cat-song-title" to={links.musician(String(artist.id))}>{artist.username}</Link>
+                <Link className="cat-song-title" to={links.musician(String(artist.id))}>
+                  {artist.display_name || artist.username}
+                </Link>
               </TopRow>
             ))}
           </TopList>
           <TopList title="Top albums" empty="None of these plays are from an album.">
             {stats.top_albums.map(({ album, plays }) => (
-              <TopRow key={album.id} plays={plays} cover={<Cover src={album.cover} icon="disc" size="sm" />}>
+              <TopRow key={album.id} plays={plays} cover={<Cover src={album.cover} seed={album.id} icon="disc" size="sm" />}>
                 <Link className="cat-song-title" to={links.album(String(album.id))}>{album.title}</Link>
                 <ArtistLink artist={album.artist} />
               </TopRow>
@@ -86,7 +89,9 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
           </TopList>
           <TopList title="Top genres" empty="None of these songs have a genre.">
             {stats.top_genres.map(({ name, plays }) => (
-              <TopRow key={name} plays={plays}><span className="cat-song-title">{name}</span></TopRow>
+              <TopRow key={name} plays={plays}>
+                <Link className="cat-song-title" to={links.genre(name)}>{name}</Link>
+              </TopRow>
             ))}
           </TopList>
         </div>

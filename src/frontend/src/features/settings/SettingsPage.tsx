@@ -39,12 +39,9 @@ export function SettingsPage() {
       <h1 id="settings-title" className="page-heading">Settings</h1>
       <p className="page-lede">Choose what others see and how playback behaves, and manage your account.</p>
       <div className="settings-sections">
-        {/* Related sections share one glass card; deleting the account sits apart, last. */}
-        <div className="settings-card"><PreferenceSections /></div>
-        <div className="settings-card">
-          <EmailSection />
-          <PasswordSection />
-        </div>
+        <PreferenceSections />
+        <EmailSection />
+        <PasswordSection />
         <DeleteAccountSection />
       </div>
     </section>

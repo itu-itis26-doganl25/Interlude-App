@@ -7,64 +7,32 @@
 }
 
 .friends-muted {
-  margin: 24px 0 0;
-  padding: 20px 24px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  background: var(--glass);
-  box-shadow: var(--glass-shine);
   color: var(--muted);
-  font-size: 14px;
 }
 
 .friends-error {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px 10px 18px;
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  color: var(--danger);
-  font-size: 14px;
+  color: #ffb4c0;
 }
 
-.friends-error p {
-  margin: 0;
-}
-
-/* One glass panel; rows split by hairlines inside it. */
 .friends-list {
   display: grid;
+  gap: 12px;
   margin: 24px 0 0;
-  padding: 8px;
+  padding: 0;
   list-style: none;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  background: var(--glass);
-  box-shadow: var(--glass-shine);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
 }
 
 .friends-row {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 12px;
-  border-bottom: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  transition: background .15s;
-}
-
-.friends-row:last-child {
-  border-bottom: 0;
-}
-
-.friends-row:hover {
-  background: var(--ink-2);
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .03);
 }
 
 .friends-row-body {
@@ -82,39 +50,15 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  min-width: 0;
   color: inherit;
   text-decoration: none;
 }
 
-.friends-row-name strong {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 550;
-  letter-spacing: -.015em;
-}
-
-.friends-row-name:hover strong {
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 4px;
-}
-
-.friends-row-name small {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
+.friends-row-name small,
 .friends-row-room,
 .friends-row-artist {
   color: var(--muted);
   font-size: 13px;
-}
-
-.friends-row-room {
-  font-family: var(--font-mono);
-  font-size: 12px;
 }
 
 .friends-row-song {
@@ -125,14 +69,11 @@
   font-size: 14px;
 }
 
-/* The live marker: the headphones icon glows warm and pulses. */
 .friends-row-song svg {
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--hot);
-  filter: drop-shadow(0 0 6px var(--hot));
-  animation: acid-pulse 2.2s ease-in-out infinite;
+  color: var(--accent);
 }
 
 .friends-row-song span {
@@ -141,71 +82,6 @@
   white-space: nowrap;
 }
 
-.friends-row-song .friends-row-artist {
-  flex: none;
-  max-width: 40%;
-}
-
 .friends-more {
-  margin-top: 20px;
-}
-
-/* The playlist-button styles live in playlists.css; these keep this page on the glass look
-   whether or not that stylesheet is loaded. */
-.friends-page .playlist-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 9px 18px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .04);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 550;
-  letter-spacing: 0;
-  transition: background .15s, border-color .15s;
-}
-
-.friends-page .playlist-button:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, .45);
-  background: var(--ink-2);
-}
-
-.friends-page .playlist-button:disabled {
-  opacity: .5;
-  cursor: progress;
-}
-
-.friends-page .playlist-button-primary,
-.friends-page .playlist-button-primary:hover:not(:disabled) {
-  flex: none;
-  border-color: transparent;
-  background: var(--acid);
-  color: var(--on-acid);
-}
-
-.friends-page .playlist-button-primary:hover:not(:disabled) {
-  background: #fff;
-}
-
-.friends-error .playlist-button {
-  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
-  color: var(--danger);
-}
-
-@media (max-width: 620px) {
-  .friends-row {
-    flex-wrap: wrap;
-    padding: 14px 8px;
-  }
-
-  .friends-row-body {
-    flex-basis: calc(100% - 58px);
-  }
-
-  .friends-page .playlist-button-primary {
-    margin-left: 58px;
-  }
+  margin-top: 16px;
 }

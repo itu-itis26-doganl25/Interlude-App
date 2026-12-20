@@ -62,7 +62,7 @@ function Track({ song }: { song: Song }) {
   return (
     <section className="page-container cat-page" aria-label={song.title}>
       <div className="cat-hero">
-        <Cover src={song.cover} alt={`Cover of ${song.title}`} size="xl" />
+        <Cover src={song.cover} seed={song.id} alt={`Cover of ${song.title}`} size="xl" />
         <div className="cat-hero-main">
           {!song.is_published && (
             <span className="cat-draft-tag">Draft · only you can see this</span>

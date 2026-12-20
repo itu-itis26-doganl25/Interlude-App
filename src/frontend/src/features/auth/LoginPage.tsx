@@ -66,7 +66,7 @@ export function LoginPage() {
     <section className="auth-card" aria-labelledby="login-title">
       <AuthTabs />
       <h1 id="login-title">Sign in</h1>
-      <p className="auth-lede">Use the e-mail address you registered with.</p>
+      <p className="auth-lede">Welcome back. Your music and listening rooms are waiting.</p>
 
       {state.registered && !formError && (
         <p className="auth-banner auth-banner-success" role="status">

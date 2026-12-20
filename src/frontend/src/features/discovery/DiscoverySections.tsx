@@ -228,7 +228,7 @@ function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
         <li className="disc-card" key={album.id}>
           <article className="disc-card-body">
             <div className="disc-card-art">
-              <Cover src={album.cover} icon="disc" size="lg" />
+              <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
             </div>
             <Link className="disc-card-title discovery-link" to={links.album(String(album.id))}>
               {album.title}

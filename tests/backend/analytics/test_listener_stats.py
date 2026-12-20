@@ -84,8 +84,14 @@ def test_figures_match_the_known_dataset(
         ("Single", 1),
     ]
     assert data["top_artists"] == [
-        {"artist": {"id": musician.pk, "username": "artist1"}, "plays": 4},
-        {"artist": {"id": other_musician.pk, "username": "artist2"}, "plays": 1},
+        {
+            "artist": {"id": musician.pk, "username": "artist1", "display_name": "artist1"},
+            "plays": 4,
+        },
+        {
+            "artist": {"id": other_musician.pk, "username": "artist2", "display_name": "artist2"},
+            "plays": 1,
+        },
     ]
     assert data["top_albums"] == [
         {
@@ -217,3 +223,31 @@ def test_query_count_does_not_grow_with_the_data(
     # Totals, four rankings, then the songs, their genres and the albums.
     with django_assert_max_num_queries(8):
         assert api_client.get(MY_STATS).status_code == 200
+
+
+def test_top_artists_show_the_display_name(
+    get_stats, complete, listener, musician, make_song
+):
+    musician.display_name = "The Blue Band"
+    musician.save()
+    complete(make_song(musician), listener)
+
+    artist = get_stats(listener)["top_artists"][0]["artist"]
+
+    assert artist == {
+        "id": musician.pk,
+        "username": musician.username,
+        "display_name": "The Blue Band",
+    }
+
+
+def test_top_artists_fall_back_to_the_username(
+    get_stats, complete, listener, musician, make_song
+):
+    # Rows written with update() skip User.save(), so display_name can be blank.
+    type(musician).objects.filter(pk=musician.pk).update(display_name="")
+    complete(make_song(musician), listener)
+
+    artist = get_stats(listener)["top_artists"][0]["artist"]
+
+    assert artist["display_name"] == musician.username

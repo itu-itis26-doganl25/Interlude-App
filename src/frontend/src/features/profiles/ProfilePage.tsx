@@ -252,7 +252,7 @@ function AlbumGrid({ albums }: { albums: AlbumCard[] }) {
     <div className="cat-album-grid">
       {albums.map((album) => (
         <article key={album.id} className="cat-album-card">
-          <Cover src={album.cover} icon="disc" size="lg" />
+          <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
           <Link className="cat-album-title" to={links.album(String(album.id))}>{album.title}</Link>
           {album.release_date && <span className="cat-muted">{releaseYear(album.release_date)}</span>}
         </article>

@@ -18,7 +18,7 @@ const STATS: ListenerStats = {
     { song: { id: 1, title: 'Night Shift', artist: mert, cover: null }, plays: 9 },
     { song: { id: 2, title: 'Paper Boats', artist: mert, cover: null }, plays: 1 },
   ],
-  top_artists: [{ artist: mert, plays: 10 }],
+  top_artists: [{ artist: { ...mert, display_name: 'Mert Band' }, plays: 10 }],
   top_albums: [{ album: { id: 4, title: 'First EP', artist: mert, cover: null }, plays: 7 }],
   top_genres: [{ name: 'Indie', plays: 8 }],
 };
@@ -62,13 +62,22 @@ describe('Your stats (WBS-12.2)', () => {
     expect(screen.getByText('1 h 5 min')).toBeInTheDocument();
     expect(screen.getByText('Nov 17 – Dec 16')).toBeInTheDocument();
     expect(rows('Top songs')).toEqual(['Night Shiftmert9 plays', 'Paper Boatsmert1 play']);
-    expect(rows('Top artists')).toEqual(['mert10 plays']);
+    expect(rows('Top artists')).toEqual(['Mert Band10 plays']);
     expect(rows('Top albums')).toEqual(['First EPmert7 plays']);
     expect(rows('Top genres')).toEqual(['Indie8 plays']);
     expect(screen.getByRole('link', { name: 'Night Shift' })).toHaveAttribute('href', '/tracks/1');
     expect(screen.getByRole('link', { name: 'First EP' })).toHaveAttribute('href', '/albums/4');
     expect(within(screen.getByRole('list', { name: 'Top artists' })).getByRole('link'))
       .toHaveAttribute('href', '/musicians/3');
+    expect(screen.getByRole('link', { name: 'Indie' })).toHaveAttribute('href', '/catalogue?genre=Indie');
+  });
+
+  it('falls back to the username when an artist has no display name', async () => {
+    mockStats({ ...STATS, top_artists: [{ artist: { ...mert, display_name: '' }, plays: 10 }] });
+    open();
+
+    const artists = await screen.findByRole('list', { name: 'Top artists' });
+    expect(within(artists).getByRole('link', { name: 'mert' })).toHaveAttribute('href', '/musicians/3');
   });
 
   it('loads the chosen range', async () => {

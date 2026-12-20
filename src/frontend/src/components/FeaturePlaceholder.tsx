@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
 interface FeaturePlaceholderProps {
+  label: string;
   title: string;
   description: string;
   icon?: IconName;
@@ -25,9 +26,9 @@ export function FeaturePlaceholder({
       <div className="placeholder-card">
         <div className="placeholder-icon"><Icon name={icon} width="36" height="36" /></div>
         <div>
-          <span className="status-tag">Not built yet</span>
-          <h2>Nothing here yet</h2>
-          <p>{detail || 'This page is planned but not finished.'}</p>
+          <span className="status-tag">FOUNDATION READY</span>
+          <h2>Page route is connected</h2>
+          <p>{detail || 'This is a temporary screen. The feature team can now implement this page without rebuilding navigation or layout.'}</p>
           <Link className="text-link" to="/">Back to home <Icon name="arrow" width="17" height="17" /></Link>
         </div>
       </div>

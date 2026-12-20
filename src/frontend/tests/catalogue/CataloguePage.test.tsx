@@ -207,7 +207,6 @@ describe('Catalogue page (WBS-7.2)', () => {
 
   it('reads the filters from the URL when opened from a link', async () => {
     const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
-    // An old link with ?page= still opens, from the top: the list scrolls endlessly now.
     openAt('/catalogue?filter=air&genre=jazz&sort=title&page=3');
     await screen.findByRole('list', { name: 'Songs' });
 
@@ -215,7 +214,7 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('title');
     const [call] = listCalls(mock, '/api/catalogue/songs/');
     expect(Object.fromEntries(call.searchParams)).toMatchObject({
-      search: 'air', genre: 'jazz', ordering: 'title', page: '1',
+      search: 'air', genre: 'jazz', ordering: 'title', page: '3',
     });
   });
 
@@ -229,32 +228,34 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(call.searchParams.get('page')).toBe('1');
   });
 
-  it('loads more songs at the end of the list instead of pages', async () => {
+  it('pages through the results', async () => {
     const mock = mockApi({ songs: (url) => {
       const n = Number(url.searchParams.get('page'));
-      return json(page([song(n, `Song from request ${n}`)], {
+      return json(page([song(n, `Song on page ${n}`)], {
         count: 45, next: n < 3 ? 'next' : null, previous: n > 1 ? 'prev' : null,
       }));
     } });
     openAt('/catalogue');
 
-    expect(await screen.findByText('Song from request 1')).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Song on page 1')).toBeInTheDocument();
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    // A button that cannot be used is hidden: no Previous on the first page.
+    expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
 
-    // jsdom has no IntersectionObserver, so the fallback button does the scrolling's job.
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(await screen.findByText('Song from request 2')).toBeInTheDocument();
-    expect(screen.getByText('Song from request 1')).toBeInTheDocument();
-    expect(location()).toBe('/catalogue');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Song on page 2')).toBeInTheDocument();
+    expect(location()).toBe('/catalogue?page=2');
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(await screen.findByText('Song from request 3')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Song on page 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
     expect(listCalls(mock, '/api/catalogue/songs/').map((u) => u.searchParams.get('page')))
       .toEqual(['1', '2', '3']);
   });
 
-  it('shows no pager and no Show more when everything fits', async () => {
+  it('hides the pager when everything fits on one page', async () => {
     mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
     openAt('/catalogue');
     await screen.findByRole('list', { name: 'Songs' });
@@ -314,6 +315,18 @@ describe('Catalogue page (WBS-7.2)', () => {
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
+  });
+
+  it('sends people on a page that no longer exists back to page 1', async () => {
+    mockApi({ songs: (url) => (url.searchParams.get('page') === '9'
+      ? json({ error: { code: 'not_found', message: 'Invalid page.' } }, 404)
+      : json(page([song(1, 'Airbag')]))) });
+    openAt('/catalogue?page=9');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("That page doesn't exist.");
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 1' }));
+    expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
+    expect(location()).toBe('/catalogue');
   });
 
   it('still works when the genre list cannot be loaded', async () => {

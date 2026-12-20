@@ -3,14 +3,17 @@ import { Link } from 'react-router-dom';
 import { paths } from '../app/paths';
 import { Icon } from '../components/Icon';
 import { DiscoverySections } from '../features/discovery/DiscoverySections';
+import { usePlayer } from '../features/player/PlayerContext';
 
 /** Equalizer bars beside the headline; they move faster while music plays (global.css). */
 const BARS = Array.from({ length: 28 }, (_, index) => index);
 
 export function HomePage() {
+  const { status } = usePlayer();
+  const playing = status === 'playing' || status === 'loading';
   return (
     <div className="page-container">
-      <section className="hero" aria-labelledby="home-title">
+      <section className={`hero${playing ? ' hero-playing' : ''}`} aria-labelledby="home-title">
         <div className="hero-content">
           <h1 id="home-title">Find your rhythm.<br /><em>Share the moment.</em></h1>
           <p>Stream the catalogue, open a room, and hear the same second of the same track as your friends.</p>
