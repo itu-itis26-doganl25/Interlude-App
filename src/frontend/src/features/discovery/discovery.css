@@ -69,18 +69,21 @@
 }
 .disc-card:hover .disc-card-play, .disc-card:focus-within .disc-card-play { opacity: 1; transform: none; }
 @media (hover: none) { .disc-card-play { opacity: 1; transform: none; } }
-/* Trending rank: a large number hanging off the cover's corner, half on the art and half on the page.
-   One colour can't suit both (covers are any colour, and their pixels can't be read cross-origin),
-   so the number is the page's ink with a thick outline in the page's own colour: dark on light
-   themes, light on dark ones, readable on any cover. */
-.disc-rank {
-  position: absolute; left: -10px; bottom: -12px; z-index: 1; pointer-events: none;
-  font-family: var(--font-display); font-weight: 700; font-size: 60px; line-height: 1; letter-spacing: -.05em;
-  color: var(--text);
-  -webkit-text-stroke: 7px rgb(var(--bg-rgb));
-  paint-order: stroke fill;
-  text-shadow: 0 6px 18px rgb(0 0 0 / .18);
+/* Trending rank: sits inside the cover's corner, white over a soft shade of the art itself,
+   so it reads on any cover and in any theme without an outline. */
+.disc-card-art:has(.disc-rank) .disc-cover { position: relative; }
+.disc-card-art:has(.disc-rank) .disc-cover::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 90% at 0% 100%, rgb(0 0 0 / .62), rgb(0 0 0 / .25) 38%, transparent 62%);
 }
+.disc-rank {
+  position: absolute; left: 12px; bottom: 6px; z-index: 1; pointer-events: none;
+  font-family: var(--font-display); font-weight: 650; font-size: 52px; line-height: 1; letter-spacing: -.06em;
+  color: #fff; text-shadow: 0 2px 14px rgb(0 0 0 / .35);
+  transition: transform .2s ease;
+}
+/* Lifts with the cover on hover. */
+.disc-card:hover .disc-rank, .disc-card:focus-within .disc-rank { transform: translateY(-4px); }
 /* Carousels */
 .disc-carousel { position: relative; }
 .disc-carousel-viewport {
@@ -90,7 +93,6 @@
 .disc-carousel-viewport::-webkit-scrollbar { display: none; }
 .disc-carousel-track { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; }
 .disc-carousel-track > .disc-card { flex: 0 0 clamp(150px, 17vw, 210px); scroll-snap-align: start; }
-.disc-carousel-track > .disc-card:has(.disc-rank) { padding-left: 14px; }
 /* Arrows on the carousel's edges, centred on the covers (a card is as wide as its cover is tall). */
 .disc-carousel > .disc-carousel-arrow {
   /* Two classes, so it beats .round-button's position: relative from global.css. */
