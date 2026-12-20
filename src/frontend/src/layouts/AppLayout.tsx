@@ -56,6 +56,8 @@ function AppLayoutContent() {
 
   return (
     <div className="app-shell">
+      {/* Optional background effect (Settings → Appearance). */}
+      <div className="fx-layer" aria-hidden="true" />
       <a className="skip-link" href="#main-content">Skip to content</a>
       {mobileNavOpen && (
         <button

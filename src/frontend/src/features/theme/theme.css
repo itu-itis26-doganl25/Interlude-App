@@ -47,3 +47,66 @@
 .theme-option-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .theme-option-text strong { color: var(--text); font-size: 13px; font-weight: 650; }
 .theme-option-text small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+
+.theme-settings { display: flex; flex-direction: column; gap: 18px; }
+
+.effect-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.effect-picker legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.effect-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--ink-1);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.effect-option:hover { border-color: var(--line-strong); background: var(--ink-2); }
+.effect-option input { position: absolute; opacity: 0; pointer-events: none; }
+.effect-option:has(input:checked) { border-color: var(--tint); background: rgb(var(--tint-rgb) / .12); box-shadow: 0 0 0 1px var(--tint); }
+.effect-option:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 3px; }
+
+.effect-option-text { display: flex; flex-direction: column; min-width: 0; }
+.effect-option-text strong { color: var(--text); font-size: 13px; font-weight: 650; }
+.effect-option-text small { color: var(--muted); font-size: 11px; }
+
+/* Little previews of each effect. */
+.effect-dot {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--fg-rgb) / .14);
+  background: var(--surface-2);
+}
+.effect-dot-glitter {
+  background:
+    radial-gradient(1.6px 1.6px at 30% 30%, rgb(var(--glitter-rgb)), transparent),
+    radial-gradient(1.2px 1.2px at 70% 40%, rgb(var(--tint-rgb)), transparent),
+    radial-gradient(2px 2px at 45% 72%, rgb(var(--glitter-rgb)), transparent),
+    radial-gradient(1px 1px at 76% 76%, rgb(var(--glitter-rgb)), transparent),
+    var(--surface-2);
+}
+.effect-dot-aurora { background: linear-gradient(135deg, rgb(var(--tint-rgb) / .8), rgb(var(--tint2-rgb) / .6) 50%, rgb(var(--orb-cool2-rgb) / .7)); }
+.effect-dot-shimmer { background: linear-gradient(105deg, var(--surface-2) 30%, rgb(var(--glitter-rgb) / .55) 50%, var(--surface-2) 70%); }
+.effect-dot-prism { background: conic-gradient(from 90deg, rgb(var(--tint-rgb) / .8), rgb(var(--tint2-rgb) / .8), rgb(var(--orb-cool2-rgb) / .8), rgb(var(--tint-rgb) / .8)); }
