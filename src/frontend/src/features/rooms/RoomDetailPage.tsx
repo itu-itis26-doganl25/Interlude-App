@@ -855,25 +855,40 @@ function RoomDetailContent({
   // person (only the two of you see it); anything else goes to everyone.
   function startReply(message: ChatMessage) {
     const { id, kind, author, text, song } = message;
+    let notice = '';
     if (kind === 'whisper') {
       const other = String(author?.id) === userId ? message.recipient : author;
       if (!other) return;
-      setWhisperTo(other);
+      notice = changeAudience(other);
     } else if (whisperTo) {
-      setWhisperTo(null);
+      notice = changeAudience(null);
     }
     setReplyTo({ id, kind, author, text, song });
-    setChatNotice('');
+    setChatNotice(notice);
+  }
+
+  /**
+   * Switch who the message box talks to. Text typed for a whisper is private: it never
+   * carries over to everyone or to someone else, so it is cleared. Returns the notice to show.
+   */
+  function changeAudience(next: RoomUser | null): string {
+    const leaving = whisperTo !== null && whisperTo.id !== next?.id;
+    setWhisperTo(next);
+    if (leaving && draft.trim()) {
+      setDraft('');
+      return 'Your whisper draft was cleared so it is not sent to anyone else.';
+    }
+    return '';
   }
 
   function stopWhisper() {
-    setWhisperTo(null);
+    setChatNotice(changeAudience(null));
     // A whisper can only be quoted in a whisper.
     setReplyTo((current) => (current?.kind === 'whisper' ? null : current));
   }
 
   function startWhisper(user: RoomUser) {
-    setWhisperTo(user);
+    const notice = changeAudience(user);
     // A quoted whisper can only be answered to the other person in it.
     setReplyTo((current) => {
       if (current?.kind !== 'whisper') return current;
@@ -882,7 +897,7 @@ function RoomDetailContent({
       return other?.id === user.id ? current : null;
     });
     setMenuFor(null);
-    setChatNotice('');
+    setChatNotice(notice);
   }
 
   // Kick and ban (WBS-10.5, FR-62): host only; the server confirms with participant.left.

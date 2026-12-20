@@ -254,6 +254,38 @@ describe('Catalogue page (WBS-7.2)', () => {
       .toEqual(['1', '2', '3']);
   });
 
+  it('keeps loading more after the sort changes while a page is still loading', async () => {
+    // Page 2 of the first sort hangs until we let it finish.
+    let finishOld: (response: Response) => void = () => {};
+    const mock = mockApi({ songs: (url) => {
+      const n = Number(url.searchParams.get('page'));
+      const sort = url.searchParams.get('ordering');
+      if (sort === '-created_at' && n === 2) {
+        return new Promise<Response>((resolve) => { finishOld = resolve; }) as unknown as Response;
+      }
+      return json(page([song(n + (sort === 'title' ? 100 : 0), `${sort} song ${n}`)], {
+        count: 45, next: n < 3 ? 'next' : null,
+      }));
+    } });
+    openAt('/catalogue');
+    await screen.findByText('-created_at song 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(listCalls(mock, '/api/catalogue/songs/')).toHaveLength(2));
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'title' } });
+    expect(await screen.findByText('title song 1')).toBeInTheDocument();
+
+    // The old request is still open, yet the new list can load its next page.
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('title song 2')).toBeInTheDocument();
+
+    // The old answer arriving late does not land in the new list.
+    finishOld(json(page([song(2, '-created_at song 2')], { count: 45, next: 'next' })));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText('-created_at song 2')).not.toBeInTheDocument();
+    expect(screen.getByText('title song 2')).toBeInTheDocument();
+  });
+
   it('shuffles with a seed in the URL, and "Shuffle again" picks a new order', async () => {
     const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
     openAt('/catalogue');

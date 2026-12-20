@@ -286,6 +286,44 @@ describe('Whispers', () => {
     ]);
   });
 
+  it('drops a whisper draft when you reply to a public message instead', async () => {
+    const socket = await inRoom();
+    socket.emit('chat.message', { message: message({ text: 'public hello' }) });
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    fireEvent.change(input(), { target: { value: 'only for you' } });
+
+    const item = within(chat()).getByText('public hello').closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+
+    expect(screen.queryByText('Whispering to mert')).not.toBeInTheDocument();
+    expect(input()).toHaveValue('');
+    expect(screen.getByRole('status', { name: 'Chat notice' })).toHaveTextContent('whisper draft was cleared');
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(socket.sent('chat.send')).toEqual([]);
+    expect(socket.sent('chat.whisper')).toEqual([]);
+  });
+
+  it('drops a whisper draft when you stop whispering', async () => {
+    const socket = await inRoom();
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    fireEvent.change(input(), { target: { value: 'only for you' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop whispering' }));
+    expect(input()).toHaveValue('');
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(socket.sent('chat.send')).toEqual([]);
+  });
+
+  it('keeps a public draft when you start whispering', async () => {
+    await inRoom();
+    fireEvent.change(input(), { target: { value: 'hi everyone' } });
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+    expect(input()).toHaveValue('hi everyone');
+  });
+
   it('can whisper again if that person comes back', async () => {
     const socket = await inRoom();
     optionsFor('mert');

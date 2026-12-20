@@ -15,17 +15,27 @@ import './roomTile.css';
 const SEATS = 10;
 
 /** The position now: it moves on while the room plays, and stops at the song's end. */
-function usePosition(playing: RoomNowPlaying | null | undefined) {
-  const [loadedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(loadedAt);
+function usePosition(playing: RoomNowPlaying | null | undefined, songId: number | undefined) {
+  // The time this playback snapshot arrived. New data (another song, a seek, pause or
+  // play, a refresh) starts counting again from its own position, not from page load.
+  const snapshot = playing
+    ? `${songId}|${playing.position_seconds}|${playing.is_playing}|${playing.duration_seconds}`
+    : '';
+  const [base, setBase] = useState(() => ({ snapshot, at: Date.now() }));
+  const [now, setNow] = useState(base.at);
+  if (base.snapshot !== snapshot) {
+    const at = Date.now();
+    setBase({ snapshot, at });
+    setNow(at);
+  }
   const ticking = Boolean(playing?.is_playing);
   useEffect(() => {
     if (!ticking) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [ticking]);
+  }, [ticking, snapshot]);
   if (!playing) return 0;
-  const moved = playing.is_playing ? (now - loadedAt) / 1000 : 0;
+  const moved = playing.is_playing ? Math.max(0, now - base.at) / 1000 : 0;
   const position = playing.position_seconds + moved;
   return playing.duration_seconds ? Math.min(position, playing.duration_seconds) : position;
 }
@@ -49,9 +59,9 @@ function Seats({ count, capacity }: { count: number; capacity: number }) {
 
 export function RoomTile({ room, showDescription = false }: { room: Room; showDescription?: boolean }) {
   const playing = room.now_playing;
-  const position = usePosition(playing);
-  const [coverFailed, setCoverFailed] = useState(false);
   const song = room.current_song;
+  const position = usePosition(playing, song?.id);
+  const [coverFailed, setCoverFailed] = useState(false);
   const showCover = Boolean(playing?.cover) && !coverFailed;
   const progress = playing?.duration_seconds ? Math.min(100, (position / playing.duration_seconds) * 100) : 0;
 

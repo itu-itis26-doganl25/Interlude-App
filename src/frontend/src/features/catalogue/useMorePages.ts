@@ -24,18 +24,21 @@ export function useMorePages<T extends { id: number }>(
   const [more, setMore] = useState<More<T>>(() => empty(first));
   // A new first page (other filters, a refresh) drops what was appended to the old one.
   const current = more.first === first ? more : empty(first);
-  const busy = useRef(false);
+  // The first page whose next page is being fetched. Kept per list: a request for an old
+  // list (filters changed mid-load) must not block loading the new one.
+  const busyFor = useRef<Page<T> | null>(null);
 
   const loadMore = useCallback(() => {
-    if (!first || busy.current || !current.hasNext) return;
-    busy.current = true;
+    if (!first || busyFor.current === first || !current.hasNext) return;
+    busyFor.current = first;
     const page = current.lastPage + 1;
     setMore({ ...current, loading: true, error: false });
     fetchPage(page)
       .then((result) => {
         setMore((latest) => {
-          const base = latest.first === first ? latest : empty(first);
-          if (base.first !== first) return latest;
+          // An answer for a list that has since been replaced is dropped.
+          if (latest.first !== first) return latest;
+          const base = latest;
           const seen = new Set([...first.results, ...base.items].map((item) => item.id));
           return {
             ...base,
@@ -47,7 +50,7 @@ export function useMorePages<T extends { id: number }>(
         });
       })
       .catch(() => setMore((latest) => (latest.first === first ? { ...latest, loading: false, error: true } : latest)))
-      .finally(() => { busy.current = false; });
+      .finally(() => { if (busyFor.current === first) busyFor.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, current.hasNext, current.lastPage, fetchPage]);
 
