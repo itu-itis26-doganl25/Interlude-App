@@ -69,13 +69,18 @@
 }
 .disc-card:hover .disc-card-play, .disc-card:focus-within .disc-card-play { opacity: 1; transform: none; }
 @media (hover: none) { .disc-card-play { opacity: 1; transform: none; } }
-/* Trending rank: a large light number hanging off the cover. */
+/* Trending rank: a large number hanging off the cover's corner, half on the art and half on the page.
+   One colour can't suit both (covers are any colour, and their pixels can't be read cross-origin),
+   so the number is the page's ink with a thick outline in the page's own colour: dark on light
+   themes, light on dark ones, readable on any cover. */
 .disc-rank {
-  position: absolute; left: -8px; bottom: -14px; z-index: 1; pointer-events: none;
-  font-family: var(--font-display); font-weight: 400; font-size: 64px; line-height: 1; letter-spacing: -.06em;
-  color: rgb(var(--fg-rgb) / .82); text-shadow: 0 4px 24px color-mix(in srgb, var(--surface-0) 55%, transparent);
+  position: absolute; left: -10px; bottom: -12px; z-index: 1; pointer-events: none;
+  font-family: var(--font-display); font-weight: 700; font-size: 60px; line-height: 1; letter-spacing: -.05em;
+  color: var(--text);
+  -webkit-text-stroke: 7px rgb(var(--bg-rgb));
+  paint-order: stroke fill;
+  text-shadow: 0 6px 18px rgb(0 0 0 / .18);
 }
-
 /* Carousels */
 .disc-carousel { position: relative; }
 .disc-carousel-viewport {
