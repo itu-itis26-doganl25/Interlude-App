@@ -227,6 +227,80 @@
   color-scheme: light;
 }
 
+/* Lavender: lilac paper, deep violet ink, soft purple light. */
+:root[data-theme="lavender"] {
+  --fg-rgb: 40 26 66;
+  --bg-rgb: 244 240 252;
+  --tint-rgb: 132 96 214;
+  --tint2-rgb: 196 120 200;
+  --orb-cool-rgb: 170 140 255;
+  --orb-cool2-rgb: 205 185 255;
+  --orb-warm-rgb: 220 150 230;
+  --orb-warm2-rgb: 190 170 255;
+  --orb-opacity: .55;
+  --wave-1: #e6d9ff; --wave-2: #b493f0; --wave-3: #8460d6;
+  --ink-0: #f4f0fc;
+  --surface-0: #ffffff; --surface-1: #f8f5fe; --surface-2: #eee7fb; --surface-3: #e1d6f6;
+  --glass: rgb(255 255 255 / .55);
+  --glass-strong: rgb(252 250 255 / .88);
+  --glass-border: rgb(40 26 66 / .1);
+  --glass-shine: inset 0 1px 0 rgb(255 255 255 / .9), inset 0 0 0 1px rgb(255 255 255 / .2);
+  --text: #261a40;
+  --text-dim: rgb(38 26 64 / .8);
+  --muted: rgb(38 26 64 / .62);
+  --faint: rgb(38 26 64 / .42);
+  --acid: #261a40;
+  --on-acid: #ffffff;
+  --tint-light: #6a45c2;
+  --tint: #8460d6;
+  --tint-dim: #ddd0f7;
+  --tint2: #b0569f;
+  --on-tint: #ffffff;
+  --hot: #9b5fe0;
+  --volt: #6a6fe0;
+  --danger: #cc3a55;
+  --ok: #2f9466;
+  --grad-acid: linear-gradient(135deg, #efe6ff 0%, #c7a8ff 45%, #8460d6 100%);
+  --grad-hot: linear-gradient(135deg, #e9d6ff 0%, #b98af0 55%, #6a45c2 100%);
+  --grad-melt: conic-gradient(from 200deg at 50% 50%, #efe6ff, #b98af0, #6a45c2, #d9a0e0, #c7a8ff, #efe6ff);
+  --shadow-hard: 0 10px 30px rgb(50 30 90 / .12);
+  --shadow-pop: 0 24px 60px rgb(50 30 90 / .18);
+  color-scheme: light;
+}
+
+/* Lotus: deep pond green, lotus pink and fresh leaf green. */
+:root[data-theme="lotus"] {
+  --fg-rgb: 244 255 248;
+  --bg-rgb: 6 15 12;
+  --tint-rgb: 255 150 190;
+  --tint2-rgb: 140 220 150;
+  --orb-cool-rgb: 30 140 100;
+  --orb-cool2-rgb: 120 210 150;
+  --orb-warm-rgb: 240 110 160;
+  --orb-warm2-rgb: 255 170 200;
+  --orb-opacity: .42;
+  --wave-1: #ffd3e3; --wave-2: #ff8fb8; --wave-3: #3fae7a;
+  --ink-0: #060f0c;
+  --surface-0: #060f0c; --surface-1: #0d1c17; --surface-2: #142821; --surface-3: #1f382e;
+  --glass-strong: rgb(10 26 21 / .72);
+  --text: #f2fbf5;
+  --text-dim: rgb(242 251 245 / .8);
+  --muted: rgb(242 251 245 / .62);
+  --faint: rgb(242 251 245 / .4);
+  --acid: #f2fbf5;
+  --on-acid: #061510;
+  --tint-light: #ffb3cf;
+  --tint: #f07aa8;
+  --tint-dim: #5c3045;
+  --tint2: #95dfa0;
+  --on-tint: #2a0717;
+  --hot: #ff7fb0;
+  --volt: #8fe0a8;
+  --grad-acid: linear-gradient(135deg, #ffd3e3 0%, #ff8fb8 45%, #3fae7a 100%);
+  --grad-hot: linear-gradient(135deg, #ffc2d8 0%, #f07aa8 55%, #2f8f63 100%);
+  --grad-melt: conic-gradient(from 200deg at 50% 50%, #ffd3e3, #f07aa8, #2f8f63, #95dfa0, #ffb3cf, #ffd3e3);
+}
+
 /* Ocean: midnight blue, sky and sea-glass cyan. */
 :root[data-theme="ocean"] {
   --wave-1: #b8f3ff; --wave-2: #3fb5ff; --wave-3: #2a55d9;

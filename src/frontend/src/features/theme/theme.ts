@@ -6,6 +6,8 @@ export const THEMES = [
   { id: 'daylight', name: 'Daylight', hint: 'Light paper and ink', swatch: ['#f6f3ee', '#6c56d9', '#ff9669'] },
   { id: 'jade', name: 'Jade', hint: 'Deep green with pale gold', swatch: ['#050c0a', '#4fc196', '#e6d6a0'] },
   { id: 'blossom', name: 'Cherry blossom', hint: 'Soft pink and plum', swatch: ['#fcf2f5', '#d4577f', '#8a5cc0'] },
+  { id: 'lavender', name: 'Lavender', hint: 'Lilac and soft purple', swatch: ['#f4f0fc', '#8460d6', '#c478c8'] },
+  { id: 'lotus', name: 'Lotus', hint: 'Pond green and lotus pink', swatch: ['#060f0c', '#f07aa8', '#95dfa0'] },
   { id: 'ocean', name: 'Ocean', hint: 'Midnight blue and sea glass', swatch: ['#040912', '#4f8ff0', '#80e0e0'] },
 ] as const;
 
