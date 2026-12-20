@@ -3,1227 +3,748 @@
 ## Cover Page
 
 | Field | Details |
-|---|---|
+| --- | --- |
 | **Course** | BLG 411E Software Engineering |
 | **Report name** | Design Specification |
 | **Project title** | Interlude Music App |
 | **Group name / number** | Nova |
-| **Group members** | Şevval Tüfekçi — 150230079, Lara Doğan — 150250706, Sudenaz Hasret — 150230072, M. Kağan Temur — 150230093, Efe Arda Demir — 150240078, Ahmet Taha Angın — 150230034 |
+| **Group members** | Şevval Tüfekçi — 150230079; Lara Doğan — 150250706; Sudenaz Hasret — 150230072; M. Kağan Temur — 150230093; Efe Arda Demir — 150240078; Ahmet Taha Angın — 150230034 |
 | **Instructor** | Ayşe Tosun Kühn |
-| **Submission date** | 2026-12-19 |
-| **Document version** | 1.0 |
+| **Submission date** | 2026-12-21 |
+| **Document version** | 1.1 (release v1.0) |
+
+---
+
+## Change Log
+
+| Version | Date | Author(s) | Section(s) affected | Change type | Description of change |
+| --- | --- | --- | --- | --- | --- |
+| 0.1 | 2026-12-05 | Group Nova | All | Added | Initial design |
+| 0.2 | 2026-12-15 | Group Nova | 2, 3.1, 3.2 | Updated | Media/TURN, co-hosts, approval, whispers |
+| 1.0 | 2026-12-21 | Group Nova | All | Updated | Course template; development baseline 19 Dec |
+| 1.1 | 2026-12-20 | Group Nova (draft) | 1–3 | Updated | Proposed review corrections and deployment detail |
 
 ---
 
 ## 1. Introduction
 
-### 1.1 Purpose and scope
+Interlude supports discovery, solo/room playback, publishing and analytics. Release v1.0 maps to Requirements v4.0 and Project Plan. FR-44/UC-19 was not approved. Baseline: development, 19 Dec; SHA unverified.
 
-Interlude combines music discovery, social listening, publishing and musician analytics. This document specifies the v1.0 architecture, modules, data, behaviour and interfaces for implementation and test traceability. Optional AI (FR-44) is excluded.
+| Topic | Requirements Specification | Design |
+| --- | --- | --- |
+| Private rooms (FR-50/51) | Password | Invite link; optional host approval |
+| Song requests (FR-58/UC-24) | Votes | Host/co-host approval |
+| Listening status (FR-59) | Followers | Mutual friends |
+| Recovery log (FR-53) | System | Device |
+| Chat history (FR-31) | Last hour | Last 50 messages in snapshot |
+| Rights confirmation (FR-18) | Before upload | Before publishing |
 
-### 1.2 Sources and numbering
+Verify approval and requirement alignment. Co-hosts control music but cannot remove participants.
 
-Sources: [Requirements Analysis v4.1](https://github.com/itu-itis26-doganl25/Interlude-App/blob/docs/requirements-analysis/docs/RequirementsAnalysis.md), Project Plan v4, ADR 0001 and the `development` branch as inspected on 19 December 2026. Plan v4 supersedes conflicting earlier requirements:
+**Requirement compliance and known limitations:**
 
-| Topic / Analysis ID | Earlier analysis | V4 design |
-|---|---|---|
-| FR-50, FR-51, FR-57 | Password or invite | Invite only, optional host approval |
-| FR-58 | Votes | Host/co-host approval |
-| FR-59 | Followers | Mutual friends, with privacy toggle |
-| FR-53 | Recovery log | Device-local position and idempotent event outbox |
-| FR-34 | Host only | Host and explicitly delegated co-hosts for music controls; other host privileges unchanged |
+| Requirement | Status | Remaining gap |
+| --- | --- | --- |
+| FR-07 | Partial | Access JWT valid up to 15 min after logout |
+| FR-14 | Partial | Genres on songs only |
+| FR-35 | Partial | No web room listening events; room membership unchecked |
+| FR-60 | Partial | Room list count refreshes on reload |
+| FR-64 | Partial | Web prefetch absent |
+| NFR-02 | Partial | Guest catalogue/search accessible |
+| FR-44 / UC-19 | Out of scope | Not approved |
 
-The last row records a subsequent implementation extension; it requires reconciliation with the requirement baseline. Unprefixed FR, NFR and UC identifiers refer to Analysis v4.1. V4 plan additions are prefixed P-FR to avoid collisions:
-
-| Plan ID | Analysis ID | Feature |
-|---|---|---|
-| P-FR-61 | FR-63, UC-29 | Account deletion |
-| P-FR-62 | FR-12 / FR-59, UC-05 | Settings |
-| P-FR-63 | — | Up-next recommendations |
-| P-FR-64 | — | Listening history |
-| P-FR-65 | FR-50, FR-57, UC-12 | Join approval |
-| P-FR-66 | FR-62, UC-25 | Kick/ban |
-| P-FR-67 | FR-61, UC-13 | Whispers |
-| — | FR-64, UC-10 | Optional preloading |
-
-Retired FR-02, FR-43 and NFR-13 are delivery commitments (Analysis Appendix A), not product requirements. Listening-event recording and native platform variants are no longer standalone use cases.
-
-### 1.3 Status and evidence
-
-**Built** denotes an implemented design supported by the earlier baseline or current repository; **Integrated** denotes the team's 17–18 December staging/regression observations, not production acceptance; **Partial** identifies remaining gaps; **Proposed** identifies an unconfirmed design choice. Status does not certify every acceptance criterion. Quantitative measurements belong in the Test Specification/Report. Key implementation references: [rooms](https://github.com/itu-itis26-doganl25/Interlude-App/tree/development/src/backend/apps/rooms), [accounts](https://github.com/itu-itis26-doganl25/Interlude-App/tree/development/src/backend/apps/accounts), [moderation](https://github.com/itu-itis26-doganl25/Interlude-App/tree/development/src/backend/apps/moderation), [media server](https://github.com/itu-itis26-doganl25/Interlude-App/tree/development/src/server).
-
+Reported 21–26 ms drift and chat target (<300 ms) need test setup, samples, method and report. No new tests or code changes.
 
 ---
 
-## 2. Software Architecture
+## 2. System Architecture
 
-### 2.1 Architectural drivers
+### 2.1 System Architecture Diagram
 
-| Driver | Requirement | Consequence |
-|---|---|---|
-| Everyone in a room hears the same moment | FR-32, NFR-08 (< 500 ms drift) | A media server sends one audio stream to the whole room |
-| Presence and chat feel immediate | FR-29, FR-30, NFR-07 (< 300 ms) | WebSocket instead of polling |
-| Media is never public | FR-23, NFR-04 | Private storage and time-limited URLs |
-| Room capacity must hold under simultaneous joins | FR-49 | ACID transactions and row locks |
-| Six developers, eight weeks, two clients | Project constraints, NFR-17 | One backend, one API |
+- **Internal components:** Web, mobile, backend, media server, TURN relay, PostgreSQL.
+- **External components:** Azure Blob Storage (UT-08), GitHub Actions (UT-07).
 
-### 2.2 Choosing the architecture
+![System architecture](d/a.png)
 
-| Criterion | Modular monolith + media server (**chosen**) | Microservices |
-|---|---|---|
-| Deployment | One backend container and one media server | A container, pipeline and database per service |
-| Consistency | One transaction can cover several domains | Sagas and eventual consistency |
-| Performance | In-process calls | A network hop for every cross-domain call |
-| Scaling | The whole backend scales together | Each service scales alone |
-| Fault isolation | A backend crash stops all features | Failures stay within one service |
-| Team fit | Six people, 20 simulated users | Suits several independent teams |
+#### Internal Components
 
-Demo load needs no independent scaling; cross-domain deletion/takedown benefits from transactions. We accept weaker fault isolation. UDP and continuous audio encoding justify a separate media service.
+| Component | Technology | Role |
+| --- | --- | --- |
+| Web client | React, TypeScript | Pages, player, rooms |
+| Mobile client | React Native, Expo | Core screens, player, rooms |
+| Backend | Django REST Framework, Channels | Rules, data, authorization |
+| Media server | Go, Pion WebRTC, FFmpeg | One Opus stream per room |
+| TURN relay | Coturn, shared-secret credentials | Relay fallback; 1 h credentials |
+| PostgreSQL | PostgreSQL 16 on VM | Application data |
 
-**Style.** Interlude is a **client–server** system with a **layered** backend. Clients use **synchronous request–reply** (REST) for actions and **publish–subscribe** (WebSocket) for room events.
+#### External Components
 
-### 2.3 Component view
+| Component | Use |
+| --- | --- |
+| Azure Blob Storage (UT-08) | Private audio, covers, avatars; signed URLs |
+| GitHub Actions (UT-07) | App checks/tests and web build; no Go job |
 
-```mermaid
-flowchart LR
-    subgraph Clients
-        Web["Web app<br/>React, TypeScript"]
-        Mobile["Mobile app<br/>React Native, Expo"]
-    end
-    API["Backend<br/>Django REST + Channels"]
-    Media["Media server<br/>Go, Pion, ffmpeg"]
-    DB[("PostgreSQL")]
-    Blob[("Azure Blob Storage")]
+**System architecture notes:** Clients use REST and room WebSockets. The backend alone writes PostgreSQL on a private Azure network. Solo clients read Blob audio directly; the media server encodes room audio once. Nginx shares the web/API origin.
 
-    Web -->|"REST, WebSocket"| API
-    Mobile -->|"REST, WebSocket"| API
-    Web <-->|"WebRTC"| Media
-    Mobile <-->|"WebRTC"| Media
-    API -->|"SQL"| DB
-    API -->|"store files, sign URLs"| Blob
-    Web -->|"audio by signed URL"| Blob
-    Mobile -->|"audio by signed URL"| Blob
-    API -->|"authenticated control"| Media
-    Media -->|"read song"| Blob
-```
+#### Deployment Architecture
 
-| Component | Responsibility | Status |
-|---|---|---|
-| Web app | Web pages, player, room client | Integrated |
-| Mobile app | Native screens, REST, player, rooms | Integrated; device coverage to document |
-| Backend | Data, business rules, authorization | Integrated |
-| Media server | Shared audio and timing data per room | Integrated on Azure |
-| PostgreSQL | Application data | Built |
-| Blob Storage | Audio, covers, avatars | Built |
+![Azure deployment architecture](d/c.png)
 
-Django authorizes actions; media and storage validate signed tokens and URLs.
+Container Apps hosts web/API; media/TURN use a VM for inbound UDP. ACR, managed identities, VNet and NSG support deployment. Verify resource inventory and release configuration.
 
-### 2.4 Deployment view
+**Architectural decisions and constraints:**
 
-```mermaid
-flowchart TB
-    Browser["Browser"]
-    Phone["Phone"]
-    subgraph Azure["Azure, Germany West Central"]
-        subgraph ACA["Container Apps"]
-            FE["Frontend container<br/>Nginx + React build"]
-            BE["Backend container<br/>Uvicorn, one replica"]
-        end
-        subgraph VM["Virtual machines"]
-            PG[("PostgreSQL 16")]
-            MS["Go media server<br/>Nginx HTTPS"]
-            TURN["coturn<br/>STUN / TURN"]
-        end
-        BS[("Private blob container")]
-    end
-    Browser -->|"HTTPS, WSS"| FE
-    FE -->|"proxy /api, /ws"| BE
-    Phone -->|"HTTPS, WSS"| BE
-    BE -->|"TLS, private network"| PG
-    BE -->|"HTTPS"| BS
-    Browser -->|"HTTPS"| BS
-    Browser <-->|"WebRTC direct"| MS
-    Phone <-->|"WebRTC direct"| MS
-    Browser <-->|"TURN relay"| TURN
-    Phone <-->|"TURN relay"| TURN
-    TURN <--> MS
-    Phone -->|"HTTPS"| BS
-    BE -->|"private control"| MS
-    MS -->|"HTTPS"| BS
-```
+| ID | Decision | Requirement addressed |
+| --- | --- | --- |
+| AD-01 | Modular monolith; shared transactions | NFR-13 |
+| AD-02 | Central WebRTC media; independent of host | FR-32/33, NFR-08 |
+| AD-03 | Signed URLs/ranges; bypass backend audio | FR-23, NFR-04/09 |
+| AD-04 | REST join, WS actions, shared services | FR-08/09 |
+| AD-05 | Backend-only 30 s control token | FR-34 |
+| AD-06 | Web session; mobile JWT 15 min/30 d | FR-05/07, NFR-02 |
+| AD-07 | Raw events; reusable counting rule | FR-35/36 |
 
-- Nginx gives the web app and the API one origin, so session cookies work without CORS.
-- Room events use an in-memory channel layer, so the backend runs one replica. Shared channel state (e.g. Redis) would be required before scaling.
-- The Go media server and coturn run on an Azure VM for UDP. HTTPS signaling, NAT mapping, authenticated ICE configuration and temporary TURN credentials are configured. Direct/relay audio and Wi-Fi/mobile-data/Eduroam connectivity were exercised on staging (WBS-11.2).
-- GitHub Actions checks application code and tests. Azure Container Registry stores version-tagged images; Container Apps receive backend/frontend revisions, and the VM runs the media container. The production v1.0.0 deployment is a separate delivery milestone.
+Constraints: one backend replica without Redis, browser-dependent drift alignment and limited Azure credits (NFR-16).
 
-### 2.5 Design decisions
+### 2.2 Component (Package) Diagram
 
-| ID | Decision | Alternative | Reason |
-|---|---|---|---|
-| DD-01 | Session cookie on web, JWT on mobile | One scheme | Scripts cannot read an HTTP-only cookie; native apps handle tokens more easily |
-| DD-02 | Central WebRTC media server | Host streams to peers; each client plays the file | Audio survives the host leaving, and all receive the same packets (ADR 0001) |
-| DD-03 | Signed media URLs | Stream through the backend | Keeps audio traffic off the backend; storage supports seeking |
-| DD-04 | Join rooms by REST, announce by WebSocket | WebSocket only | Access rules sit in one place and return ordinary HTTP errors |
-| DD-05 | Media timing over WebRTC; Django stores recovery checkpoint | Broadcast position over WebSocket | Shared clock; restart recovery |
-| DD-06 | Store raw listening events | Keep counters | The 30-second play rule can change without losing data |
-| DD-07 | Recovery state on the device | Store it on the server | Works offline and adds no traffic |
-| DD-08 | Mobile depends on service interfaces | Call the API from screens | Screens were built and tested before the API existed |
+![Component diagram](d/b.png)
+
+**Component diagram notes:** Django apps own rules and tables. Solid arrows show requests; dashed arrows show dependencies. All use CMP-03 for users; search crosses catalogue, rooms and profiles.
+
+#### Component and Service Responsibilities
+
+| ID | Component | Responsibilities | Inputs | Outputs | Tasks |
+| --- | --- | --- | --- | --- | --- |
+| CMP-01 | Web client | Pages, player, recovery, events, rooms | Actions, JSON, audio | REST/WS, events | T-01/08; WBS-9.2/13.2 |
+| CMP-02 | Mobile client | Screens, player, room services | Actions, JSON, audio | REST/WS, events | T-14 |
+| CMP-03 | Accounts | Auth, roles, settings, deletion | Credentials, roles | Sessions, tokens, users | T-02/03 |
+| CMP-04 | Profiles and social | Profiles, follows, friends | Edits, follows | Profiles, status | T-04 |
+| CMP-05 | Catalogue and media | Songs, albums, uploads, likes, search | Files, queries | Catalogue, signed URLs | T-05–T-07; WBS-8.1 |
+| CMP-06 | Playlists and library | Playlists, saved items | Edits | Ordered lists | T-08 |
+| CMP-07 | Rooms and real time | Access, chat, requests, queue, moderation | REST/WS | State, events, control | T-09–T-11 |
+| CMP-08 | Analytics and discovery | Events, dashboards, home, history | Events, ranges | Aggregates, lists | T-12/13 |
+| CMP-09 | Moderation | Reports, decisions, takedown | Reports, decisions | Status, unpublished songs | T-03 |
+| CMP-10 | Media server | ICE, encoding, synchronization, peers | Offers, commands, audio | Opus, state | WBS-11.1/11.2 |
 
 ---
 
-## 3. Low-Level Design
-
-### 3.1 Backend modules
-
-Each Django app is a module owning its tables, rules and endpoints.
-
-```mermaid
-flowchart TD
-    profiles["profiles<br/>profiles, follows"]
-    analytics["analytics<br/>events, statistics, discovery"]
-    playlists["playlists"]
-    rooms["rooms<br/>presence, chat, queue, playback"]
-    moderation["moderation<br/>copyright reports"]
-    library["library<br/>saved items"]
-    catalogue["catalogue<br/>songs, likes, search, streaming"]
-    accounts["accounts<br/>users, roles"]
-
-    profiles --> analytics
-    profiles --> catalogue
-    analytics --> rooms
-    analytics --> catalogue
-    playlists --> catalogue
-    rooms --> catalogue
-    moderation --> catalogue
-    moderation --> rooms
-    library --> catalogue
-    library --> playlists
-    catalogue --> accounts
-    catalogue -.->|"search only"| rooms
-    catalogue -.->|"search only"| profiles
-```
-
-Every module also uses `accounts`; those arrows are omitted. Inside a module, calls normally go downwards:
-
-| Layer | Files | Responsibility |
-|---|---|---|
-| Presentation | `views.py`, `consumers.py` | Receive requests, check permission, choose the response |
-| Data transfer | `serializers.py` | Validate input, choose which fields leave the server |
-| Business | `services.py` | Rules and transactions |
-| Data access | `models.py` | Tables, constraints, queries |
-
-Relaxed layering permits direct model access for simple reads/CRUD; see Section 3.6 for violations.
-
-### 3.2 Domain class diagram
-
-```mermaid
-classDiagram
-    class User {
-        +username: str
-        +email: str
-        +role: Role
-        +display_name: str
-        +is_active: bool
-        +has_role(roles: Role) bool
-    }
-    class Album {
-        +title: str
-        +release_date: date
-    }
-    class Song {
-        +title: str
-        +genres: Genre[]
-        +audio_file: File
-        +duration_seconds: int
-        +rights_confirmed: bool
-        +is_published: bool
-        +clean() void
-    }
-    class Genre {
-        +name: str
-    }
-    class SongQuerySet {
-        +visible_to(user: User) SongQuerySet
-        +with_like_info(user: User) SongQuerySet
-    }
-    class SongLike {
-        +created_at: datetime
-    }
-    class Follow {
-        +created_at: datetime
-    }
-    class Playlist {
-        +name: str
-        +is_displayed: bool
-    }
-    class PlaylistItem {
-        +position: int
-    }
-    class Room {
-        +name: str
-        +is_private: bool
-        +invite_token: str
-        +auto_approve: bool
-        +is_active: bool
-        +is_playing: bool
-        +position_seconds: float
-        +playing_since: datetime
-    }
-    class RoomParticipant {
-        +joined_at: datetime
-        +is_cohost: bool
-    }
-    class JoinRequest {
-        +created_at: datetime
-    }
-    class ListeningEvent {
-        +event_type: EventType
-        +position_seconds: int
-        +client_event_id: UUID
-        +context: str
-    }
-
-    User "1" --> "0..*" Song : publishes
-    User "1" --> "0..*" Album : publishes
-    Album "0..1" o-- "0..*" Song
-    Song "0..*" -- "0..*" Genre
-    SongQuerySet ..> Song : selects
-    User "1" --> "0..*" SongLike
-    SongLike "0..*" --> "1" Song
-    User "1" --> "0..*" Follow : follower
-    Follow "0..*" --> "1" User : followee
-    User "1" --> "0..*" Playlist : owns
-    Playlist "1" *-- "0..*" PlaylistItem
-    PlaylistItem "0..*" --> "1" Song
-    User "1" --> "0..*" Room : hosts
-    Room "1" *-- "0..10" RoomParticipant
-    RoomParticipant "0..*" --> "1" User
-    Room "1" *-- "0..*" JoinRequest
-    JoinRequest "0..*" --> "1" User
-    ListeningEvent "0..*" --> "1" Song
-    ListeningEvent "0..*" --> "0..1" User
-    ListeningEvent "0..*" --> "0..1" Room
-```
-
-Song/album is aggregation (songs survive deletion); participant/room is composition.
-
-### 3.3 Room module class diagram
-
-In Python, `RoomService` and `RoomEvents` are modules of functions, shown as «module».
-
-```mermaid
-classDiagram
-    class RoomViewSet {
-        +create(request) Response
-        +join(request, pk: int) Response
-        +leave(request, pk: int) Response
-        +cancel_join(request, pk: int) Response
-        +regenerate_invite(request, pk: int) Response
-        +media_token(request, pk: int) Response
-    }
-    class RoomConsumer {
-        -room_id: int
-        -user: User
-        +connect() void
-        +receive(text_data: str) void
-        +disconnect(code: int) void
-        -_check_access() tuple
-        -_snapshot() dict
-        -_leave_if_gone(grace: float) void
-    }
-    class RoomService {
-        <<module>>
-        +create_room(host: User, name: str, is_private: bool, auto_approve: bool) Room
-        +join_room(room_id: int, user: User, invite: str, approved: bool) RoomOrRequest
-        +cancel_join_request(room_id: int, user: User) void
-        +decide_join_request(room_id: int, request_id: int, host: User, approve: bool) JoinRequest
-        +leave_room(room_id: int, user: User) Room
-        +regenerate_invite_token(room_id: int, host: User) str
-    }
-    class RoomEvents {
-        <<module>>
-        +participant_joined(room_id: int, participant) void
-        +participant_left(room_id: int, user: User, new_host: User, closed: bool) void
-        +join_request_created(room: Room, request: JoinRequest) void
-        +join_request_resolved(room_id: int, request_id: int, user: User, outcome: str, host_id: int) void
-    }
-    class MediaAccess {
-        <<module>>
-        +issue_access(room: Room, user: User) dict
-    }
-    class Room {
-        +name: str
-        +is_private: bool
-        +is_active: bool
-        +is_playing: bool
-        +position_seconds: float
-        +playing_since: datetime
-    }
-    class RoomParticipant {
-        +joined_at: datetime
-        +is_cohost: bool
-    }
-    class RoomConnection {
-        +channel_name: str
-    }
-    class JoinRequest {
-        +created_at: datetime
-    }
-
-    RoomViewSet ..> RoomService : calls
-    RoomConsumer ..> RoomService : calls
-    RoomViewSet ..> MediaAccess : calls
-    RoomService ..> RoomEvents : announces after commit
-    RoomEvents ..> RoomConsumer : delivers through channel group
-    RoomService ..> Room
-    RoomService ..> RoomParticipant
-    RoomService ..> JoinRequest
-    RoomConsumer ..> RoomConnection
-    class Playback {
-        <<module>>
-        +load()
-        +play()
-        +pause()
-        +seek()
-    }
-    class SongRequests {
-        <<module>>
-        +create()
-        +approve()
-        +reject()
-    }
-    RoomConsumer ..> Playback
-    RoomConsumer ..> SongRequests
-    Playback ..> MediaAccess
-    SongRequests ..> RoomEvents
-```
-
-Join returns `Room | JoinRequest`. REST and WebSocket share membership rules; playback and requests are separate modules. Domain exceptions become protocol-specific errors.
-
-### 3.4 Mobile client class diagram
-
-The mobile app follows **MVVM**: screens are views, hooks and providers are view-models, and services are the model.
-
-```mermaid
-classDiagram
-    class PlayerScreen
-    class PlayerProvider {
-        -queue: QueueItem[]
-        -currentIndex: int
-        -repeat: RepeatMode
-        +play(song: Song, context: Song[]) void
-        +toggle() void
-        +next() void
-        +seek(positionMs: int) void
-    }
-    class PlayerService {
-        <<interface>>
-        +load(song: Song) void
-        +play() void
-        +pause() void
-        +seek(positionMs: int) void
-        +prefetch(songs: Song[]) void
-        +onProgress(callback) Unsubscribe
-        +onEnded(callback) Unsubscribe
-    }
-    class MockPlayerService
-    class AudioPlayerService
-    class ListeningOutbox {
-        <<interface>>
-        +report(event: ListeningReport) Promise
-        +start(userId: str) Promise
-        +flush() Promise
-        +reset() Promise
-    }
-
-    PlayerScreen --> PlayerProvider : observes
-    PlayerProvider --> PlayerService
-    PlayerProvider --> ListeningOutbox : through ListeningService
-    PlayerService <|.. MockPlayerService
-    PlayerService <|.. AudioPlayerService
-```
-
-Other services follow the interface pattern; `services/index.ts` selects implementations without changing screens. Web PlayerProvider persists above routes.
-
-### 3.5 Design patterns
-
-| Pattern | Classification | Realization | Rationale |
-|---|---|---|---|
-| Strategy | Behavioral (GoF) | `PlayerService` and other mobile services; Django's storage backend | Swap mock for real, or local disk for Azure, without changing callers |
-| Observer | Behavioral (GoF) | `onProgress`, `onEnded`; room channel groups | Publishers do not know their listeners |
-| Adapter | Structural (GoF) | Mobile API service adapters | Convert API fields to mobile types (`duration_seconds` → `durationMs`) |
-| Decorator | Structural (GoF) | `RoomAuthMiddleware` wraps the WebSocket application | Adds authentication without changing the wrapped code |
-| Service layer | Architectural | `rooms/services.py` | One copy of each rule for two protocols |
-| Data transfer object | Architectural | Serializers | Choose which model fields leave the server |
-| Active record | Data access | Django models | Each object maps to one row and saves itself |
-| Client-side outbox | Architectural | Web `eventQueue`, mobile `ListeningOutbox` | Events are stored on the device before sending, so they survive a lost connection |
-
-### 3.6 Design principles
-
-| Principle | Application |
-|---|---|
-| Single responsibility | Views handle HTTP, services handle rules, models handle data |
-| Open/closed | A new player engine is a new `PlayerService` class; `PlayerProvider` does not change |
-| Liskov substitution | Tests replace `PlayerService` with fakes and the provider's behaviour holds |
-| Interface segregation | Mobile has several small service interfaces instead of one API object |
-| Dependency inversion | Mobile view-models depend on interfaces, not on HTTP |
-| Don't repeat yourself | `visible_to()` defines who may see a song; `counted_play()` defines a play for every statistic |
-| Design by contract | `join_room` — *pre:* room active; *post:* the user is a participant or has a pending request; *invariant:* at most 10 participants |
-
-Modules have domain cohesion; analytics has communicational cohesion through shared events. Shared database/model coupling enables joins and transactions but spreads schema changes.
-
-**Known weaknesses:**
-
-- **Upward call.** `rooms/services.py` calls `realtime.py`, which uses serializers from the layer above. Passing plain data to `realtime.py` would remove this.
-- **Cyclic dependency.** Search in `catalogue` reads `rooms` and `profiles`, which depend on `catalogue`. A separate `search` module would remove the cycle.
-- **God-class tendency.** Large player and room components make changes harder; feature-specific hooks and room panels separate request, participant and playback concerns.
-
----
-
-## 4. Data Design
-
-### 4.1 Entity–relationship diagram
-
-```mermaid
-erDiagram
-    USER ||--o{ ALBUM : publishes
-    SONG }o--o{ GENRE : tags
-    USER ||--o{ SONG : publishes
-    ALBUM |o--o{ SONG : contains
-    USER ||--o{ SONG_LIKE : gives
-    SONG ||--o{ SONG_LIKE : receives
-    USER ||--o{ FOLLOW : "is follower in"
-    USER ||--o{ FOLLOW : "is followed in"
-    USER ||--o{ PLAYLIST : owns
-    PLAYLIST ||--o{ PLAYLIST_ITEM : has
-    SONG ||--o{ PLAYLIST_ITEM : "appears in"
-    USER ||--o{ ROOM : hosts
-    SONG |o--o{ ROOM : "plays in"
-    ROOM ||--o{ ROOM_PARTICIPANT : has
-    USER ||--o{ ROOM_PARTICIPANT : "takes part"
-    ROOM ||--o{ ROOM_CONNECTION : has
-    USER ||--o{ ROOM_CONNECTION : opens
-    ROOM ||--o{ JOIN_REQUEST : receives
-    USER ||--o{ JOIN_REQUEST : makes
-    SONG ||--o{ LISTENING_EVENT : "played in"
-    USER |o--o{ LISTENING_EVENT : generates
-    ROOM |o--o{ LISTENING_EVENT : "context of"
-
-    USER {
-        bigint id PK
-        varchar username UK
-        varchar email UK
-        varchar password
-        varchar role
-        varchar display_name
-        varchar bio
-        varchar avatar
-        json links
-        boolean is_active
-        boolean show_listening_now
-        boolean show_recently_played
-        boolean autoplay
-        boolean data_saver
-        timestamp copyright_banned_at
-    }
-    GENRE {
-        bigint id PK
-        varchar name
-    }
-    ALBUM {
-        bigint id PK
-        bigint artist_id FK
-        varchar title
-        text description
-        varchar cover
-        date release_date
-    }
-    SONG {
-        bigint id PK
-        bigint artist_id FK
-        bigint album_id FK
-        varchar title
-        smallint track_number
-        varchar audio_file
-        varchar cover
-        int duration_seconds
-        bigint file_size
-        varchar mime_type
-        boolean rights_confirmed
-        boolean is_published
-    }
-    SONG_LIKE {
-        bigint id PK
-        bigint user_id FK
-        bigint song_id FK
-        timestamp created_at
-    }
-    FOLLOW {
-        bigint id PK
-        bigint follower_id FK
-        bigint followee_id FK
-        timestamp created_at
-    }
-    PLAYLIST {
-        bigint id PK
-        bigint owner_id FK
-        varchar name
-        boolean is_displayed
-    }
-    PLAYLIST_ITEM {
-        bigint id PK
-        bigint playlist_id FK
-        bigint song_id FK
-        int position
-    }
-    ROOM {
-        bigint id PK
-        bigint host_id FK
-        bigint current_song_id FK
-        varchar name
-        varchar description
-        boolean is_private
-        varchar invite_token UK
-        boolean auto_approve
-        boolean is_playing
-        float position_seconds
-        timestamp playing_since
-        boolean is_active
-        timestamp closed_at
-    }
-    ROOM_PARTICIPANT {
-        bigint id PK
-        bigint room_id FK
-        bigint user_id FK
-        timestamp joined_at
-        boolean is_cohost
-    }
-    ROOM_CONNECTION {
-        bigint id PK
-        bigint room_id FK
-        bigint user_id FK
-        varchar channel_name UK
-    }
-    JOIN_REQUEST {
-        bigint id PK
-        bigint room_id FK
-        bigint user_id FK
-        timestamp created_at
-    }
-    LISTENING_EVENT {
-        bigint id PK
-        bigint user_id FK
-        bigint song_id FK
-        bigint room_id FK
-        varchar event_type
-        int position_seconds
-        uuid client_event_id
-        timestamp created_at
-    }
-```
-
-Passwords are stored as hashes, files as storage paths. Settings live on User. The extended room and moderation models are shown separately for readability; song requests are persisted as chat messages of kind `request`, not a separate entity.
-
-```mermaid
-erDiagram
-    ROOM ||--o{ CHAT_MESSAGE : contains
-    USER |o--o{ CHAT_MESSAGE : authors
-    USER |o--o{ CHAT_MESSAGE : receives
-    SONG |o--o{ CHAT_MESSAGE : requested
-    ROOM ||--o{ QUEUED_SONG : queues
-    SONG ||--o{ QUEUED_SONG : waits
-    USER |o--o{ QUEUED_SONG : requested_by
-    ROOM ||--o{ ROOM_BAN : has
-    USER ||--o{ ROOM_BAN : receives
-    SONG ||--o{ COPYRIGHT_REPORT : reported
-    USER |o--o{ COPYRIGHT_REPORT : files
-    USER |o--o{ COPYRIGHT_REPORT : handles
-
-    CHAT_MESSAGE {
-        bigint id PK
-        bigint room_id FK
-        bigint author_id FK
-        bigint recipient_id FK
-        bigint song_id FK
-        varchar kind
-        varchar text
-        varchar request_status
-        timestamp created_at
-    }
-    QUEUED_SONG {
-        bigint id PK
-        bigint room_id FK
-        bigint song_id FK
-        bigint requested_by_id FK
-        timestamp added_at
-        int position
-    }
-    ROOM_BAN {
-        bigint id PK
-        bigint room_id FK
-        bigint user_id FK
-        timestamp created_at
-    }
-    COPYRIGHT_REPORT {
-        bigint id PK
-        bigint song_id FK
-        bigint reporter_id FK
-        bigint handled_by_id FK
-        text description
-        varchar status
-        timestamp created_at
-        timestamp handled_at
-    }
-```
-
-Email/username identify an account; genre names are case-insensitively unique. Optional foreign keys include a system message's author, whisper recipient, requested song and deleted report participants.
-
-### 4.2 Integrity and concurrency
-
-The database enforces the rules that must hold even if application code is wrong:
-
-| Rule | Mechanism | Requirement |
-|---|---|---|
-| A role is listener, musician or admin | Check constraint | FR-09 |
-| A published song has confirmed rights | Check constraint (Section 5.6 tightens it) | FR-18 |
-| One like per user and song | Unique pair | FR-54 |
-| One follow per pair; no self-follow | Unique pair, check | FR-45 |
-| An event is stored once, even if resent | Unique (user, client_event_id) | FR-53 |
-| At most 10 people in a room | **Pessimistic lock** (Section 5.1) | FR-49 |
-| Playlist positions never collide | Pessimistic lock and unique pair | FR-47 |
-| One pending request per room/author/song | Conditional unique constraint on request messages | FR-58 |
-| One participant/ban per room/user | Unique pairs | FR-49, P-FR-66 |
-| Copyright-banned user is inactive | Check constraint | FR-11 |
-
-Row locking serializes simultaneous joins; counting alone could admit an eleventh participant.
-
-Indexes cover publication/date, song/type events, user/date events and both follow directions.
-
-### 4.3 Deletion rules
-
-| Deleted | Effect |
-|---|---|
-| Song | Likes, playlist entries and events cascade; files removed after commit |
-| Album | Songs remain with a null album |
-| Empty room | Marked inactive; listening events retain their context |
-| Account | Follows, likes, saved items, own playlists/music, memberships, hosted rooms and authored chat cascade; surviving listening events and report identities are anonymized |
-
-**Account deletion (P-FR-61 / FR-63, UC-29).** Password confirmation precedes the atomic deletion. Refresh tokens are blacklisted, database relations handle cleanup, and storage files are deleted after commit. The implementation currently cascades hosted rooms rather than transferring them, unlike ordinary room departure; preserving occupied rooms after host account deletion is a possible improvement. Copyright reports retain nullable reporter/handler references; reports on deleted songs cascade.
-
----
-
-## 5. Behavioural Design
-
-### 5.1 Joining a private room (UC-12)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor G as Guest
-    participant V as RoomViewSet
-    participant S as RoomService
-    participant DB as PostgreSQL
-    participant E as RoomEvents
-    actor H as Host
-
-    G->>V: POST /api/rooms/3/join/ (invite)
-    V->>S: join_room(3, user, invite)
-    S->>DB: BEGIN, SELECT room 3 FOR UPDATE
-    DB-->>S: room, now locked
-    alt user is banned
-        S-->>V: raise RoomBanned
-        V-->>G: 403 room_banned
-    else invite is wrong
-        S-->>V: raise RoomPrivate
-        V-->>G: 404 room_private
-    else invite is correct
-        S->>DB: SELECT COUNT(*) of participants
-        DB-->>S: count
-        alt count is 10
-            S-->>V: raise RoomFull
-            V-->>G: 409 room_full
-        else auto-approve is on
-            S->>DB: INSERT participant, COMMIT
-            S->>E: participant_joined
-            E-->>H: WebSocket participant.joined
-            S-->>V: Room
-            V-->>G: 200 room and media token
-        else host approves each joiner
-            S->>DB: INSERT join_request, COMMIT
-            S->>E: join_request_created
-            E-->>H: WebSocket join_request.created
-            S-->>V: JoinRequest
-            V-->>G: 202 pending
-        end
-    end
-```
-
-Events follow commit, preventing phantom joins. Pending users wait on WebSocket; approval rechecks capacity under lock.
-
-### 5.2 Playing a song (UC-10)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor L as Listener
-    participant P as PlayerProvider
-    participant Q as EventQueue
-    participant V as SongViewSet
-    participant A as ListeningEventCreateView
-    participant DB as PostgreSQL
-    participant B as Blob Storage
-
-    L->>P: press play
-    P->>V: GET /api/catalogue/songs/12/stream/
-    V->>DB: Song.objects.visible_to(user)
-    alt not visible to this user
-        V-->>P: 404
-        P-->>L: "not available"
-    else visible
-        V->>B: does the file exist?
-        B-->>V: yes
-        V-->>P: signed URL, expires_at
-        P->>B: GET audio with Range header
-        B-->>P: 206 Partial Content
-        P->>Q: track("play")
-        Q->>Q: save on device
-        Q->>A: POST /api/analytics/events/
-        L->>P: skip at 45 s
-        P->>Q: track("skip", 45)
-        Q->>A: POST /api/analytics/events/
-        A->>DB: INSERT, ignored if already stored
-    end
-```
-
-A 45-second skip counts as a play. Expired URLs are refreshed, preserving position.
-
-### 5.3 Synchronized playback (UC-14)
-
-Web and mobile join the Go media server using short-lived room tokens. The room WebSocket carries commands, not audio or continuously sampled position. The media server runs ffmpeg and shares Opus frames; its data channel reports timing and synchronization state.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor H as Host or co-host
-    participant D as Django / RoomConsumer
-    participant M as Go media server
-    participant B as Blob Storage
-    actor P as Participants
-    P->>D: Join / media-token
-    D-->>P: Media URL and token
-    P->>M: GET ICE config, POST offer
-    M-->>P: ICE servers and SDP answer
-    H->>D: playback.load (song_id)
-    D->>D: Check controller and song
-    alt not authorized
-        D-->>H: error (not_host)
-    else authorized
-        D->>M: POST control (load, signed URL)
-        M->>B: GET audio
-        B-->>M: audio
-        M-->>P: Shared WebRTC audio + timing
-        D-->>P: playback.changed
-    end
-    loop During playback
-        P->>M: Receiver delay
-        M-->>P: Shared delay target
-    end
-```
-
-Django authenticates play/pause/seek/load and stores recovery fields (`is_playing`, `position_seconds`, `playing_since`); the media server owns live timing. Only a backend-issued control token can invoke control operations. On kick/ban, a remove command disconnects that user's media peers and revokes previously issued tokens. A legitimate later token can reconnect a kicked user. The reported staging checks include synchronized playback across networks; numerical drift against NFR-08 remains a test measurement. FR-35 listening events distinguish solo and room contexts; validation and analytics accuracy require dedicated tests.
-
-### 5.4 State models
-
-**A person in a room:**
-
-```mermaid
-stateDiagram-v2
-    [*] --> Waiting : join, approval needed
-    [*] --> Offline : join accepted, start 30 s timer (proposed)
-    Waiting --> Online : host approves on open socket
-    Waiting --> [*] : declined or withdrawn
-    Offline --> Online : socket opens
-    Online --> Offline : last socket drops, start 30 s timer
-    Offline --> [*] : timer ends, leave room
-    Online --> [*] : leaves
-    Online --> Removed : kicked or banned
-    Offline --> Removed : kicked or banned
-    Removed --> [*]
-```
-
-**The room itself:**
-
-```mermaid
-stateDiagram-v2
-    [*] --> Active : create, creator becomes host
-    Active --> Active : host leaves, co-host first, then earliest joiner
-    Active --> Closed : last person leaves
-    Closed --> [*]
-```
-
-A kicked person may rejoin; a banned one cannot. The host alone moderates and delegates co-host status. On departure, the earliest co-host succeeds the host, otherwise the earliest participant. Starting a grace timer for joins without sockets and clearing stale connections on backend restart remain proposed reliability improvements.
-
-On reconnecting, a client replaces its whole room state with the snapshot it receives, so missed events need no replay (NFR-11).
-
-### 5.5 Room chat, whispers and song requests (UC-13, UC-24)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor S as Sender
-    participant C as RoomConsumer
-    participant V as RoomService
-    participant DB as PostgreSQL
-    participant E as RoomEvents
-    actor P as Participants
-    S->>C: chat.send or chat.whisper
-    C->>V: Validate membership, text, recipient
-    alt invalid or rate limited
-        V-->>C: error
-        C-->>S: error with action
-    else valid
-        V->>DB: INSERT chat_message, COMMIT
-        alt whisper
-            V->>E: Sender and recipient groups only
-            E-->>S: chat.message
-            E-->>P: Recipient only
-        else public
-            V->>E: Room group
-            E-->>P: chat.message
-        end
-    end
-```
-
-Messages are trimmed and limited to 500 characters. Snapshots include the last 50 visible messages; older messages are paginated. Whispers are filtered for both snapshot and history. This differs from FR-31's last-hour window; acceptance must clarify the history policy. The client restores failed message drafts where the error identifies the action.
-
-```mermaid
-sequenceDiagram
-    actor L as Listener
-    participant C as RoomConsumer
-    participant R as SongRequests
-    participant DB as PostgreSQL
-    actor H as Host/co-host
-    L->>C: song_request.create (song_id)
-    C->>R: Check membership and published song
-    R->>DB: Insert pending request message
-    R-->>H: chat.message
-    H->>C: song_request.approve or reject
-    C->>R: Verify controller and pending request
-    alt approve
-        R->>DB: Mark queued; append QueuedSong
-    else reject
-        R->>DB: Mark rejected
-    end
-    R-->>L: song_request.updated
-    R-->>H: queue.changed on queue change
-```
-
-The conditional unique constraint rejects duplicate pending requests (`already_requested`); updates after commit synchronize clients. On reconnect the snapshot includes the queue and all pending requests. Playback consumes the first queue item; concurrent end-of-track notifications are deduplicated.
-
-### 5.6 Publishing and takedown (UC-07, UC-08, UC-22, UC-26)
-
-```mermaid
-stateDiagram-v2
-    [*] --> Draft : validated upload
-    Draft --> Published : rights confirmed, publish
-    Published --> Draft : unpublish or takedown
-    Draft --> [*] : delete
-```
-
-Uploads require type, size and content validation. FR-18 requires rights confirmation before accepting audio; the database constraint guarantees it at publication, not for drafts. This remains an acceptance gap unless upload validation enforces the earlier check.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor A as Admin
-    participant V as ReportViewSet
-    participant S as ModerationService
-    participant DB as PostgreSQL
-    A->>V: POST /api/reports/7/remove/
-    V->>V: Authorize admin
-    alt not admin
-        V-->>A: 403
-    else admin
-        V->>S: Takedown
-        S->>DB: BEGIN; unpublish all uploader songs
-        S->>DB: Deactivate uploader; copyright_banned_at
-        S->>DB: Clear affected room song; resolve open reports
-        S->>DB: COMMIT
-        S-->>V: result
-        V-->>A: success
-    end
-```
-
-A listener creates a report (UC-22); an admin may remove content or reject the complaint (UC-26). Copyright bans are permanent, unlike ordinary deactivation. Existing signed URLs may remain valid until expiry; new stream requests are denied. Open room sockets are not necessarily notified immediately, a known takedown limitation. Verify queue/ongoing playback behaviour in acceptance testing.
-
----
-
-## 6. Interface Design
-
-### 6.1 REST conventions
-
-Resources live under `/api/`, use integer ids, `snake_case` fields, ISO 8601 times and seconds. Lists use page-number pagination (normally 20 items); history uses endpoint-specific cursors. The OpenAPI schema at `/api/docs/` is generated from code. Web clients send the session cookie and a CSRF token; mobile clients send `Authorization: Bearer`. Errors share one shape, and clients act on `code`:
-
-```json
-{ "error": { "code": "room_full", "message": "The room is full." } }
-```
-
-| Status | Meaning |
-|---|---|
-| 400 | Invalid input; `fields` names the problem |
-| 401 / 403 | Not signed in / not allowed |
-| 404 | Does not exist, or the user may not see it |
-| 409 | Conflicts with current state |
-| 429 / 503 | Too many requests / storage unavailable |
-
-### 6.2 REST endpoints
-
-| Area | Endpoints under `/api/` | Status |
-|---|---|---|
-| Web sign-in | `POST auth/register/`, `auth/login/`, `auth/logout/`; `GET auth/me/` | Built |
-| Mobile sign-in | `POST auth/token/`, `auth/token/refresh/`, `auth/token/logout/` | Built |
-| Accounts | `GET auth/users/`; `GET, PATCH auth/users/{id}/` (admin) | Built |
-| Profiles, follows | `GET profiles/{id}/`; `profiles/me/`; `profiles/{id}/follow/`, `followers/`, `following/`; `me/friends/` | Built |
-| Catalogue | `catalogue/songs/`, `catalogue/albums/` (CRUD, `mine/`); `songs/{id}/like/`; `songs/liked/` | Built |
-| Streaming | `GET catalogue/songs/{id}/stream/`; `POST stream-urls/` (up to 50 songs) | Built |
-| Search | `GET search/?q=&type=` | Built |
-| Playlists | `playlists/` (CRUD); `playlists/{id}/items/` | Built |
-| Rooms | `GET, POST rooms/`; `GET rooms/{id}/`; `POST rooms/{id}/join/`, `leave/`, `invite-token/`, `media-token/`; `DELETE rooms/{id}/join/` (withdraw a request) | Built |
-| Analytics | `POST analytics/events/`; `GET analytics/dashboard/`, `studio/` | Built |
-| Discovery | `GET analytics/browse/`, `trending/`, `recently-played/`, `history/`, `up-next/` | Built |
-| Account/settings | `DELETE auth/me/`; `auth/password/`, `auth/email/`; account preferences | Built |
-| Reports | `POST reports/`; admin GET list/detail; `POST reports/{id}/remove/`, `reject/` | Integrated |
-| Room history | `GET rooms/{id}/messages/?before={id}` | Built |
-| Library | Saved items and personal library (see OpenAPI) | Built |
-
-### 6.3 Room WebSocket
-
-`/ws/rooms/{id}/` accepts a web session cookie or mobile `?token=`. Messages have a `type` and `payload`.
-
-| Direction | Messages |
-|---|---|
-| Client → server | `ping` (25 s), `room.leave`, `join_request.approve`, `join_request.decline` |
-| Client → server | `chat.send`, `chat.whisper`, `participant.kick`, `participant.ban`, `participant.cohost` |
-| Client → server | `song_request.create`, `song_request.approve`, `song_request.reject`, `queue.add`, `queue.move`, `queue.remove` |
-| Client → server | `playback.load`, `playback.play`, `playback.pause`, `playback.seek`, `playback.next` |
-| Server → client | `room.snapshot`, `participant.joined/online/offline/left`, `participant.cohost`, `host.changed`, `room.closed`, `room.removed`, `join_request.*`, `pong`, `error` |
-| Server → client | `chat.message`, `song_request.updated`, `queue.changed`, `playback.changed` |
-
-Close codes: **4401** unauthorized, **4403** no membership or declined/removed, **4404** closed/missing room. Reconnect restores a snapshot; pending joiners receive only join-request events until admission. Errors provide `code`, `message` and optional `action`. Playback/queue/request decisions allow host or co-host; join approvals, moderation, invites and delegation remain host only.
-
-### 6.4 Media server
-
-| Route | Purpose |
-|---|---|
-| `GET /rooms/{id}/ice` | Authenticated ICE configuration; STUN/TURN |
-| `POST /rooms/{id}/offer` | SDP offer/answer for WebRTC |
-| `POST /rooms/{id}/control` | `load`, `play`, `pause`, `seek`, `remove`; backend only |
-| `GET /rooms/{id}/state` | Playback/listener state |
-
-The backend signs short-lived room-bound JWTs (audience `interlude-media`, listener TTL two minutes). A control token has `role: control` and is never returned to clients. ICE relay credentials expire; the VM supports direct UDP and TURN over TCP/TLS for restricted networks. HTTPS signaling and the media data channel are separate from Django's WSS room events.
-
-### 6.5 Mobile mapping layer (WBS-14.3)
-
-| Topic | Mobile | API | Conversion |
-|---|---|---|---|
-| Identifiers | String | Integer | Convert in the service |
-| Durations | `durationMs` | `duration_seconds` | × 1000 |
-| Tokens | One access token | Access (15 min) and refresh (30 days) | Extend `AuthSession`, refresh on 401 |
-| Audio | `audioUrl` in the song | Separate stream endpoint | Request when a song loads |
-| Listens | One report per listen | `play`, then `skip` or `complete` | One report becomes two events |
-| Room audio | WebRTC client | ICE, SDP, control via room socket | Native development build (WBS-14.5) |
-
----
-
-## 7. User Interface Design
-
-### 7.1 Principles
-
-| Usability principle | Design |
-|---|---|
-| Consistency | One layout and player on every web page; tabs and mini player on main mobile screens |
-| Feedback | Every screen handles loading, empty, error and content states |
-| Recoverability | Errors offer a retry; deleting an account asks for confirmation |
-| User guidance | Messages say what to do next, such as "The room is full" |
-| Minimal effort | One tap joins a public room or plays a song |
-| Accessibility | Text labels on icon buttons, visible keyboard focus and a skip link on web |
-
-Dark/violet theme; mobile tokens: background `#0B0B0F`, primary `#8B5CF6`, error `#F87171`; spacing 4–48 px, text 12–34 px.
-
-### 7.2 Navigation
-
-```mermaid
-flowchart LR
-    SignIn["Log in / Sign up"] --> Home
-    Home --> Search
-    Home --> Library["Library / Playlists"]
-    Home --> Rooms
-    Home --> Profile
-    Search --> Song["Song / Album"]
-    Library --> Song
-    Song --> Player["Now playing"]
-    Rooms --> Create["Create room"]
-    Rooms --> Room["Room page"]
-    Profile --> Edit["Edit profile / Settings"]
-    Profile -->|"musician"| Studio["Studio / Dashboard"]
-    Profile -->|"musician profile"| Report["Report song"]
-    Profile -->|"admin, web"| Reports["Copyright reports"]
-```
-
-Web uses a side menu with a bottom player bar; mobile uses four tabs (Home, Library, Rooms, Profile).
-
-### 7.3 Screens
-
-Analysis v4.1 Section 4 contains UI-01–UI-09 including distinct web Home, Studio, Rooms and Dashboard mockups. The current web room uses a chat-first layout, participant/request sidebar, compact now-playing panel, mute, persistent player and independent scrolling. A single active audio session avoids overlapping playback across tabs. The following distinguishes baseline scope from additional mobile integration.
-
-| Screen | Use cases | Web | Mobile |
-|---|---|---|---|
-| Sign up, login/logout (UI-01/02) | UC-02, UC-03, UC-27 | Built | Integrated core |
-| Home/search (UI-03/04) | UC-09 | Built | Integrated core |
-| Now playing (UI-05) | UC-10, UC-23 | Built | Integrated core |
-| Playlists, library | UC-21 | Built | Extended scope |
-| Profile/settings (UI-06) | UC-05/06/20/29 | Built | Extended scope |
-| Studio and upload (UI-07) | UC-07/08 | Built; recheck upload rules | Extended scope |
-| Rooms (UI-08) | UC-11/12/28 | Integrated | Extended scope |
-| Live room: chat, requests, playback | UC-13/14/24/25 | Integrated | Room audio integrated; device checks |
-| Dashboard (UI-09) | UC-16 | Built | Extended scope |
-| Report / admin review | UC-22/26 | Integrated | Web baseline |
-
-FR-40–FR-42 define native core; Plan v4 adds social, library and rooms. Extended flows require separate acceptance.
-
----
-
-## 8. Quality Attributes
-
-### 8.1 Values fixed by this document
-
-| Value | Decision |
-|---|---|
-| Password (FR-04) | At least 8 characters; not common, not only digits, not similar to the username or e-mail |
-| Audio (FR-17) | MP3, WAV, OGG, FLAC or M4A; at most 50 MB |
-| Images (FR-17) | JPEG, PNG or WebP; at most 5 MB |
-| Recently played (FR-55) | 10 distinct songs |
-| Deleted musician (FR-63 / P-FR-61) | Music removed; surviving listening events anonymized |
-| Browsers | Latest two versions of Chrome, Edge, Firefox and Safari (*proposed*). Drift alignment needs Chrome or Edge |
-
-### 8.2 Security
-
-| Threat | Response | Status |
-|---|---|---|
-| Stolen password database | Argon2 hashes | Built |
-| Acting beyond one's role | Access denied by default; role and ownership checked on the server | Partial: some published catalogue reads permit guests; verify protected read/search rules against NFR-02 and the baseline |
-| Cross-site request forgery | CSRF token; WebSocket origin check | Built |
-| Media leaking | Private container, random file names, URLs valid for one hour | Built |
-| Malicious upload | Extension, size and content checked on the server | Built |
-| Uninvited room guests | Random invite token that the host can regenerate | Built |
-| Stolen mobile token | 15-minute access token; refresh token replaced on each use | Built |
-| Access token used after sign-out (FR-07) | Give each token a session id and refuse ended sessions (*proposed*) | Planned |
-| Password guessing | Rate limit on sign-in | Planned |
-| Interception, leaked secrets | HTTPS and WSS in production; secrets only in environment variables | Built |
-
-**Permissions in the target design:**
-
-| Action | Guest | Listener | Musician | Admin |
-|---|:---:|:---:|:---:|:---:|
-| Register, sign in | ✓ | – | – | – |
-| Play, search, like, follow, playlists, rooms | – | ✓ | ✓ | ✓ |
-| Music / queue control | – | host/co-host | host/co-host | host/co-host |
-| Admit, moderate, delegate | – | host | host | host |
-| Upload and edit music | – | – | own | remove infringing content |
-| See statistics | – | – | own | – |
-| Manage accounts and reports | – | – | – | ✓ |
-
-### 8.3 Performance
-
-| Target | Design | Evidence so far |
-|---|---|---|
-| API < 500 ms (NFR-06) | Indexes; like counts as subqueries, avoiding a query per song | Not measured |
-| Chat < 300 ms (NFR-07) | WebSocket delivery | Staging functional check; latency not quantified |
-| Drift < 500 ms (NFR-08) | Shared packets, delay alignment | 21–26 ms reported in earlier local tests; Azure audio functional, formal drift measurement pending |
-| Playback < 2 s (NFR-09) | Audio direct from storage; queue URLs fetched in one call | Not measured |
-
-Cold starts can exceed targets; keep one replica warm for testing/demo.
-
-### 8.4 Reliability and privacy
-
-| Event | Response |
-|---|---|
-| Connection drops | Automatic reconnection; 30 seconds before the user leaves the room |
-| Device offline | Events wait on the device and are sent once each |
-| App closed mid-song | Player offers to resume |
-| Backend restarts | Clients reconnect; stale connections are cleared at start-up (planned, Section 5.4) |
-
-Musicians see totals, never listeners (NFR-14). Search and profiles never show e-mail addresses. Listening status targets mutual friends and respects the account privacy toggle. No data goes to an external AI service (NFR-15). Demo audio is self-produced, royalty-free or licensed (NFR-16). Budget monitoring is a project constraint.
-
-### 8.5 Testability
-
-Backend tests cover ASGI and WebSockets; CI requires 70% coverage. Mobile services accept fakes and media tests use WebRTC clients. Team-reported staging regression checks (17–18 December) included room roles, private/public admission, moderation, requests, playback and reports. Functional connectivity is not evidence of load, latency or drift compliance.
-
----
-
-## 9. Requirements Traceability
-
-### 9.1 Functional requirements
-
-| Requirement (Analysis unless prefixed P-) | Use cases | Designed in | Status |
-|---|---|---|---|
-| FR-01 Layout | UC-09 | 7.2 | Built |
-| FR-03–FR-06 Registration, sign-in | UC-02/03 | 6.2, 8.1 | Built |
-| FR-07 Sign-out | UC-27 | 8.2 | Partial: access token lifetime |
-| FR-08 Room authentication | UC-12 | 6.3 | Built |
-| FR-09/10 Roles, accounts | UC-04 | 8.2 | Built |
-| FR-11/52 Copyright | UC-22/26 | 4.1, 5.6 | Integrated; active streams caveat |
-| FR-12/13 Profiles | UC-05/06 | 6.2 | Built |
-| FR-14–FR-19 Publish/upload | UC-07/08 | 4.1, 5.6 | Partial: album genre and confirmation gaps |
-| FR-20/21 Search/browse | UC-09 | 6.2 | Built |
-| FR-22/55/56 Home lists | UC-09 | 6.2, 7.3 | Built; integration checks |
-| FR-23–FR-25 Player | UC-10 | 5.2 | Built |
-| FR-26–FR-29 Rooms/presence | UC-11/12/28 | 5.1, 5.4 | Integrated |
-| FR-30/31 Chat | UC-13 | 4.1, 5.5 | Integrated; history policy differs |
-| FR-32–FR-34 Sync playback | UC-14 | 5.3, 6.4 | Integrated; co-host extension |
-| FR-35/36 Events/plays | UC-10/14/16 | 5.2, 5.3 | Built; room attribution verify |
-| FR-37–FR-39 Dashboard/privacy | UC-16 | 6.2, 8.4 | Built |
-| FR-40–FR-42 Mobile core | UC-03/09/10/27 | 3.4, 6.5 | Integrated; device checks |
-| FR-44 Optional AI | UC-19 | 1.1 | Out of v1.0 design |
-| FR-45/46 Follow | UC-20 | 6.2 | Built |
-| FR-47/48 Playlists | UC-21 | 6.2 | Built |
-| FR-49–FR-51/57, P-FR-65 Access | UC-11/12 | 5.1 | Integrated; invite policy |
-| FR-53 Recovery | UC-10 | 8.4 | Built (web) |
-| FR-54 Likes | UC-23 | 4.2 | Built |
-| FR-58 Song requests | UC-24 | 4.1, 5.5, 6.3 | Integrated |
-| FR-59 Activity | UC-20 | 8.4 | Designed; privacy verify |
-| FR-60 Live rooms | UC-12 | 6.2 | Built; live counts verify |
-| FR-63/P-FR-61 Account deletion | UC-29 | 4.3 | Built |
-| P-FR-62 Settings | UC-05 | 4.1, 6.2 | Built |
-| P-FR-63/64 Up-next/history | UC-09/10 | 6.2 | Built (API) |
-| FR-62/P-FR-66 Moderation | UC-25 | 4.1, 5.4, 6.3 | Integrated |
-| FR-61/P-FR-67 Whispers | UC-13 | 5.5, 6.3 | Integrated |
-| FR-64 Optional preloading | UC-10 | 3.4 | Design; device verification |
-
-### 9.2 Non-functional requirements
-
-| Requirement | Designed in | Verification |
-|---|---|---|
-| NFR-01–NFR-05 Security | 8.2 | Permission tests, config review; NFR-01 room passwords superseded by invites |
-| NFR-06–NFR-09 Performance | 8.3 | Load and timing measurements on Azure |
-| NFR-10 Usability | 7.1 | Five peer walkthroughs |
-| NFR-11/12 Reliability | 5.4, 8.4 | Disconnect and error tests |
-| NFR-14/15 Privacy | 8.4 | API response and data-flow review |
-| NFR-16 Copyright | 5.6, 8.4 | Dataset rights review |
-| NFR-17 Portability | 3.4, 6.5 | Device/emulator test |
-
-**Delivery traceability (not product requirements):** WBS-1.2 CI (former FR-02), WBS-16.1 release/deployment (former FR-43), WBS-15.x and WBS-17.x review, test coverage, documentation and maintainability (former NFR-13); cloud-budget tracking under WBS-16.1.
-
----
-
-## 10. Design Risks
-
-| Risk | Effect | Response |
-|---|---|---|
-| Restrictive network / relay outage | Room audio unavailable | TURN, retry, verify direct and relay (R-10 fallback per Plan) |
-| Cold start or media restart | Playback delay / stale state | Warm demo replica, recovery checkpoint, full reconnect snapshot |
-| Guest catalogue access or lingering token | Baseline access gap | Permission regression and session revocation review |
-| Copyright URL already issued | Temporary continued access | Short-lived links; verify takedown and room state |
-| Multiple clients send end-of-track | Double advancement | Server-side deduplication and single-tab audio |
-| Late mobile or optional features | Demo scope risk | Prioritize core journeys and preserve Plan v4 cut order |
+## 3. Low Level Design
+
+Views/consumers → serializers → services → models. Reads may skip services. Python function modules use «module»; domain errors map to HTTP/WS code and message.
+
+### 3.1 Class Diagrams
+
+#### CMP-01 Web client
+
+![CMP-01 class diagram](d/c1.png)
+
+PlayerProvider persists across routes; EventQueue stores events locally. Web does not preload next URLs (FR-64).
+
+#### CMP-02 Mobile client
+
+![CMP-02 class diagram](d/c2.png)
+
+MVVM and Strategy select services; mobile prefetches URLs. WebRTC requires a development build.
+
+#### CMP-03 Accounts
+
+![CMP-03 class diagram](d/c3.png)
+
+HasRole enforces permissions; Argon2 hashes passwords.
+
+#### CMP-04 Profiles and social
+
+![CMP-04 class diagram](d/c4.png)
+
+Unique pairs and self-follow constraints; status only for consenting mutual friends.
+
+#### CMP-05 Catalogue and media
+
+![CMP-05 class diagram](d/c5.png)
+
+visible_to() centralizes visibility. Deactivation alone does not hide published songs. Album genres are absent.
+
+#### CMP-06 Playlists and library
+
+![CMP-06 class diagram](d/c6.png)
+
+Row locking protects playlist order during concurrent additions.
+
+#### CMP-07 Rooms and real time
+
+![CMP-07 class diagram](d/c7.png)
+
+JoinRequest, QueuedSong, RoomBan and RoomConnection are omitted from the figure. controls_music() allows hosts/co-hosts; events follow commit.
+
+#### CMP-08 Analytics and discovery
+
+![CMP-08 class diagram](d/c8.png)
+
+Unique (user, client_event_id) deduplicates retries; counted_play() applies the 30 s rule.
+
+#### CMP-09 Moderation
+
+![CMP-09 class diagram](d/c9.png)
+
+Report decisions lock open reports and run transactionally.
+
+#### CMP-10 Media server
+
+![CMP-10 class diagram](d/c10.png)
+
+Idle rooms close; shared delay is slowest peer need + 20 ms, capped at 500 ms.
+
+### 3.2 Sequence or Collaboration Diagrams
+
+#### 3.2.1 Use Case Design Coverage Matrix
+
+| Use case ID | Use case name | Related functional requirement ID(s) | Participating component ID(s) | Diagram reference |
+| --- | --- | --- | --- | --- |
+| UC-02 | Register an Account | FR-03, FR-04 | CMP-01, CMP-03 | 3.2.2 |
+| UC-03 | Log In and Log Out | FR-05–FR-07, FR-10 | CMP-01, CMP-02, CMP-03 | 3.2.3 |
+| UC-04 | Manage User Accounts and Roles | FR-09, FR-10 | CMP-01, CMP-03 | 3.2.4 |
+| UC-05 | Manage Own Profile and Account | FR-12, FR-59, FR-63 | CMP-01, CMP-03, CMP-04 | 3.2.5 |
+| UC-06 | View a Musician’s Profile | FR-13 | CMP-01, CMP-04, CMP-05 | 3.2.6 |
+| UC-07 | Manage Songs and Albums | FR-11, FR-14–FR-16 | CMP-01, CMP-05 | 3.2.7 |
+| UC-08 | Upload Audio and Cover Files | FR-17–FR-19 | CMP-01, CMP-05 | 3.2.8 |
+| UC-09 | Search and Browse the Catalogue | FR-01, FR-20–FR-22, FR-55, FR-56 | CMP-01, CMP-05, CMP-08 | 3.2.9 |
+| UC-10 | Play a Track | FR-23–FR-25, FR-35, FR-53, FR-64 | CMP-01, CMP-05, CMP-08 | 3.2.10 |
+| UC-11 | Create a Listening Room | FR-26, FR-50, FR-57 | CMP-01, CMP-07 | 3.2.11 |
+| UC-12 | Join and Leave a Listening Room | FR-08, FR-27–FR-29, FR-31, FR-33, FR-49–FR-51, FR-57, FR-60 | CMP-01, CMP-02, CMP-07, CMP-10 | 3.2.12 |
+| UC-13 | Chat in a Listening Room | FR-30, FR-31, FR-61 | CMP-01, CMP-02, CMP-07 | 3.2.13 |
+| UC-14 | Control Synchronized Room Playback | FR-32–FR-35 | CMP-01, CMP-07, CMP-10 | 3.2.14 |
+| UC-15 | Record Listening Events | FR-35, FR-36, FR-53 | CMP-01, CMP-02, CMP-08 | 3.2.15 |
+| UC-16 | View Musician Dashboard | FR-36–FR-39 | CMP-01, CMP-08 | 3.2.16 |
+| UC-17 | Use Core Features on Mobile | FR-35, FR-40–FR-42 | CMP-02, CMP-03, CMP-05, CMP-08 | 3.2.17 |
+| UC-19 | Ask the music-discovery assistant | FR-44 | — | Not designed (not approved) |
+| UC-20 | Follow Users and See Their Activity | FR-45, FR-46, FR-59 | CMP-01, CMP-04, CMP-07 | 3.2.18 |
+| UC-21 | Create and Manage Playlists | FR-47, FR-48 | CMP-01, CMP-06 | 3.2.19 |
+| UC-22 | Report and Handle a Copyright Violation | FR-10, FR-11, FR-52 | CMP-01, CMP-05, CMP-07, CMP-09 | 3.2.20 |
+| UC-23 | Like a Song | FR-54 | CMP-01, CMP-05 | 3.2.21 |
+| UC-24 | Request Room Songs | FR-58 | CMP-01, CMP-07 | 3.2.22 |
+| UC-25 | Moderate Room Participants | FR-62 | CMP-01, CMP-07, CMP-10 | 3.2.23 |
+
+Web lifelines may represent mobile (Bearer tokens). Confirm UC-01/18 scope in the final requirements; the supplied design omits them.
+
+#### 3.2.2 UC-02 — Register an Account
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-02 |
+| **Use case name** | Register an Account |
+| **Related Project Plan task(s)** | T-02 / WBS-2.1, WBS-2.2 |
+| **Related functional requirement(s)** | FR-03, FR-04 |
+| **Actor(s)** | UT-01 Guest |
+| **Participating components** | CMP-01, CMP-03 |
+| **Pre-condition(s)** | Guest on sign-up page |
+| **Post-condition(s)** | One account and role |
+
+**Sequence diagram:**
+
+![UC-02 sequence diagram](d/u2.png)
+
+**Main success flow:** Validate fields and password; store Argon2 hash.
+
+**Alternative / exception flows:** Invalid/duplicate fields: 400; failed insert rolls back.
+
+#### 3.2.3 UC-03 — Log In and Log Out
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-03 |
+| **Use case name** | Log In and Log Out |
+| **Related Project Plan task(s)** | T-02 / WBS-2.1 |
+| **Related functional requirement(s)** | FR-05–FR-07, FR-10 |
+| **Actor(s)** | UT-01, UT-02, UT-03, UT-05 |
+| **Participating components** | CMP-01, CMP-02, CMP-03 |
+| **Pre-condition(s)** | Active account |
+| **Post-condition(s)** | Session/token issued; logout ends session or revokes refresh token |
+
+**Sequence diagram:**
+
+![UC-03 sequence diagram](d/u3.png)
+
+**Main success flow:** Web HTTP-only session; mobile secure storage and JWT refresh.
+
+**Alternative / exception flows:** Generic invalid credentials; 401 refresh once. Access JWT can survive logout/password change for 15 min.
+
+#### 3.2.4 UC-04 — Manage User Accounts and Roles
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-04 |
+| **Use case name** | Manage User Accounts and Roles |
+| **Related Project Plan task(s)** | T-03 / WBS-3.1 |
+| **Related functional requirement(s)** | FR-09, FR-10 |
+| **Actor(s)** | UT-05 Admin |
+| **Participating components** | CMP-01, CMP-03 |
+| **Pre-condition(s)** | Admin signed in |
+| **Post-condition(s)** | Role/status applies on next request |
+
+**Sequence diagram:**
+
+![UC-04 sequence diagram](d/u4.png)
+
+**Main success flow:** Admin lists and updates users.
+
+**Alternative / exception flows:** 403 for non-admin; self-demotion and copyright-ban reactivation refused.
+
+#### 3.2.5 UC-05 — Manage Own Profile and Account
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-05 |
+| **Use case name** | Manage Own Profile and Account |
+| **Related Project Plan task(s)** | T-04, T-02 / WBS-4.1, WBS-4.2 |
+| **Related functional requirement(s)** | FR-12, FR-59, FR-63 |
+| **Actor(s)** | UT-02, UT-03 |
+| **Participating components** | CMP-01, CMP-03, CMP-04 |
+| **Pre-condition(s)** | Signed in |
+| **Post-condition(s)** | Profile updated or account deleted |
+
+**Sequence diagram:**
+
+![UC-05 sequence diagram](d/u5.png)
+
+**Main success flow:** Own profile/privacy; password-confirmed deletion; files removed after commit.
+
+**Alternative / exception flows:** Admins cannot delete themselves. Hosted-room deletion can omit room.closed and misclassify past room listens.
+
+#### 3.2.6 UC-06 — View a Musician’s Profile
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-06 |
+| **Use case name** | View a Musician’s Profile |
+| **Related Project Plan task(s)** | T-04 / WBS-4.1 |
+| **Related functional requirement(s)** | FR-13 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-01, CMP-04, CMP-05 |
+| **Pre-condition(s)** | Signed in |
+| **Post-condition(s)** | No data changed |
+
+**Sequence diagram:**
+
+![UC-06 sequence diagram](d/u6.png)
+
+**Main success flow:** Return visible releases, counts and displayed playlists.
+
+**Alternative / exception flows:** Empty releases; inactive/missing profile: 404.
+
+#### 3.2.7 UC-07 — Manage Songs and Albums
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-07 |
+| **Use case name** | Manage Songs and Albums |
+| **Related Project Plan task(s)** | T-05, T-03 / WBS-5.1 |
+| **Related functional requirement(s)** | FR-11, FR-14–FR-16 |
+| **Actor(s)** | UT-03 Musician; UT-05 Admin |
+| **Participating components** | CMP-01, CMP-05 |
+| **Pre-condition(s)** | Musician/admin signed in |
+| **Post-condition(s)** | Items saved, published or removed |
+
+**Sequence diagram:**
+
+![UC-07 sequence diagram](d/u7.png)
+
+**Main success flow:** Create drafts; enforce ownership, rights and album track uniqueness.
+
+**Alternative / exception flows:** Singles allowed; deletion cleans files after commit. Album genres absent.
+
+#### 3.2.8 UC-08 — Upload Audio and Cover Files
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-08 |
+| **Use case name** | Upload Audio and Cover Files |
+| **Related Project Plan task(s)** | T-06 / WBS-6.1 |
+| **Related functional requirement(s)** | FR-17–FR-19 |
+| **Actor(s)** | UT-03 Musician; UT-08 Blob Storage |
+| **Participating components** | CMP-01, CMP-05 |
+| **Pre-condition(s)** | Musician in UC-07 |
+| **Post-condition(s)** | File privately stored and linked |
+
+**Sequence diagram:**
+
+![UC-08 sequence diagram](d/u8.png)
+
+**Main success flow:** Validate audio (50 MB) and image (5 MB) type/content; store privately.
+
+**Alternative / exception flows:** Reject invalid files; storage failure leaves no song. Rights confirmed at publishing.
+
+#### 3.2.9 UC-09 — Search and Browse the Catalogue
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-09 |
+| **Use case name** | Search and Browse the Catalogue |
+| **Related Project Plan task(s)** | T-01, T-07, T-12 / WBS-7.1, WBS-7.2 |
+| **Related functional requirement(s)** | FR-01, FR-20–FR-22, FR-55, FR-56 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-01, CMP-05, CMP-08 |
+| **Pre-condition(s)** | Catalogue accessible (guests currently allowed) |
+| **Post-condition(s)** | No data changed |
+
+**Sequence diagram:**
+
+![UC-09 sequence diagram](d/u9.png)
+
+**Main success flow:** Rank matches; home lists history, trending and releases.
+
+**Alternative / exception flows:** Empty states and pagination. Guest reads/search deviate from NFR-02.
+
+#### 3.2.10 UC-10 — Play a Track
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-10 |
+| **Use case name** | Play a Track |
+| **Related Project Plan task(s)** | T-08 / WBS-8.1, WBS-8.2 |
+| **Related functional requirement(s)** | FR-23–FR-25, FR-35, FR-53, FR-64 |
+| **Actor(s)** | UT-02 Listener; UT-08 Blob Storage |
+| **Participating components** | CMP-01, CMP-05, CMP-08 |
+| **Pre-condition(s)** | Song selected |
+| **Post-condition(s)** | Playback events recorded |
+
+**Sequence diagram:**
+
+![UC-10 sequence diagram](d/u10.png)
+
+**Main success flow:** Signed URL (1 h), range requests, local resume and event queue.
+
+**Alternative / exception flows:** Renew expired URL; mobile prefetches URLs, web does not.
+
+#### 3.2.11 UC-11 — Create a Listening Room
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-11 |
+| **Use case name** | Create a Listening Room |
+| **Related Project Plan task(s)** | T-09 / WBS-9.1 |
+| **Related functional requirement(s)** | FR-26, FR-50, FR-57 |
+| **Actor(s)** | UT-02 → UT-04 |
+| **Participating components** | CMP-01, CMP-07 |
+| **Pre-condition(s)** | Signed in |
+| **Post-condition(s)** | Active room; creator host |
+
+**Sequence diagram:**
+
+![UC-11 sequence diagram](d/u11.png)
+
+**Main success flow:** Create room/host; private invite and optional join approval.
+
+**Alternative / exception flows:** Empty name rejected; regenerated invite invalidates old; WS retries.
+
+#### 3.2.12 UC-12 — Join and Leave a Listening Room
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-12 |
+| **Use case name** | Join and Leave a Listening Room |
+| **Related Project Plan task(s)** | T-09–T-11 / WBS-9.1, WBS-10.1 |
+| **Related functional requirement(s)** | FR-08, FR-27–FR-29, FR-31, FR-33, FR-49–FR-51, FR-57, FR-60 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-01, CMP-02, CMP-07, CMP-10 |
+| **Pre-condition(s)** | Signed in |
+| **Post-condition(s)** | Participant in sync or left |
+
+**Sequence diagram:**
+
+![UC-12 sequence diagram](d/u12.png)
+
+**Main success flow:** Lock room; check ban/invite/capacity (10); approve, snapshot, ICE and audio.
+
+**Alternative / exception flows:** 30 s reconnect grace; host handover; last departure closes room. List counts refresh on reload.
+
+#### 3.2.13 UC-13 — Chat in a Listening Room
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-13 |
+| **Use case name** | Chat in a Listening Room |
+| **Related Project Plan task(s)** | T-10 / WBS-10.2 |
+| **Related functional requirement(s)** | FR-30, FR-31, FR-61 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-01, CMP-02, CMP-07 |
+| **Pre-condition(s)** | Participant |
+| **Post-condition(s)** | Message stored and delivered |
+
+**Sequence diagram:**
+
+![UC-13 sequence diagram](d/u13.png)
+
+**Main success flow:** Validate/rate-limit chat; whispers reach only sender and recipient.
+
+**Alternative / exception flows:** Invalid/flooding messages rejected; last 50 in snapshot; older messages paginated.
+
+#### 3.2.14 UC-14 — Control Synchronized Room Playback
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-14 |
+| **Use case name** | Control Synchronized Room Playback |
+| **Related Project Plan task(s)** | T-11 / WBS-11.1, WBS-11.2 |
+| **Related functional requirement(s)** | FR-32–FR-35 |
+| **Actor(s)** | UT-04 Host/co-host |
+| **Participating components** | CMP-01, CMP-07, CMP-10 |
+| **Pre-condition(s)** | WebRTC peers connected; controller authorized |
+| **Post-condition(s)** | Participants receive synchronized audio |
+
+**Sequence diagram:**
+
+![UC-14 sequence diagram](d/u14.png)
+
+**Main success flow:** Backend controls media server; shared delay capped at 500 ms; same Opus stream.
+
+**Alternative / exception flows:** Late join/reconnect; restart recovery; guarded next; non-controller rejected.
+
+#### 3.2.15 UC-15 — Record Listening Events
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-15 |
+| **Use case name** | Record Listening Events |
+| **Related Project Plan task(s)** | T-12 / WBS-12.1 |
+| **Related functional requirement(s)** | FR-35, FR-36, FR-53 |
+| **Actor(s)** | UT-02 indirect |
+| **Participating components** | CMP-01, CMP-02, CMP-08 |
+| **Pre-condition(s)** | Playback starts/skips/ends |
+| **Post-condition(s)** | Each event stored once |
+
+**Sequence diagram:**
+
+![UC-15 sequence diagram](d/u15.png)
+
+**Main success flow:** Store locally, retry with unique ID; counted plays ≥30 s.
+
+**Alternative / exception flows:** Offline outbox; unknown songs rejected. Web room events absent; room membership not verified.
+
+#### 3.2.16 UC-16 — View Musician Dashboard
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-16 |
+| **Use case name** | View Musician Dashboard |
+| **Related Project Plan task(s)** | T-13 / WBS-12.2, WBS-13.1 |
+| **Related functional requirement(s)** | FR-36–FR-39 |
+| **Actor(s)** | UT-03 Musician |
+| **Participating components** | CMP-01, CMP-08 |
+| **Pre-condition(s)** | Musician signed in |
+| **Post-condition(s)** | Only own aggregates shown |
+
+**Sequence diagram:**
+
+![UC-16 sequence diagram](d/u16.png)
+
+**Main success flow:** Aggregate own tracks by selected range; no listener IDs.
+
+**Alternative / exception flows:** Empty charts; unauthorized users: 403.
+
+#### 3.2.17 UC-17 — Use Core Features on Mobile
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-17 |
+| **Use case name** | Use Core Features on Mobile |
+| **Related Project Plan task(s)** | T-14 / WBS-14.2, WBS-14.3 |
+| **Related functional requirement(s)** | FR-35, FR-40–FR-42 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-02, CMP-03, CMP-05, CMP-08 |
+| **Pre-condition(s)** | App installed; account exists |
+| **Post-condition(s)** | Login, search and play completed |
+
+**Sequence diagram:**
+
+![UC-17 sequence diagram](d/u17.png)
+
+**Main success flow:** Services adapt API types; expo-audio player; offline outbox.
+
+**Alternative / exception flows:** Invalid credentials, empty results, network errors.
+
+#### 3.2.18 UC-20 — Follow Users and See Their Activity
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-20 |
+| **Use case name** | Follow Users and See Their Activity |
+| **Related Project Plan task(s)** | T-04, T-10 / WBS-4.1 |
+| **Related functional requirement(s)** | FR-45, FR-46, FR-59 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-01, CMP-04, CMP-07 |
+| **Pre-condition(s)** | Another user profile |
+| **Post-condition(s)** | Follow created or removed |
+
+**Sequence diagram:**
+
+![UC-20 sequence diagram](d/u20.png)
+
+**Main success flow:** Mutual friends see allowed song/public-room status.
+
+**Alternative / exception flows:** No self-follow; idempotent follows; hidden/private status omitted.
+
+#### 3.2.19 UC-21 — Create and Manage Playlists
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-21 |
+| **Use case name** | Create and Manage Playlists |
+| **Related Project Plan task(s)** | T-08, T-04 / WBS-8.2 |
+| **Related functional requirement(s)** | FR-47, FR-48 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-01, CMP-06 |
+| **Pre-condition(s)** | Signed in |
+| **Post-condition(s)** | Ordered playlist; display only if public |
+
+**Sequence diagram:**
+
+![UC-21 sequence diagram](d/u21.png)
+
+**Main success flow:** Lock additions; save tracks/albums and display settings.
+
+**Alternative / exception flows:** Unavailable songs hidden/skipped; edit/remove via same viewset.
+
+#### 3.2.20 UC-22 — Report and Handle a Copyright Violation
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-22 |
+| **Use case name** | Report and Handle a Copyright Violation |
+| **Related Project Plan task(s)** | T-03–T-05 / WBS-3.1 |
+| **Related functional requirement(s)** | FR-10, FR-11, FR-52 |
+| **Actor(s)** | UT-02 Listener; UT-05 Admin |
+| **Participating components** | CMP-01, CMP-05, CMP-07, CMP-09 |
+| **Pre-condition(s)** | Reporter on musician profile |
+| **Post-condition(s)** | Report resolved |
+
+**Sequence diagram:**
+
+![UC-22 sequence diagram](d/u22.png)
+
+**Main success flow:** Lock report; unpublish uploader songs, deactivate account, clear affected rooms.
+
+**Alternative / exception flows:** Reject report without action; banned account cannot reactivate; issued URLs expire naturally.
+
+#### 3.2.21 UC-23 — Like a Song
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-23 |
+| **Use case name** | Like a Song |
+| **Related Project Plan task(s)** | T-05, T-07 / WBS-5.1 |
+| **Related functional requirement(s)** | FR-54 |
+| **Actor(s)** | UT-02 Listener |
+| **Participating components** | CMP-01, CMP-05 |
+| **Pre-condition(s)** | Song visible |
+| **Post-condition(s)** | At most one like per user/song |
+
+**Sequence diagram:**
+
+![UC-23 sequence diagram](d/u23.png)
+
+**Main success flow:** Create/delete unique like; update count.
+
+**Alternative / exception flows:** Repeated actions safe; unavailable song: 404.
+
+#### 3.2.22 UC-24 — Request Room Songs
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-24 |
+| **Use case name** | Request Room Songs |
+| **Related Project Plan task(s)** | T-09, T-10 / WBS-10.2 |
+| **Related functional requirement(s)** | FR-58 |
+| **Actor(s)** | UT-02 Listener; UT-04 Host/co-host |
+| **Participating components** | CMP-01, CMP-07 |
+| **Pre-condition(s)** | Participant |
+| **Post-condition(s)** | Approved songs queued |
+
+**Sequence diagram:**
+
+![UC-24 sequence diagram](d/u24.png)
+
+**Main success flow:** Request stored in chat; host/co-host decides and reorders.
+
+**Alternative / exception flows:** Duplicate pending or already-decided request refused; no voting.
+
+#### 3.2.23 UC-25 — Moderate Room Participants
+
+| Field | Description |
+| --- | --- |
+| **Use case ID** | UC-25 |
+| **Use case name** | Moderate Room Participants |
+| **Related Project Plan task(s)** | T-09, T-10 / WBS-10.1 |
+| **Related functional requirement(s)** | FR-62 |
+| **Actor(s)** | UT-04 Host |
+| **Participating components** | CMP-01, CMP-07, CMP-10 |
+| **Pre-condition(s)** | User is host |
+| **Post-condition(s)** | Target removed from room and audio |
+
+**Sequence diagram:**
+
+![UC-25 sequence diagram](d/u25.png)
+
+**Main success flow:** Kick/ban removes participant, closes peer, revokes media token.
+
+**Alternative / exception flows:** Ban prevents rejoin; co-hosts and self-removal denied.
+
+### 3.3 Data Flow Diagram
+
+External entities, processes and data stores are represented by rectangles, rounded boxes and cylinders respectively.
+
+#### 3.3.1 Level 0 — Context Diagram
+
+![Level 0 context diagram](d/f0.png)
+
+**Diagram notes:** Listener exchanges credentials, catalogue, audio and room activity; musician uploads metadata/files and receives statistics; admin exchanges roles/reports; Blob supplies files/audio. The optional AI API is removed.
+
+#### 3.3.2 Level 1 — Main System Processes
+
+![Level 1 DFD](d/f1.png)
+
+| Process ID | Process name | Input data flows | Output data flows | Related data store(s) | Related FR / UC ID(s) |
+| --- | --- | --- | --- | --- | --- |
+| 1.0 | Manage accounts and social | Credentials, profile, follows, roles | Tokens, profiles | D1, D2 | FR-03–FR-13, 45/46/59/63; UC-02–UC-06, 20 |
+| 2.0 | Manage catalogue | Metadata, files, reports | Files, reports | D3, D8 | FR-11, 14–19, 52; UC-07/08/22 |
+| 3.0 | Search and play | Searches, likes, playlist edits | Results, signed URLs, play actions | D3, D4 | FR-20–FR-25, 47/48/54/64; UC-09/10/21/23 |
+| 4.0 | Record listening | Play actions | Stored events | D5 | FR-35/53; UC-15 |
+| 5.0 | Run listening rooms | Commands, chat | Room state, audio, play actions | D3, D6, D7 | FR-26–FR-34, 49–51, 57–62; UC-11–UC-14/24/25 |
+| 6.0 | Produce analytics | Events, likes | Stats, home lists | D4, D5 | FR-36–FR-39, 55/56; UC-09/16 |
+
+**Diagram notes:** Processes 1.0–6.0 map to CMP-03/04, 05/09, 05/06, 08, 07/10 and 08. D1/D2 hold users/follows; D3/D4 catalogue/library; D5 events; D6/D7 rooms/chat; D8 reports. Solo audio bypasses the backend. Logical user and Blob exchanges match Level 0.
+
+#### 3.3.3 Level 2 — Run Listening Rooms
+
+| Field | Description |
+| --- | --- |
+| **Parent process ID and name** | 5.0 — Run listening rooms |
+| **Related Project Plan subtask** | T-09–T-11 / WBS-9.1, WBS-10.1, WBS-10.2, WBS-11.2 |
+| **Related use case(s)** | UC-11–UC-14, 24, 25 |
+| **Related functional requirement(s)** | FR-26–FR-34, 49–51, 57–62 |
+| **Reason for decomposition** | Concurrency, realtime delivery and separate media server |
+
+![Level 2 DFD](d/f2.png)
+
+| Subprocess ID | Subprocess name | Input data | Output data | Purpose |
+| --- | --- | --- | --- | --- |
+| 5.1 | Create and join room | Room, invite, approval | Join result, token | Check access/capacity; create membership |
+| 5.2 | Track presence | Member, socket, removal | Participants, host changes | Grace, handover, snapshot |
+| 5.3 | Relay chat | Message, whisper | Stored/delivered message | Validate and route |
+| 5.4 | Handle song requests | Request, decision | Queue | Approve/reject and queue |
+| 5.5 | Synchronize playback | Commands, queue, audio | Audio, state, events | Media control and recovery |
+| 5.6 | Moderate | Kick, ban, co-host | Updated members, removal | Remove member/audio |
+
+**Diagram notes:** 5.1 admits users to 5.2; 5.3/5.4 share chat/request store D7; 5.4 queues songs for 5.5; 5.6 removes peers from 5.2/5.5. Level 2 retains parent flows; room events to 4.0 are mobile-only. Kick/ban/co-host appointment is host-only.
+
+#### DFD Updates from Requirements Analysis
+
+| Diagram / process affected | Change from Requirements Specification | Reason for change | Related requirement or design component |
+| --- | --- | --- | --- |
+| Level 0 | Remove AI API | Not approved | FR-44 |
+| L1 / 4.0 | Recovery on device | Offline support | FR-53 / CMP-01/02 |
+| L1 / 3.0 | Direct Blob audio | Reduce backend load | FR-23 / CMP-05 |
+| L1/L2 / 5.0 | Blob feeds 5.5 | Central media server | FR-32 / CMP-10 |
+| L2 / 5.1 | Invite and approval | Team decision | FR-50/51/57 |
+| L2 / 5.4 | Approval instead of voting | Team decision | FR-58 |
+| L2 / 5.6 | Co-hosts and audio removal | Enforce permissions | FR-62 / CMP-07/10 |
