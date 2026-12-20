@@ -181,7 +181,7 @@
 .playlist-page select:focus,
 .playlist-picker select:focus,
 .playlist-picker input:focus {
-  border-color: rgba(255, 255, 255, .45);
+  border-color: rgb(var(--fg-rgb) / .45);
   background: var(--ink-3);
 }
 
@@ -201,7 +201,7 @@
   padding: 10px 20px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .04);
+  background: rgb(var(--fg-rgb) / .04);
   color: var(--text);
   font-family: var(--font-body);
   font-size: 14px;
@@ -216,7 +216,7 @@
 
 .playlist-button:hover:not(:disabled) {
   background: var(--ink-3);
-  border-color: rgba(255, 255, 255, .45);
+  border-color: rgb(var(--fg-rgb) / .45);
 }
 
 /* Primary actions: Create, Rename and Play playlist */
@@ -235,7 +235,7 @@
   border-color: var(--acid);
   background: #fff;
   color: var(--on-acid);
-  box-shadow: 0 8px 24px rgba(255, 255, 255, .14);
+  box-shadow: 0 8px 24px rgb(var(--fg-rgb) / .14);
   transform: translateY(-1px);
 }
 
@@ -270,7 +270,7 @@
 
 .playlist-card:hover {
   background: var(--ink-3);
-  border-color: rgba(255, 255, 255, .24);
+  border-color: rgb(var(--fg-rgb) / .24);
   box-shadow: var(--glass-shine), var(--shadow-hard);
   transform: translateY(-2px);
 }
@@ -302,7 +302,7 @@
   font-size: clamp(36px, 4vw, 52px);
   font-weight: 400;
   letter-spacing: -.04em;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--surface-0) 25%, transparent);
 }
 
 .playlist-visibility {
@@ -590,7 +590,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(7, 8, 12, .5);
+  background: rgb(var(--bg-rgb) / .5);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: playlist-fade-in .16s ease-out;
@@ -685,7 +685,7 @@
 .playlist-dialog input:focus,
 .playlist-dialog textarea:focus {
   outline: none;
-  border-color: rgba(255, 255, 255, .45);
+  border-color: rgb(var(--fg-rgb) / .45);
   background: var(--ink-3);
 }
 
@@ -785,7 +785,7 @@
 
 .playlist-toggle-chip:has(input:checked) {
   border-color: var(--glass-border);
-  background: rgba(255, 255, 255, .12);
+  background: rgb(var(--fg-rgb) / .12);
   box-shadow: var(--glass-shine);
   color: var(--text);
 }
@@ -865,7 +865,7 @@
 .playlist-filter-chip-on,
 .playlist-filter-chip-on:hover {
   border-color: var(--glass-border);
-  background: rgba(255, 255, 255, .12);
+  background: rgb(var(--fg-rgb) / .12);
   box-shadow: var(--glass-shine);
   color: var(--text);
 }
@@ -873,13 +873,13 @@
 /* "Liked songs" card: a warm orb glowing on dark glass */
 
 .playlist-art-liked {
-  border-color: rgba(255, 255, 255, .1);
+  border-color: rgb(var(--fg-rgb) / .1);
   background:
-    radial-gradient(70% 70% at 62% 62%, rgba(91, 76, 255, .35), transparent 70%),
+    radial-gradient(70% 70% at 62% 62%, rgb(var(--orb-cool-rgb) / .35), transparent 70%),
     var(--orb-warm),
-    #0d0d14;
+    var(--surface-1);
   color: #fff;
-  text-shadow: 0 2px 16px rgba(0, 0, 0, .35);
+  text-shadow: 0 2px 16px color-mix(in srgb, var(--surface-0) 35%, transparent);
 }
 
 /* Copy link (CopyLinkButton) */
@@ -920,7 +920,7 @@
 /* Song, artist and creator links on the playlist page */
 .playlist-link { color: inherit; text-decoration: none; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .playlist-link:hover,
-.playlist-link:focus-visible { color: var(--text); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .5); }
+.playlist-link:focus-visible { color: var(--text); text-decoration: underline; text-decoration-color: rgb(var(--fg-rgb) / .5); }
 
 /* Playlist header with cover: a large glass pane with warm light glowing
    from behind the cover. */
@@ -937,8 +937,8 @@
   border-radius: var(--radius-lg);
   background:
     radial-gradient(60% 120% at 8% 100%, rgba(255, 106, 61, .42), transparent 62%),
-    radial-gradient(40% 80% at 24% 10%, rgba(255, 178, 74, .22), transparent 70%),
-    radial-gradient(50% 90% at 100% 0%, rgba(91, 76, 255, .2), transparent 70%),
+    radial-gradient(40% 80% at 24% 10%, rgb(var(--orb-warm2-rgb) / .22), transparent 70%),
+    radial-gradient(50% 90% at 100% 0%, rgb(var(--orb-cool-rgb) / .2), transparent 70%),
     var(--glass);
   box-shadow: var(--glass-shine);
   backdrop-filter: var(--blur);
@@ -964,7 +964,7 @@
 
 .playlist-header-with-cover .playlist-link:hover,
 .playlist-header-with-cover .playlist-link:focus-visible {
-  text-decoration-color: rgba(255, 255, 255, .6);
+  text-decoration-color: rgb(var(--fg-rgb) / .6);
 }
 
 .playlist-header-with-cover .playlist-header-text > p:last-child {
@@ -980,10 +980,10 @@
   flex: none;
   width: 200px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .16);
+  border: 1px solid rgb(var(--fg-rgb) / .16);
   border-radius: var(--radius);
   background: var(--ink-0);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .45), 0 0 80px rgba(255, 106, 61, .22);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--surface-0) 45%, transparent), 0 0 80px rgba(255, 106, 61, .22);
 }
 
 .playlist-header-text {
@@ -1022,7 +1022,7 @@
   position: absolute;
   inset: auto 0 0;
   padding: 6px 0;
-  background: rgba(11, 11, 16, .6);
+  background: rgb(var(--bg-rgb) / .6);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: var(--text);
@@ -1083,7 +1083,7 @@
   .playlist-header-with-cover {
     background:
       radial-gradient(90% 60% at 10% 0%, rgba(255, 106, 61, .42), transparent 65%),
-      radial-gradient(60% 50% at 100% 100%, rgba(91, 76, 255, .2), transparent 70%),
+      radial-gradient(60% 50% at 100% 100%, rgb(var(--orb-cool-rgb) / .2), transparent 70%),
       var(--glass);
   }
 

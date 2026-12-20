@@ -25,8 +25,8 @@
 /* Snow */
 .atmosphere-snow span {
   border-radius: 50%;
-  background: #edf2ff;
-  box-shadow: 0 0 6px #d9d8ff;
+  background: var(--acid);
+  box-shadow: 0 0 6px var(--acid);
   animation: interlude-snow
     var(--duration) linear var(--delay) infinite;
 }
@@ -70,8 +70,8 @@
 .atmosphere-stars span {
   top: var(--top);
   border-radius: 50%;
-  background: #e4d1ff;
-  box-shadow: 0 0 10px #bda1f5;
+  background: var(--acid);
+  box-shadow: 0 0 10px var(--tint-light);
   animation: interlude-stars
     var(--duration) ease-in-out
     var(--delay) infinite;
@@ -97,20 +97,20 @@
     width: auto;
     height: auto;
     font-size: calc(var(--size) * 3);
-    color: #eab4d4;
+    color: var(--tint2);
     opacity: 0.65;
-    text-shadow: 0 0 8px rgba(225, 175, 220, 0.2);
+    text-shadow: 0 0 8px rgb(var(--tint2-rgb) / 0.2);
     animation: interlude-flowers
         calc(var(--duration) * 1.4)
         linear var(--delay) infinite;
 }
 
 .atmosphere-flowers span:nth-child(3n) {
-    color: #c7a5ef;
+    color: var(--tint-light);
 }
 
 .atmosphere-flowers span:nth-child(3n + 1) {
-    color: #f5dce9;
+    color: var(--text);
 }
 
 @keyframes interlude-flowers {
@@ -171,12 +171,12 @@
     bottom: -40px;
     width: calc(var(--size) * 5);
     height: calc(var(--size) * 5);
-    border: 1px solid #dec9ff66;
+    border: 1px solid color-mix(in srgb, var(--tint-light) 40%, transparent);
     border-radius: 50%;
     background: radial-gradient(
         circle at 30% 30%,
         #ffffff55,
-        #bfa3f510 60%
+        color-mix(in srgb, var(--tint-light) 6%, transparent) 60%
     );
     animation: interlude-bubbles
         var(--duration) linear
@@ -199,7 +199,7 @@
     background:
         radial-gradient(
             ellipse at 15% 20%,
-            #a76dc626,
+            color-mix(in srgb, var(--tint) 15%, transparent),
             transparent 60%
         ),
         radial-gradient(
@@ -214,7 +214,7 @@
     height: 26px;
     opacity: 0.18;
     background: linear-gradient(
-        transparent, #c5b1f5
+        transparent, var(--tint-light)
     );
     animation: interlude-rain
         calc(var(--duration) / 4)
@@ -226,13 +226,13 @@
     width: 6px;
     height: 10px;
     border-radius: 2px;
-    background: #eab4d4;
+    background: var(--tint2);
     animation: interlude-party
         4.5s ease-out var(--party-delay) both;
 }
 
 .atmosphere-party span:nth-child(4n) {
-    background: #c5a3ff;
+    background: var(--tint-light);
 }
 
 .atmosphere-party span:nth-child(4n + 1) {
@@ -313,12 +313,12 @@
         ),
         radial-gradient(
             ellipse at 85% 20%,
-            #b38aff30,
+            color-mix(in srgb, var(--tint) 19%, transparent),
             transparent 55%
         ),
         radial-gradient(
             ellipse at 50% 90%,
-            #eab4d417,
+            color-mix(in srgb, var(--tint2) 9%, transparent),
             transparent 60%
         );
 }
@@ -346,7 +346,7 @@
     height: 38px;
     border-radius: 50%;
     background: linear-gradient(
-        to bottom, #fff8dc, currentColor, transparent
+        to bottom, var(--acid), currentColor, transparent
     );
     box-shadow: 0 -4px 10px currentColor;
     opacity: 0;
@@ -374,7 +374,7 @@
     height: 2px;
     border-radius: 50%;
     background: linear-gradient(
-        to right, transparent, currentColor, #fff8e7
+        to right, transparent, currentColor, var(--acid)
     );
     box-shadow: 0 0 7px currentColor;
     opacity: 0;
@@ -485,9 +485,9 @@
     left: 100%;
     width: clamp(140px, 26vw, 280px);
     height: auto;
-    color: #a18bb9;
+    color: var(--tint);
     opacity: 0;
-    filter: drop-shadow(0 0 8px #bba0e322);
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--tint) 13%, transparent));
     animation: interlude-santa-flight
         25s linear infinite;
 }
@@ -565,12 +565,12 @@
         ),
         radial-gradient(
             ellipse at 85% 20%,
-            #b38aff30,
+            color-mix(in srgb, var(--tint) 19%, transparent),
             transparent 55%
         ),
         radial-gradient(
             ellipse at 50% 90%,
-            #eab4d417,
+            color-mix(in srgb, var(--tint2) 9%, transparent),
             transparent 60%
         );
 }
@@ -579,7 +579,7 @@
     background:
         radial-gradient(
             ellipse at 15% 20%,
-            #a76dc626,
+            color-mix(in srgb, var(--tint) 15%, transparent),
             transparent 60%
         ),
         radial-gradient(

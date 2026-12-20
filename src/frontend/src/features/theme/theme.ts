@@ -1,0 +1,43 @@
+// Colour themes (glass UI). The choice is stored on this device and set as data-theme on <html>;
+// the palettes themselves live in styles/global.css.
+
+export const THEMES = [
+  { id: 'midnight', name: 'Midnight', hint: 'Dark, with warm and violet light', swatch: ['#07080c', '#9b86e0', '#ff6a3d'] },
+  { id: 'daylight', name: 'Daylight', hint: 'Light paper and ink', swatch: ['#f6f3ee', '#6c56d9', '#ff9669'] },
+  { id: 'jade', name: 'Jade', hint: 'Deep green with pale gold', swatch: ['#050c0a', '#4fc196', '#e6d6a0'] },
+  { id: 'blossom', name: 'Cherry blossom', hint: 'Soft pink and plum', swatch: ['#fcf2f5', '#d4577f', '#8a5cc0'] },
+  { id: 'ocean', name: 'Ocean', hint: 'Midnight blue and sea glass', swatch: ['#040912', '#4f8ff0', '#80e0e0'] },
+] as const;
+
+export type ThemeId = (typeof THEMES)[number]['id'];
+
+const KEY = 'interlude:theme';
+const DEFAULT: ThemeId = 'midnight';
+
+function isTheme(value: unknown): value is ThemeId {
+  return THEMES.some((theme) => theme.id === value);
+}
+
+export function storedTheme(): ThemeId {
+  try {
+    const value = localStorage.getItem(KEY);
+    return isTheme(value) ? value : DEFAULT;
+  } catch {
+    return DEFAULT; // storage blocked: the default theme
+  }
+}
+
+export function applyTheme(theme: ThemeId) {
+  const root = document.documentElement;
+  if (theme === DEFAULT) delete root.dataset.theme;
+  else root.dataset.theme = theme;
+}
+
+export function saveTheme(theme: ThemeId) {
+  applyTheme(theme);
+  try {
+    localStorage.setItem(KEY, theme);
+  } catch {
+    // Not stored; it still applies until the page reloads.
+  }
+}

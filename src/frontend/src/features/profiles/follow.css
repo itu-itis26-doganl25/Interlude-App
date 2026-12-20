@@ -2,9 +2,9 @@
 
 .follow { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
 .follow-button { min-width: 104px; padding: 9px 16px; border: 0; cursor: pointer; }
-.follow-button.button-ghost { border: 1px solid #837098; background: transparent; }
+.follow-button.button-ghost { border: 1px solid var(--faint); background: transparent; }
 .follow-button:disabled { opacity: .65; cursor: default; }
-.follow-error { color: #f2afbe; font-size: 11px; }
+.follow-error { color: var(--tint2); font-size: 11px; }
 
 /* In a profile header the button lines up with the other actions, not at the far right. */
 .profile-actions .follow { align-items: flex-start; margin-left: 0; }

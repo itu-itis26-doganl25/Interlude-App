@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #ffb4c0;
+  color: var(--tint2);
 }
 
 .friends-list {
@@ -32,7 +32,7 @@
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, .03);
+  background: rgb(var(--fg-rgb) / .03);
 }
 
 .friends-row-body {
@@ -73,7 +73,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--accent);
+  color: var(--tint);
 }
 
 .friends-row-song span {

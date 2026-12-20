@@ -6,8 +6,8 @@
   padding: 22px 0; border-top: 1px solid var(--border);
 }
 .settings-section h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
-.settings-current { margin: 0; color: #aaa5bd; font-size: 13px; line-height: 1.6; }
-.settings-current strong { color: #f1ebff; }
+.settings-current { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.settings-current strong { color: var(--text); }
 
 .settings-form { gap: 14px; }
 .settings-form > .button,
@@ -17,32 +17,32 @@
 /* Switches: a checkbox drawn as a toggle; role="switch" tells screen readers. */
 .settings-switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 4px 0; }
 .settings-switch-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.settings-switch-text label { color: #f4f2fc; font-size: 14px; font-weight: 650; cursor: pointer; }
+.settings-switch-text label { color: var(--text); font-size: 14px; font-weight: 650; cursor: pointer; }
 .settings-switch-text small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 /* Switches: the glass branch's white toggle. */
 .settings-switch input {
   appearance: none; position: relative; flex: none; width: 48px; height: 28px; margin: 0;
   border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--ink-2);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--surface-0) 35%, transparent);
   cursor: pointer; transition: background .2s, border-color .2s, box-shadow .2s;
 }
 .settings-switch input::after {
   content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
-  border-radius: var(--radius-pill); background: var(--text-dim); box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+  border-radius: var(--radius-pill); background: var(--text-dim); box-shadow: 0 2px 6px color-mix(in srgb, var(--surface-0) 35%, transparent);
   transition: transform .2s cubic-bezier(.3, 1.3, .5, 1), background .2s;
 }
-.settings-switch input:hover:not(:disabled) { border-color: rgba(255, 255, 255, .35); }
+.settings-switch input:hover:not(:disabled) { border-color: rgb(var(--fg-rgb) / .35); }
 .settings-switch input:checked {
-  border-color: transparent; background: var(--acid); box-shadow: 0 0 16px rgba(255, 255, 255, .22);
+  border-color: transparent; background: var(--acid); box-shadow: 0 0 16px rgb(var(--fg-rgb) / .22);
 }
 .settings-switch input:checked::after { transform: translateX(20px); background: var(--on-acid); }
 .settings-switch input:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .settings-switch input:disabled { opacity: .6; cursor: wait; }
 
 /* Danger zone */
-.settings-danger h2 { color: #f8c7d1; }
-.settings-check { display: flex; align-items: flex-start; gap: 10px; color: #ddd6ee; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.settings-danger h2 { color: var(--danger); }
+.settings-check { display: flex; align-items: flex-start; gap: 10px; color: var(--tint-light); font-size: 13px; line-height: 1.5; cursor: pointer; }
 .settings-check input { margin-top: 3px; }
-.settings-danger-button { background: #f2afbe; color: #3a1622; }
-.settings-danger-button:hover:not(:disabled) { background: #f8c7d1; }
+.settings-danger-button { background: var(--danger); color: #fff; }
+.settings-danger-button:hover:not(:disabled) { background: var(--danger); filter: brightness(1.08); }
 .settings-danger-button:disabled { opacity: .5; cursor: not-allowed; }

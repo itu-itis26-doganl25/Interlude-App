@@ -40,16 +40,16 @@
 .disc-cover {
   display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden;
   border-radius: var(--radius); background: var(--ink-2); color: var(--text);
-  border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+  border: 1px solid var(--line); box-shadow: 0 8px 24px color-mix(in srgb, var(--surface-0) 28%, transparent);
 }
 .disc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .disc-cover svg { width: 34%; height: 34%; opacity: .85; }
 /* No cover: glass over an orb (.grad-cut-N from global) on a dark base; the icon stays light. */
-.disc-cover-empty { background-color: #101119; color: var(--text); }
-.disc-cover-empty svg { filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .35)); }
+.disc-cover-empty { background-color: var(--surface-1); color: var(--text); }
+.disc-cover-empty svg { filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--surface-0) 35%, transparent)); }
 /* Album cards use the shared catalogue cover; match the song cards' look. */
 .disc-card-body { display: contents; }
-.disc-card-art .cat-cover-lg { box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transition: transform .2s ease, box-shadow .2s ease; }
+.disc-card-art .cat-cover-lg { box-shadow: 0 8px 24px color-mix(in srgb, var(--surface-0) 28%, transparent); transition: transform .2s ease, box-shadow .2s ease; }
 .disc-card:hover .cat-cover-lg, .disc-card:focus-within .cat-cover-lg { transform: translateY(-4px); box-shadow: var(--shadow-hard); }
 
 .disc-grid {
@@ -64,7 +64,7 @@
 .disc-card-meta { color: var(--muted); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; }
 /* Two classes, so it beats .round-button's position: relative from global.css. */
 .disc-card-art > .disc-card-play {
-  position: absolute; right: 10px; bottom: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  position: absolute; right: 10px; bottom: 10px; box-shadow: 0 6px 20px color-mix(in srgb, var(--surface-0) 40%, transparent);
   opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .15s, transform .15s;
 }
 .disc-card:hover .disc-card-play, .disc-card:focus-within .disc-card-play { opacity: 1; transform: none; }
@@ -73,7 +73,7 @@
 .disc-rank {
   position: absolute; left: -8px; bottom: -14px; z-index: 1; pointer-events: none;
   font-family: var(--font-display); font-weight: 400; font-size: 64px; line-height: 1; letter-spacing: -.06em;
-  color: rgba(245, 245, 247, .82); text-shadow: 0 4px 24px rgba(0, 0, 0, .55);
+  color: rgb(var(--fg-rgb) / .82); text-shadow: 0 4px 24px color-mix(in srgb, var(--surface-0) 55%, transparent);
 }
 
 /* Carousels */
@@ -97,7 +97,7 @@
 }
 .disc-carousel > .disc-carousel-back { left: -22px; }
 .disc-carousel > .disc-carousel-forward { right: -22px; }
-.disc-carousel > .disc-carousel-arrow:hover { background: var(--ink-3); border-color: rgba(255, 255, 255, .45); }
+.disc-carousel > .disc-carousel-arrow:hover { background: var(--ink-3); border-color: rgb(var(--fg-rgb) / .45); }
 .disc-carousel > .disc-carousel-arrow[data-hidden] { opacity: 0; pointer-events: none; }
 @media (max-width: 620px) {
   .disc-carousel > .disc-carousel-arrow { display: none; }

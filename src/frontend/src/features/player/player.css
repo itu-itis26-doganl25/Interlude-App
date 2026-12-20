@@ -23,7 +23,7 @@
   height: 48px;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--surface-0) 35%, transparent);
 }
 
 .player-track-info .player-message {
@@ -69,7 +69,7 @@
 .player-control-button {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .04);
+  background: rgb(var(--fg-rgb) / .04);
   color: var(--text);
   padding: 8px 14px;
   font-family: var(--font-body);
@@ -81,7 +81,7 @@
 }
 
 .player-control-button:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, .45);
+  border-color: rgb(var(--fg-rgb) / .45);
   background: var(--ink-3);
 }
 
@@ -155,7 +155,7 @@
   margin: 0 4px;
   background: var(--acid);
   color: var(--on-acid);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .35), 0 0 24px rgba(255, 255, 255, .12);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--surface-0) 35%, transparent), 0 0 24px rgb(var(--fg-rgb) / .12);
   transition: transform .12s, box-shadow .12s, background .12s;
 }
 
@@ -233,13 +233,13 @@
 .player-progress input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgb(var(--fg-rgb) / .14);
 }
 
 .player-extras input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(var(--text), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
+  background: linear-gradient(var(--text), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgb(var(--fg-rgb) / .14);
 }
 
 .player-progress input[type="range"]::-webkit-slider-thumb,
@@ -252,7 +252,7 @@
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--surface-0) 40%, transparent);
   transition: transform .12s, box-shadow .12s;
 }
 
@@ -260,7 +260,7 @@
 .player-extras input[type="range"]::-moz-range-track {
   height: 4px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .14);
+  background: rgb(var(--fg-rgb) / .14);
 }
 
 .player-progress input[type="range"]::-moz-range-progress {
@@ -282,18 +282,18 @@
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--surface-0) 40%, transparent);
 }
 
 .player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
 .player-extras input[type="range"]:hover::-webkit-slider-thumb {
   transform: scale(1.2);
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
+  box-shadow: 0 0 0 4px rgb(var(--fg-rgb) / .14), 0 1px 6px color-mix(in srgb, var(--surface-0) 40%, transparent);
 }
 
 .player-progress input[type="range"]:hover:not(:disabled)::-moz-range-thumb,
 .player-extras input[type="range"]:hover::-moz-range-thumb {
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
+  box-shadow: 0 0 0 4px rgb(var(--fg-rgb) / .14), 0 1px 6px color-mix(in srgb, var(--surface-0) 40%, transparent);
 }
 
 .player-extras {
@@ -453,7 +453,7 @@
 
 /* Now playing in the queue: a lit glass row with orb artwork. */
 .player-queue-row[aria-current="true"] {
-  background: rgba(255, 255, 255, .1);
+  background: rgb(var(--fg-rgb) / .1);
   box-shadow: var(--glass-shine);
 }
 
@@ -463,7 +463,7 @@
 
 .player-queue-row[aria-current="true"] .player-queue-art {
   color: var(--text);
-  background: var(--orb-warm), #101119;
+  background: var(--orb-warm), var(--surface-1);
   border-color: var(--glass-border);
 }
 
@@ -564,7 +564,7 @@
   height: 4px;
   border: 0;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .14);
+  background: rgb(var(--fg-rgb) / .14);
   accent-color: var(--text);
   -webkit-appearance: none;
   appearance: none;
@@ -572,7 +572,7 @@
 
 .player-room-mode progress::-webkit-progress-bar {
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .14);
+  background: rgb(var(--fg-rgb) / .14);
 }
 
 .player-room-mode progress::-webkit-progress-value {

@@ -8,6 +8,7 @@ import { clearAnalyticsStorage } from '../../lib/analytics/eventQueue';
 import { ApiError } from '../../lib/api/client';
 import { getFieldErrors } from '../auth/api';
 import { FormField } from '../auth/FormField';
+import { ThemePicker } from '../theme/ThemePicker';
 import { ErrorState, LoadingState } from '../catalogue/shared';
 import {
   changeEmail, changePassword, deleteAccount, getAccount, getSettings, updateSettings,
@@ -39,6 +40,10 @@ export function SettingsPage() {
       <h1 id="settings-title" className="page-heading">Settings</h1>
       <p className="page-lede">Choose what others see and how playback behaves, and manage your account.</p>
       <div className="settings-sections">
+        <Section id="settings-appearance" title="Appearance">
+          <p className="settings-current">Pick a colour theme. It is saved on this device.</p>
+          <ThemePicker />
+        </Section>
         <PreferenceSections />
         <EmailSection />
         <PasswordSection />

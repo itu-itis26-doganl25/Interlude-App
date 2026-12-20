@@ -30,11 +30,11 @@
 .cat-filter-form input::placeholder { color: var(--faint); }
 .cat-filter-form input { flex: 1; min-width: 0; }
 .cat-filter-form input:focus,
-.cat-select select:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); outline: none; }
+.cat-select select:focus { border-color: rgb(var(--fg-rgb) / .45); background: var(--ink-3); outline: none; }
 .cat-filter-form .button { padding: 0 18px; }
 .cat-select { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; }
 .cat-select select { min-width: 150px; text-transform: none; letter-spacing: 0; }
-.cat-select select option { background: #16161e; color: var(--text); }
+.cat-select select option { background: var(--surface-1); color: var(--text); }
 
 /* States */
 /* Old results stay visible, dimmed, while new ones load (no flashing). */
@@ -43,13 +43,13 @@
 [aria-busy="true"].cat-search-sections { opacity: .55; pointer-events: none; }
 .cat-count { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
 .cat-state { padding: 28px 0; font-size: 13px; margin: 0; }
-.cat-state-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: #f3c3c3; }
+.cat-state-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: var(--tint2); }
 .cat-state-error p { margin: 0; }
 
 /* Covers */
 .cat-cover {
   display: grid; place-items: center; flex: none; overflow: hidden;
-  background: linear-gradient(150deg, #2c2442, #1a1828); color: #b8a0fa;
+  background: linear-gradient(150deg, var(--surface-3), var(--surface-2)); color: var(--tint-light);
 }
 .cat-cover img { width: 100%; height: 100%; object-fit: cover; }
 .cat-cover-sm { width: 42px; height: 42px; border-radius: 8px; }
@@ -80,8 +80,8 @@
 .cat-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 22px; }
 .cat-album-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 12px; }
 .cat-album-card .cat-cover { margin-bottom: 6px; }
-.cat-album-title { font-size: 14px; font-weight: 700; color: #f4f2fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-album-title:hover { color: #d9caff; text-decoration: underline; }
+.cat-album-title { font-size: 14px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-album-title:hover { color: var(--tint-light); text-decoration: underline; }
 
 /* Pager */
 .cat-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 26px; color: var(--muted); font-size: 12px; }
@@ -106,10 +106,10 @@
 .cat-back { margin: 0 0 14px; }
 .cat-person-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 .cat-person { display: flex; align-items: center; gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
-.cat-person:hover { background: rgba(176, 149, 246, .06); }
+.cat-person:hover { background: rgb(var(--tint-rgb) / .06); }
 .cat-person-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }
 .cat-person-main .cat-song-title { font-size: 13px; }
-.cat-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: #29243e; color: #c4a9ff; }
+.cat-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--surface-3); color: var(--tint-light); }
 
 /* Track page */
 .cat-hero { display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 36px); margin: 8px 0 40px; }
@@ -117,9 +117,9 @@
 .cat-hero-main .page-eyebrow { margin-bottom: 10px; }
 .cat-hero-title { margin-bottom: 10px; overflow-wrap: anywhere; }
 .cat-hero-meta { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
-.cat-hero-meta .cat-artist { font-size: 14px; color: #f1ebff; font-weight: 650; }
-.cat-hero-meta a:hover { color: #d9caff; text-decoration: underline; }
-.cat-draft-tag { margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: #3a2b35; color: #fac0ad; font-size: 11px; font-weight: 700; }
+.cat-hero-meta .cat-artist { font-size: 14px; color: var(--text); font-weight: 650; }
+.cat-hero-meta a:hover { color: var(--tint-light); text-decoration: underline; }
+.cat-draft-tag { margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: var(--surface-3); color: #fac0ad; font-size: 11px; font-weight: 700; }
 .cat-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 22px; }
 .cat-facts div { display: flex; flex-direction: column; gap: 3px; }
 .cat-facts dt { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
@@ -127,15 +127,15 @@
 .cat-like { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; }
 .cat-like-button {
   display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px;
-  border: 1px solid #837098; background: transparent; color: #ede5f8; font-size: 12px; font-weight: 760;
+  border: 1px solid var(--faint); background: transparent; color: var(--text); font-size: 12px; font-weight: 760;
 }
 .cat-like-button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.cat-like-button:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
+.cat-like-button:hover:not(:disabled) { background: rgb(var(--fg-rgb) / .08); }
 .cat-like-button:disabled { opacity: .5; cursor: default; }
 .cat-like-on { border-color: var(--hot); color: var(--text); }
 .cat-like-on svg { fill: var(--hot); stroke: var(--hot); }
-.cat-like-problem { flex-basis: 100%; margin: 0; color: #f3c3c3; }
-.cat-like-problem a { color: #cfbbff; text-decoration: underline; }
+.cat-like-problem { flex-basis: 100%; margin: 0; color: var(--tint2); }
+.cat-like-problem a { color: var(--tint-light); text-decoration: underline; }
 .cat-more { margin-top: 8px; }
 
 @media (max-width: 760px) {
@@ -143,7 +143,7 @@
 }
 
 /* Album page */
-.cat-description { margin: 0; max-width: 620px; color: #aaa5bd; font-size: 13px; line-height: 1.7; white-space: pre-line; }
+.cat-description { margin: 0; max-width: 620px; color: var(--muted); font-size: 13px; line-height: 1.7; white-space: pre-line; }
 .cat-song-title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cat-draft-tag-sm { margin: 0; padding: 2px 7px; font-size: 9px; flex: none; }
 
@@ -199,7 +199,7 @@
 .cat-heart:disabled { opacity: .4; cursor: default; }
 .cat-heart.cat-like-on { color: var(--hot); }
 .cat-heart.cat-like-on svg { fill: var(--hot); }
-.cat-heart-problem { color: #f3c3c3; }
+.cat-heart-problem { color: var(--tint2); }
 @media (max-width: 760px) {
   .cat-song-row, .cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 1fr) 78px; }
 }
@@ -226,7 +226,7 @@
   min-height: 108px; padding: 16px 18px; overflow: hidden; border-radius: 14px;
   /* Muted pastel tint over the dark page: --tone is the tile's pastel as "r, g, b". */
   --tone: 196, 182, 255;
-  color: #f1ebff;
+  color: var(--text);
   background: linear-gradient(135deg, rgba(var(--tone), .26), rgba(var(--tone), .09));
   border: 1px solid rgba(var(--tone), .22);
   transition: transform .16s, box-shadow .16s, border-color .16s, background .16s;
@@ -236,11 +236,11 @@
   border-radius: 50%; background: rgba(var(--tone), .16); transform: rotate(25deg);
 }
 .cat-genre-tile:hover, .cat-genre-tile:focus-visible {
-  transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, .35);
+  transform: translateY(-2px); box-shadow: 0 12px 28px color-mix(in srgb, var(--surface-0) 35%, transparent);
   border-color: rgba(var(--tone), .45);
   background: linear-gradient(135deg, rgba(var(--tone), .34), rgba(var(--tone), .12));
 }
-.cat-genre-tile:focus-visible { outline: 2px solid #d9caff; outline-offset: 2px; }
+.cat-genre-tile:focus-visible { outline: 2px solid var(--tint-light); outline-offset: 2px; }
 .cat-genre-name { font-size: 18px; font-weight: 780; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .cat-genre-meta { font-size: 12px; color: rgba(var(--tone), .85); }
 /* Lavender, periwinkle, mint, lilac, sky blue, sage green. */
