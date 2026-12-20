@@ -41,7 +41,6 @@ export function SettingsPage() {
       <p className="page-lede">Choose what others see and how playback behaves, and manage your account.</p>
       <div className="settings-sections">
         <Section id="settings-appearance" title="Appearance">
-          <p className="settings-current">Pick a colour theme. It is saved on this device.</p>
           <ThemePicker />
         </Section>
         <PreferenceSections />

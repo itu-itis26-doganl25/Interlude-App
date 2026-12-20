@@ -78,7 +78,7 @@
   --orb-warm: radial-gradient(circle at 38% 34%, #ffe1a1 0%, #ffa340 18%, #ff4f1f 38%, #b3123d 58%, transparent 72%);
   --orb-cool: radial-gradient(circle at 40% 38%, #c9d1ff 0%, #8392ff 20%, #4b3dff 42%, #2a1a7a 60%, transparent 74%);
   --orb-opacity: .35;
-  --glitter-rgb: var(--fg-rgb);             /* sparkles of the Glitter effect */
+  --glitter-rgb: var(--fg-rgb);             /* highlight colour of the background effects */
   --wave-1: #ffd27a;                        /* home equalizer, top to bottom */
   --wave-2: #ff6a3d;
   --wave-3: #e8456b;
@@ -302,7 +302,7 @@
   --grad-melt: conic-gradient(from 200deg at 50% 50%, #ffd3e3, #f07aa8, #2f8f63, #95dfa0, #ffb3cf, #ffd3e3);
 }
 
-/* Amethyst: violet-black crystal, bright lilac and orchid, silver-lilac glitter. */
+/* Amethyst: violet-black crystal, bright lilac and orchid. */
 :root[data-theme="amethyst"] {
   --fg-rgb: 246 240 255;
   --bg-rgb: 10 6 18;
@@ -733,73 +733,9 @@ button { cursor: pointer; }
 select option { background: var(--surface-1); color: var(--text); }
 
 /* Effects ------------------------------------------------------------------
-   Optional decoration over the background, picked in Settings → Appearance
-   (data-effect on <html>). One fixed layer, under the content, never clickable. */
-.fx-layer { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-
-/* Glitter: two tiles of tiny sparkles that twinkle out of step. */
-:root[data-effect="glitter"] .fx-layer {
-  display: block;
-  --g: rgb(var(--glitter-rgb));
-  --g2: rgb(var(--tint-rgb));
-  background-image:
-    radial-gradient(2px 2px at 12% 18%, var(--g), transparent),
-    radial-gradient(1.5px 1.5px at 38% 72%, var(--g), transparent),
-    radial-gradient(2.6px 2.6px at 64% 34%, var(--g2), transparent),
-    radial-gradient(1.8px 1.8px at 86% 82%, var(--g), transparent),
-    radial-gradient(1.5px 1.5px at 52% 8%, var(--g2), transparent),
-    radial-gradient(2.2px 2.2px at 24% 52%, var(--g), transparent),
-    radial-gradient(1.4px 1.4px at 92% 44%, var(--g), transparent),
-    radial-gradient(1.8px 1.8px at 6% 90%, var(--g2), transparent);
-  background-size: 190px 190px;
-  filter: drop-shadow(0 0 2px rgb(var(--glitter-rgb) / .8));
-  animation: fx-twinkle 3.2s ease-in-out infinite alternate;
-}
-:root[data-effect="glitter"] .fx-layer::after {
-  content: ""; position: absolute; inset: 0;
-  background-image:
-    radial-gradient(2.4px 2.4px at 30% 22%, var(--g2), transparent),
-    radial-gradient(1.6px 1.6px at 74% 58%, var(--g), transparent),
-    radial-gradient(3px 3px at 8% 88%, var(--g), transparent),
-    radial-gradient(1.8px 1.8px at 58% 92%, var(--g2), transparent),
-    radial-gradient(1.4px 1.4px at 90% 12%, var(--g), transparent),
-    /* a few bigger glints */
-    radial-gradient(4px 4px at 46% 40%, var(--g), transparent);
-  background-size: 290px 290px;
-  animation: fx-twinkle 2.3s ease-in-out infinite alternate-reverse;
-}
-@keyframes fx-twinkle { from { opacity: .25; } to { opacity: 1; } }
-
-/* Aurora: slow ribbons of the theme's colours drifting across the page. */
-:root[data-effect="aurora"] .fx-layer {
-  display: block;
-  inset: -25%;
-  background:
-    linear-gradient(115deg, transparent 20%, rgb(var(--tint-rgb) / .28) 35%, transparent 50%),
-    linear-gradient(75deg, transparent 40%, rgb(var(--tint2-rgb) / .22) 55%, transparent 70%),
-    linear-gradient(160deg, transparent 55%, rgb(var(--orb-cool2-rgb) / .22) 68%, transparent 82%);
-  filter: blur(40px);
-  animation: fx-aurora 26s ease-in-out infinite alternate;
-}
-@keyframes fx-aurora {
-  from { transform: translate3d(-6%, -3%, 0) rotate(-4deg) scale(1); }
-  to { transform: translate3d(6%, 4%, 0) rotate(5deg) scale(1.08); }
-}
-
-/* Shimmer: a soft band of light sweeps across now and then. */
-:root[data-effect="shimmer"] .fx-layer {
-  display: block;
-  background: linear-gradient(105deg, transparent 35%, rgb(var(--glitter-rgb) / .09) 45%, rgb(var(--tint-rgb) / .14) 50%, rgb(var(--glitter-rgb) / .09) 55%, transparent 65%);
-  background-size: 250% 100%;
-  animation: fx-shimmer 9s ease-in-out infinite;
-}
-@keyframes fx-shimmer { 0% { background-position: 120% 0; } 60%, 100% { background-position: -120% 0; } }
-
-/* Prism: an iridescent sheen on frosted surfaces, like light through crystal. */
-:root[data-effect="prism"] :is(.sidebar, .search-form, .hero, .room-tile, .settings-section, .theme-option) {
-  background-image: linear-gradient(125deg, rgb(var(--tint-rgb) / .1), rgb(var(--tint2-rgb) / .08) 40%, rgb(var(--orb-cool2-rgb) / .1) 70%, rgb(var(--glitter-rgb) / .06));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fx-layer, .fx-layer::after { animation: none !important; }
-}
+   Optional animated background (features/theme/BackgroundEffect): a fixed layer
+   under the content that is never clickable. */
+.fx-layer { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.fx-layer > * { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+.fx-layer-shader { opacity: var(--fx-opacity, .5); }
+:root:not([data-theme="daylight"]):not([data-theme="blossom"]):not([data-theme="lavender"]) .fx-layer-shader { mix-blend-mode: screen; }

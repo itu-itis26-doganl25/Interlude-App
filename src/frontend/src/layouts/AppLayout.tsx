@@ -6,6 +6,7 @@ import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
 import { SignOutButton } from '../features/auth/SignOutButton';
+import { BackgroundEffect } from '../features/theme/BackgroundEffect';
 import { PlayerBar } from '../components/PlayerBar';
 import { useSearchBox } from '../features/catalogue/useSearchBox';
 
@@ -56,8 +57,8 @@ function AppLayoutContent() {
 
   return (
     <div className="app-shell">
-      {/* Optional background effect (Settings → Appearance). */}
-      <div className="fx-layer" aria-hidden="true" />
+      {/* Optional animated background (Settings → Appearance). */}
+      <BackgroundEffect />
       <a className="skip-link" href="#main-content">Skip to content</a>
       {mobileNavOpen && (
         <button
