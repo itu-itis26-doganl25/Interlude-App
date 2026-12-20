@@ -5,6 +5,7 @@ import { Outlet } from 'react-router-dom';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
+import { SignOutButton } from '../features/auth/SignOutButton';
 import { PlayerBar } from '../components/PlayerBar';
 import { useSearchBox } from '../features/catalogue/useSearchBox';
 
@@ -74,6 +75,8 @@ function AppLayoutContent() {
             <p>Find your next favourite sound.</p>
           </div>
         </div>
+        {/* The account sits at the very bottom of the sidebar. */}
+        <SignOutButton />
       </aside>
       <div className="workspace">
         <header className="topbar">

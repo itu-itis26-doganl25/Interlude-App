@@ -2,7 +2,6 @@
 
 import { NavLink } from 'react-router-dom';
 import { useSession } from '../auth/SessionContext';
-import { SignOutButton } from '../features/auth/SignOutButton';
 import { paths } from '../app/paths';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
@@ -51,7 +50,6 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
       <NavGroup items={primary} onNavigate={onNavigate} />
       <span className="nav-caption nav-caption-separated">YOUR SPACE</span>
       <NavGroup items={[...personal, ...extra]} onNavigate={onNavigate} />
-      <SignOutButton />
     </nav>
   );
 }
