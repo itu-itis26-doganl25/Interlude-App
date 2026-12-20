@@ -633,32 +633,19 @@
 }
 
 /* Whispers (WBS-10.5): a dashed outline and italic, so private lines stand out. */
-.room-chat-whisper > span {
+.room-chat-whisper > span,
+.room-chat-whisper-text {
   border: 1px dashed #8f7bc4;
   background: #1c1628;
   color: #e6dcff;
   font-style: italic;
 }
 
-.room-chat-own.room-chat-whisper > span {
+.room-chat-own.room-chat-whisper > span,
+.room-chat-own .room-chat-whisper-text {
   border-color: #c2a8ff;
   background: #2e2445;
   color: #f4f2fc;
-}
-
-.room-chat-reply {
-  padding: 0 12px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.room-chat-reply:hover,
-.room-chat-reply:focus-visible {
-  color: var(--accent);
-  text-decoration: underline;
 }
 
 .room-chat-whisper-bar {
@@ -1421,7 +1408,8 @@ body:has(.song-requests-popup) {
 
 .room-detail-page .room-now-playing > .room-now-playing-title {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1 / 3;
+  align-self: center;
 }
 
 .room-detail-page .room-now-playing > .room-host-controls {
@@ -1774,11 +1762,21 @@ body:has(.song-requests-popup) {
 /* Rows that are not bubbles (whispers, pending lines, requests) sit as soft
    rounded cards between them. */
 .room-chat-log li { border-bottom: 0; }
+/* Whispers and lines still being sent are plain bubbles: no card or outline
+   around them. A run of whispers to the same person reads as one, under one label. */
 .room-chat-message.room-chat-whisper,
 .room-chat-message.room-chat-pending {
-  margin: 6px 12px; padding: 8px 13px; border: 1px solid var(--glass-border); border-radius: var(--radius);
+  margin: 0; padding: 0 12px; border: 0; border-radius: 0; gap: 3px;
 }
-.room-chat-message.room-chat-whisper { border-color: rgba(255, 106, 61, .35); }
+/* Line them up with the chat bubbles, which start after a 30px picture and an
+   8px gap (on the left for others, on the right for you). */
+.room-chat-message.room-chat-whisper,
+.room-chat-message.room-chat-pending { padding-left: 50px; }
+.room-chat-message.room-chat-own.room-chat-whisper,
+.room-chat-message.room-chat-own.room-chat-pending { padding-left: 12px; padding-right: 50px; }
+.room-chat-log li.room-chat-whisper { margin-top: 14px; }
+.room-chat-log li.room-chat-whisper.room-chat-grouped { margin-top: 3px; }
+.room-chat-log li.room-chat-whisper:first-child { margin-top: 0; }
 .room-chat-own :focus-visible { outline-color: var(--on-acid); }
 .room-chat-own.room-chat-whisper :focus-visible { outline-color: var(--text); }
 .room-chat-sr-name {
@@ -1820,3 +1818,134 @@ body:has(.song-requests-popup) {
 .room-chat-bubble > .room-chat-avatar-gap { border: 0; background: none; }
 .room-chat-bubble .room-chat-bubble-body > strong { padding: 0; }
 .room-chat-bubble .room-chat-bubble-body > span { max-width: none; padding: 0; border: 0; border-radius: 0; background: none; }
+
+/* ==== Chat bubbles, tidied (team feedback: they looked odd) ====
+   - Messages from one person sit close together, groups further apart.
+   - Corners work like a messenger: the side facing the sender is pinched between
+     bubbles of a group and round at its ends.
+   - Others' bubbles are a soft tint without an outline; yours are white.
+   - Your own name isn't shown on your bubbles (it stays for screen readers). */
+.room-chat-log ol { gap: 0; }
+.room-chat-log li { margin-top: 6px; }
+.room-chat-log li.room-chat-bubble { margin-top: 14px; padding: 0 12px; }
+.room-chat-log li.room-chat-bubble.room-chat-grouped { margin-top: 3px; }
+.room-chat-log li:first-child { margin-top: 0; }
+
+.room-chat-bubble .room-chat-bubble-body {
+  max-width: min(72%, 520px); padding: 8px 14px 9px; gap: 3px;
+  border: 0; box-shadow: none; background: rgba(255, 255, 255, .09); color: var(--text);
+  border-radius: 20px 20px 20px 6px;
+}
+.room-chat-bubble.room-chat-grouped .room-chat-bubble-body { border-top-left-radius: 6px; }
+.room-chat-bubble.room-chat-group-end .room-chat-bubble-body { border-bottom-left-radius: 20px; }
+.room-chat-bubble.room-chat-grouped.room-chat-group-end .room-chat-bubble-body { border-radius: 6px 20px 20px 20px; }
+.room-chat-bubble:not(.room-chat-grouped):not(.room-chat-group-end) .room-chat-bubble-body { border-radius: 20px 20px 20px 6px; }
+.room-chat-bubble.room-chat-grouped:not(.room-chat-group-end) .room-chat-bubble-body { border-radius: 6px 20px 20px 6px; }
+.room-chat-bubble:not(.room-chat-grouped).room-chat-group-end .room-chat-bubble-body { border-radius: 20px; }
+
+.room-chat-own.room-chat-bubble .room-chat-bubble-body {
+  background: var(--acid); color: var(--on-acid); box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+  border-radius: 20px 20px 6px 20px;
+}
+.room-chat-own.room-chat-bubble.room-chat-grouped.room-chat-group-end .room-chat-bubble-body { border-radius: 20px 6px 20px 20px; }
+.room-chat-own.room-chat-bubble.room-chat-grouped:not(.room-chat-group-end) .room-chat-bubble-body { border-radius: 20px 6px 6px 20px; }
+.room-chat-own.room-chat-bubble:not(.room-chat-grouped).room-chat-group-end .room-chat-bubble-body { border-radius: 20px; }
+
+.room-chat-bubble .room-chat-bubble-body > strong { color: var(--muted); font-size: 12px; font-weight: 600; }
+.room-chat-own.room-chat-bubble .room-chat-bubble-body > strong {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.room-chat-bubble .room-chat-avatar { width: 28px; height: 28px; flex-basis: 28px; font-size: 12px; }
+.room-chat-bubble > .room-chat-avatar-gap { flex-basis: 28px; width: 28px; height: 0; }
+
+/* Rooms list: "Active rooms" follows the page title closely (team feedback: the gap was too big). */
+.room-list-page .room-list-header .page-lede { margin-bottom: 0; }
+.room-list-page .section-heading { margin-top: 24px; }
+
+/* Hidden screen-reader labels in the chat (your own name, sender names) are absolutely
+   positioned. Without this they hang below the whole page at their scrolled-down spot
+   and stretch it, so the page kept scrolling past the room. Anchored here, the chat's
+   own scrolling clips them. */
+.room-chat-log { position: relative; }
+
+
+/* ------------------------------------------------------------------
+   Replies: any message can be answered. A reply button shows beside a
+   message on hover; the reply carries the original, quoted small above
+   its text, and clicking the quote scrolls to (and flashes) the original.
+   ------------------------------------------------------------------ */
+.room-chat-reply-button {
+  flex: none; align-self: center; display: grid; place-items: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--ink-3, var(--muted)); cursor: pointer;
+  opacity: 0; transition: opacity .15s ease, background-color .15s ease, color .15s ease;
+}
+.room-chat-reply-button svg { width: 16px; height: 16px; }
+.room-chat-message:hover .room-chat-reply-button,
+.room-chat-reply-button:focus-visible { opacity: 1; }
+.room-chat-reply-button:hover,
+.room-chat-reply-button:focus-visible { background: rgba(255, 255, 255, .1); color: var(--text); }
+/* No hover on touch screens: keep it faintly there. */
+@media (hover: none) { .room-chat-reply-button { opacity: .6; } }
+
+/* A whisper's text and its button sit on one line. */
+.room-chat-line { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.room-chat-own .room-chat-line { flex-direction: row-reverse; }
+.room-chat-line > .room-chat-whisper-text {
+  min-width: 0; max-width: min(75vw, 520px); padding: 9px 14px;
+  border-radius: 18px 18px 18px 6px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.room-chat-own .room-chat-line > .room-chat-whisper-text { border-radius: 18px 18px 6px 18px; }
+
+/* Song requests: the button in the card's corner. */
+.room-chat-message.room-chat-request { position: relative; }
+.room-chat-request > .room-chat-reply-button { position: absolute; top: 8px; right: 8px; }
+
+/* The quote inside a reply. */
+.room-chat-quote {
+  display: flex; flex-direction: column; gap: 1px; align-self: stretch;
+  min-width: 0; max-width: min(75vw, 520px); margin: 2px 0 3px; padding: 5px 10px;
+  border: 0; border-left: 3px solid var(--acid); border-radius: 8px;
+  background: rgba(255, 255, 255, .07); color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.room-chat-quote:hover { background: rgba(255, 255, 255, .12); }
+.room-chat-quote strong { font-size: 12px; font-weight: 600; }
+.room-chat-quote span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 12.5px; line-height: 1.35; opacity: .78; white-space: normal;
+}
+/* On your own (light) bubble. */
+.room-chat-own .room-chat-bubble-body .room-chat-quote {
+  border-left-color: rgba(11, 11, 16, .5); background: rgba(11, 11, 16, .08);
+}
+.room-chat-own .room-chat-bubble-body .room-chat-quote:hover { background: rgba(11, 11, 16, .14); }
+/* Whispers and lines being sent: the quote sits just above the text, on its side. */
+.room-chat-whisper > .room-chat-quote,
+.room-chat-pending > .room-chat-quote { align-self: auto; margin: 0; }
+
+/* Clicking a quote flashes the original. */
+@keyframes room-chat-flash {
+  from { background-color: rgba(194, 168, 255, .22); }
+  to { background-color: transparent; }
+}
+.room-chat-log li.room-chat-flash { border-radius: 14px; animation: room-chat-flash 1.4s ease-out; }
+
+/* Above the message box while replying, like the whisper bar. */
+.room-chat-reply-bar {
+  display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 6px 8px 6px 12px;
+  border: 1px solid var(--glass-border); border-left: 3px solid var(--acid); border-radius: 10px;
+  background: rgba(255, 255, 255, .05); font-size: 12px;
+}
+.room-chat-reply-bar-icon { flex: none; width: 16px; height: 16px; color: var(--ink-3, var(--muted)); }
+.room-chat-reply-bar-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.room-chat-reply-bar-text strong { color: var(--text); font-weight: 600; }
+.room-chat-reply-bar-text span {
+  overflow: hidden; color: var(--ink-2, var(--muted)); text-overflow: ellipsis; white-space: nowrap;
+}
+.room-chat-reply-bar .room-chat-whisper-stop { color: var(--text); }
+.room-chat-reply-bar .room-chat-whisper-stop:hover,
+.room-chat-reply-bar .room-chat-whisper-stop:focus-visible { background: rgba(255, 255, 255, .1); }
+.room-chat-quote strong { color: var(--text); }
+.room-chat-own .room-chat-bubble-body .room-chat-quote strong { color: rgba(11, 11, 16, .8); }
+.room-chat-quote strong, .room-chat-quote span { padding: 0; margin: 0; }

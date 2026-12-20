@@ -23,6 +23,7 @@ from .serializers import (
     DashboardSerializer,
     DiscoverySongSerializer,
     HistoryItemSerializer,
+    ListenerStatsQuerySerializer,
     ListenerStatsSerializer,
     ListeningEventSerializer,
     PopularGenreSerializer,
@@ -192,11 +193,12 @@ class ListenerStatsView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(parameters=[StudioQuerySerializer], responses=ListenerStatsSerializer)
+    @extend_schema(parameters=[ListenerStatsQuerySerializer], responses=ListenerStatsSerializer)
     def get(self, request: Request) -> Response:
-        query_serializer = StudioQuerySerializer(data=request.query_params)
+        query_serializer = ListenerStatsQuerySerializer(data=request.query_params)
         query_serializer.is_valid(raise_exception=True)
         name = query_serializer.validated_data["range"]
+        top_songs = query_serializer.validated_data.get("top", listener_stats.LISTENER_TOP_LIMIT)
 
         end = timezone.localdate()
         start = end - timedelta(days=services.STUDIO_RANGE_DAYS[name] - 1)
@@ -207,7 +209,7 @@ class ListenerStatsView(APIView):
                 "end": end,
                 "tz": timezone.get_current_timezone_name(),
             },
-            **vars(listener_stats.listener_stats(request.user, start, end)),
+            **vars(listener_stats.listener_stats(request.user, start, end, top_songs=top_songs)),
         }
         # The request context makes cover URLs absolute, as in the catalogue.
         return Response(ListenerStatsSerializer(payload, context={"request": request}).data)

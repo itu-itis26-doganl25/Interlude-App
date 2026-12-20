@@ -314,7 +314,8 @@ function PlaylistDetails({ id }: { id: number }) {
         />
       )}
 
-      {playableTracks.length === 0 && (
+      {/* Only when it has songs but none can play; an empty playlist says so below. */}
+      {playableTracks.length === 0 && orderedItems.length > 0 && (
         <p>No playable songs in this playlist.</p>
       )}
 

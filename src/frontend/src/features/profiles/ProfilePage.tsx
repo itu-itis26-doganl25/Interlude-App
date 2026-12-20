@@ -14,6 +14,7 @@ import type { AlbumCard, ListenerProfile, MusicianProfile, Profile, SongCard } f
 import { Avatar } from './Avatar';
 import { FollowButton } from './FollowButton';
 import { PersonRow } from './PersonRow';
+import { OnRepeat } from './OnRepeat';
 
 type LoadState =
   | { status: 'loading' }
@@ -111,6 +112,7 @@ function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean })
       <ProfileHeader profile={profile} followers={followers} following={following}
         onFollowChange={(isFollowing, count) =>
           setFollowers((current) => count ?? current + (isFollowing ? 1 : -1))} />
+      {profile.is_me && <OnRepeat />}
       {isMusicianProfile(profile)
         ? <MusicianSections profile={profile} />
         : (

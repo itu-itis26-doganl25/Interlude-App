@@ -236,6 +236,24 @@ describe('Whispers', () => {
     expect(screen.getByText('Whispering to mert')).toBeInTheDocument();
   });
 
+  it('puts whispers in a row to the same person under one label', async () => {
+    const socket = await inRoom();
+    for (const text of ['one', 'two', 'three']) {
+      socket.emit('chat.message', {
+        message: message({ kind: 'whisper', author: guest, recipient: me, text }),
+      });
+    }
+
+    const [first, second, third] = ['one', 'two', 'three']
+      .map((text) => within(chat()).getByText(text).closest('li')!);
+    expect(first).not.toHaveClass('room-chat-grouped');
+    expect(second).toHaveClass('room-chat-grouped');
+    expect(third).toHaveClass('room-chat-grouped');
+    // The label stays for screen readers; each line can still be answered.
+    expect(second.querySelector('strong')).toHaveClass('room-chat-sr-name');
+    expect(within(chat()).getAllByRole('button', { name: 'Reply to mert' })).toHaveLength(3);
+  });
+
   it('never sends a private draft to everyone when that person leaves', async () => {
     const socket = await inRoom();
     optionsFor('mert');
@@ -609,5 +627,134 @@ describe('Participant list', () => {
     });
     const ayse = await within(participants()).findByRole('link', { name: /ayse/ });
     expect(ayse.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/ayse.png');
+  });
+});
+
+// --------------------------------------------------------------------------
+// Replies: answer any message; the original is quoted above the reply
+// --------------------------------------------------------------------------
+describe('Replies', () => {
+  it('replies to a message: sends reply_to and shows the quote', async () => {
+    const socket = await inRoom();
+    const original = message({ text: 'who picked this?' });
+    socket.emit('chat.message', { message: original });
+
+    const item = within(chat()).getByText('who picked this?').closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+    expect(screen.getByText('Replying to mert')).toBeInTheDocument();
+    expect(input()).toHaveFocus();
+
+    type('me!');
+    expect(socket.sent('chat.send')).toEqual([
+      { type: 'chat.send', payload: { text: 'me!', client_id: 'c1', reply_to: original.id } },
+    ]);
+    // The bar goes away and the line being sent already shows the quote.
+    expect(screen.queryByText('Replying to mert')).not.toBeInTheDocument();
+    const pending = within(chat()).getByText('me!').closest('li')!;
+    expect(within(pending).getByRole('button', { name: 'In reply to mert: who picked this?' }))
+      .toBeInTheDocument();
+  });
+
+  it('shows the quote on replies from the server', async () => {
+    const socket = await inRoom();
+    const original = message({ text: 'first!' });
+    socket.emit('chat.message', { message: original });
+    socket.emit('chat.message', {
+      message: message({
+        author: me, text: 'second',
+        reply_to: { id: original.id, kind: 'text', author: guest, text: 'first!' },
+      }),
+    });
+
+    const reply = within(chat()).getByText('second').closest('li')!;
+    const quote = within(reply).getByRole('button', { name: 'In reply to mert: first!' });
+    const target = within(chat()).getByText('first!', { selector: '.room-chat-bubble-body > span *, .room-chat-bubble-body > span' }).closest('li')!;
+    fireEvent.click(quote);
+    expect(target).toHaveClass('room-chat-flash');
+  });
+
+  it('can be cancelled with the button or Escape', async () => {
+    const socket = await inRoom();
+    socket.emit('chat.message', { message: message({ text: 'hello' }) });
+    const item = within(chat()).getByText('hello').closest('li')!;
+
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel reply' }));
+    expect(screen.queryByText('Replying to mert')).not.toBeInTheDocument();
+
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(screen.queryByText('Replying to mert')).not.toBeInTheDocument();
+
+    type('plain');
+    expect(socket.sent('chat.send')[0].payload).not.toHaveProperty('reply_to');
+  });
+
+  it('answers a whisper with a whisper back to that person', async () => {
+    const socket = await inRoom();
+    const secret = message({ kind: 'whisper', author: guest, recipient: me, text: 'psst' });
+    socket.emit('chat.message', { message: secret });
+
+    const item = within(chat()).getByText('psst').closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+    expect(screen.getByText('Whispering to mert')).toBeInTheDocument();
+
+    type('what?');
+    expect(socket.sent('chat.whisper')).toEqual([
+      { type: 'chat.whisper', payload: { to: 9, text: 'what?', client_id: 'c1', reply_to: secret.id } },
+    ]);
+    expect(socket.sent('chat.send')).toEqual([]);
+  });
+
+  it('drops a quoted whisper when you stop whispering, so it is never sent to everyone', async () => {
+    const socket = await inRoom();
+    socket.emit('chat.message', {
+      message: message({ kind: 'whisper', author: guest, recipient: me, text: 'psst' }),
+    });
+    const item = within(chat()).getByText('psst').closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop whispering' }));
+    expect(screen.queryByText('Replying to mert')).not.toBeInTheDocument();
+    type('hello all');
+    expect(socket.sent('chat.send')[0].payload).not.toHaveProperty('reply_to');
+  });
+
+  it('replying to a public message while whispering goes to everyone', async () => {
+    const socket = await inRoom();
+    socket.emit('chat.message', { message: message({ text: 'hello room' }) });
+    optionsFor('mert');
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to mert' }));
+
+    const item = within(chat()).getByText('hello room').closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+    expect(screen.queryByText('Whispering to mert')).not.toBeInTheDocument();
+    type('hi');
+    expect(socket.sent('chat.whisper')).toEqual([]);
+    expect(socket.sent('chat.send')).toHaveLength(1);
+  });
+
+  it('can reply to your own message', async () => {
+    const socket = await inRoom();
+    socket.emit('chat.message', { message: message({ author: me, text: 'mine' }) });
+    const item = within(chat()).getByText('mine').closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to your message' }));
+    expect(screen.getByText('Replying to yourself')).toBeInTheDocument();
+  });
+
+  it('sends the message without the quote if the server refuses the reply', async () => {
+    const socket = await inRoom();
+    const original = message({ text: 'soon gone' });
+    socket.emit('chat.message', { message: original });
+    const item = within(chat()).getByText('soon gone').closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Reply to mert' }));
+    type('answer');
+
+    socket.emit('error', {
+      code: 'message_invalid', message: "You can't reply to that message.", action: 'chat.send',
+    });
+    expect(await screen.findByText("You can't reply to that message.")).toBeInTheDocument();
+    expect(input()).toHaveValue('answer');
+    expect(screen.queryByText('Replying to mert')).not.toBeInTheDocument();
   });
 });

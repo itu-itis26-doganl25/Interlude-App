@@ -86,3 +86,7 @@
 }
 /* Role tag above the name (Listener / Musician / Admin). */
 .profile-role { display: inline-block; margin-bottom: 10px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .18em; }
+
+/* Section heading with a link on the right (On repeat → Your stats). */
+.profile-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.profile-section-note { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }

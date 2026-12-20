@@ -141,6 +141,9 @@ class ChatMessage(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
         related_name="room_whispers",
     )  # whispers only (WBS-10.5)
+    reply_to = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )  # the message this one answers; empty once that message is deleted
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

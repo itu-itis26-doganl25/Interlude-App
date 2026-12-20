@@ -86,6 +86,39 @@
 .disc-carousel-track { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; }
 .disc-carousel-track > .disc-card { flex: 0 0 clamp(150px, 17vw, 210px); scroll-snap-align: start; }
 .disc-carousel-track > .disc-card:has(.disc-rank) { padding-left: 14px; }
+/* New albums: a carousel two rows high. */
+.disc-carousel-track.disc-carousel-grid {
+  display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column;
+  grid-auto-columns: clamp(150px, 17vw, 210px); gap: 26px 18px;
+}
+.disc-carousel-grid > .disc-card { scroll-snap-align: start; }
+/* New songs: a list, two columns when there is room. */
+.disc-song-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 28px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+}
+.disc-song-row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, .8fr) auto; align-items: center; gap: 14px;
+  padding: 8px; border-radius: var(--radius-sm); border-bottom: 1px solid var(--line); transition: background .1s;
+}
+.disc-song-row:hover, .disc-song-row:focus-within { background: var(--ink-2); }
+.disc-song-art { position: relative; width: 52px; height: 52px; padding: 0; border: 0; background: none; border-radius: 10px; overflow: hidden; cursor: pointer; }
+.disc-song-art .disc-cover { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 10px; }
+.disc-song-play {
+  position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .45); color: #fff;
+  opacity: 0; transition: opacity .15s;
+}
+.disc-song-row:hover .disc-song-play, .disc-song-art:focus-visible .disc-song-play { opacity: 1; }
+.disc-song-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.disc-song-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disc-song-text .discovery-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disc-song-album { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disc-song-time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Ranked (On repeat): a number before each row. */
+.disc-song-list-ranked .disc-song-row { grid-template-columns: 26px 52px minmax(0, 1fr) minmax(0, .8fr) auto; }
+.disc-song-rank { color: var(--muted); font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) { .disc-song-list-ranked .disc-song-row { grid-template-columns: 26px 52px minmax(0, 1fr) auto; } }
+@media (max-width: 620px) { .disc-song-row { grid-template-columns: 52px minmax(0, 1fr) auto; } .disc-song-album { display: none; } }
 /* Arrows on the carousel's edges, centred on the covers (a card is as wide as its cover is tall). */
 .disc-carousel > .disc-carousel-arrow {
   /* Two classes, so it beats .round-button's position: relative from global.css. */

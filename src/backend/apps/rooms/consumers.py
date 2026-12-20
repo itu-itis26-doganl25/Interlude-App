@@ -311,11 +311,16 @@ class RoomConsumer(AsyncWebsocketConsumer):
         client_id = payload.get("client_id")
         if not isinstance(client_id, str) or len(client_id) > 64:
             client_id = None
+        reply_to = payload.get("reply_to")
+        if reply_to is not None and not _is_id(reply_to):
+            return await self._error(*CANNOT_REPLY)
         try:
             await database_sync_to_async(services.post_message)(
                 room_id=self.room_id, user=self.user, text=text,
-                client_id=client_id, sender=self.channel_name,
+                client_id=client_id, sender=self.channel_name, reply_to=reply_to,
             )
+        except services.CannotReply:
+            await self._error(*CANNOT_REPLY)
         except (Room.DoesNotExist, services.RoomClosed, services.NotParticipant):
             await self._error("not_a_participant", "Join the room to chat.")
 
@@ -334,6 +339,9 @@ class RoomConsumer(AsyncWebsocketConsumer):
             )
         if not _is_id(to):
             return await self._error("not_found", "That person is not in the room.")
+        reply_to = payload.get("reply_to")
+        if reply_to is not None and not _is_id(reply_to):
+            return await self._error(*CANNOT_REPLY)
         if self._flooding():
             return await self._error("slow_down", "You are sending messages too fast.")
         client_id = payload.get("client_id")
@@ -342,8 +350,10 @@ class RoomConsumer(AsyncWebsocketConsumer):
         try:
             await database_sync_to_async(services.post_whisper)(
                 room_id=self.room_id, user=self.user, to=to, text=text,
-                client_id=client_id, sender=self.channel_name,
+                client_id=client_id, sender=self.channel_name, reply_to=reply_to,
             )
+        except services.CannotReply:
+            await self._error(*CANNOT_REPLY)
         except services.CannotWhisperSelf:
             await self._error("message_invalid", "You can't whisper to yourself.")
         except services.NotParticipant:
@@ -580,7 +590,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
             many=True,
         ).data
         recent = services.visible_messages(room, self.user).select_related(
-            "author", "recipient", "song"
+            "author", "recipient", "song", "reply_to__author", "reply_to__song"
         )
         data["recent_messages"] = ChatMessageSerializer(
             reversed(recent.order_by("-id")[:RECENT_MESSAGES]), many=True
@@ -603,6 +613,10 @@ class RoomConsumer(AsyncWebsocketConsumer):
 
 def _field(payload, name):
     return payload.get(name) if isinstance(payload, dict) else None
+
+
+# The message a reply points at is gone, private, or not in this room.
+CANNOT_REPLY = ("message_invalid", "You can't reply to that message.")
 
 
 def _is_id(value) -> bool:

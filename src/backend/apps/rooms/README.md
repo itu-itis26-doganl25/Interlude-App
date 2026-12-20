@@ -95,8 +95,8 @@ Every message, both ways, is a JSON object `{"type": "...", "payload": {...}}`.
 | `room.leave` | `{}` | Same as the REST leave; your socket is then closed with 4403. |
 | `join_request.approve` | `{request_id}` | Host only: let the person in (fails with `room_full` if there is no place) |
 | `join_request.decline` | `{request_id}` | Host only: turn the request down |
-| `chat.send` | `{text, client_id?}` | Post to the room chat (participants only); see [Chat](#chat-wbs-102) |
-| `chat.whisper` | `{to, text, client_id?}` | A private message to participant `to` (user id); see [Whispers](#whispers-wbs-105-fr-61) |
+| `chat.send` | `{text, client_id?, reply_to?}` | Post to the room chat (participants only); see [Chat](#chat-wbs-102) |
+| `chat.whisper` | `{to, text, client_id?, reply_to?}` | A private message to participant `to` (user id); see [Whispers](#whispers-wbs-105-fr-61) |
 | `participant.kick` | `{user_id}` | Host only: remove someone; they may join again. See [Kick and ban](#kick-and-ban-wbs-105-fr-62) |
 | `participant.ban` | `{user_id}` | Host only: remove someone for good (this room only) |
 | `song_request.create` | `{song_id}` | Participants: request a published song; see [Song requests](#song-requests-wbs-96-fr-58) |
@@ -254,6 +254,13 @@ A message (in `chat.message`, `recent_messages` and the history endpoint):
   `chat.message`. Pass a `client_id` (any string up to 64 characters) to show
   the message straight away and replace it when yours comes back: only the
   socket that sent it gets `client_id` back.
+- **Replies:** pass `reply_to` (a message id) to answer an earlier message.
+  Every chat message has `reply_to`: null, or `{id, kind, author, text, song}`
+  of the message it answers (null again if that message was deleted). Text and
+  song-request messages can be quoted by anyone; a whisper only in a whisper
+  between the same two people, so a reply never shows a private line to
+  anyone else. Anything else (system lines, another room, unknown ids) gets
+  `error message_invalid` "You can't reply to that message."
 - **Flood limit:** more than `ROOM_CHAT_MAX_MESSAGES` (5) in
   `ROOM_CHAT_WINDOW_SECONDS` (5) from one socket gets `error slow_down`; the
   message is not posted.

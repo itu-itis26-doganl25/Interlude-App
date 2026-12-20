@@ -89,15 +89,19 @@
 * { box-sizing: border-box; }
 /* Transparent: :root paints the base colour. A body background would cover the glow layers (z-index -1). */
 body { margin: 0; min-width: 320px; background: transparent; }
-/* The light behind the glass: two orbs that drift slowly. Fixed, so pages scroll over them. */
+/* The light behind the glass: two orbs that drift slowly. Fixed, so pages scroll over them.
+   It stays inside the window (inset 0) and drifts by moving its background, not itself:
+   a layer bigger than the window, or one that moves, adds empty space to scroll into
+   wherever "fixed" doesn't hold (for example under a browser extension's page filter). */
 body::before {
-  content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(38vmax 38vmax at 78% 18%, rgba(91, 76, 255, .55), transparent 70%),
     radial-gradient(30vmax 30vmax at 88% 30%, rgba(154, 168, 255, .35), transparent 70%),
     radial-gradient(42vmax 42vmax at 18% 88%, rgba(255, 90, 31, .5), transparent 70%),
     radial-gradient(26vmax 26vmax at 28% 78%, rgba(255, 178, 74, .35), transparent 70%);
-  animation: glass-float 40s ease-in-out infinite alternate;
+  background-size: 140% 140%; background-position: 40% 40%;
+  animation: glass-drift 40s ease-in-out infinite alternate;
   opacity: .35;
 }
 /* Visually hidden, still read by screen readers. */
@@ -151,11 +155,18 @@ button { cursor: pointer; }
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   border-right: 1px solid var(--glass-border); box-shadow: inset -1px 0 0 rgba(255, 255, 255, .04);
   z-index: 20;
-  overflow-y: auto; overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .16) transparent;
+  overflow: hidden;
 }
 .sidebar > * { flex-shrink: 0; }
-.sidebar-brand { padding: 0 13px 53px; }
+/* The links and the library scroll; the brand and the account card stay put. */
+.sidebar > .navigation {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 0 8px;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .16) transparent;
+}
+/* The library sits under the links and scrolls with them (one scroll for the whole sidebar). */
+.nav-library { padding-bottom: 12px; }
+.nav-library > .nav-group > * { flex-shrink: 0; }
+.sidebar-brand { padding: 0 13px 30px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 770; letter-spacing: -.06em; white-space: nowrap; }
 .brand-mark {
   display: inline-flex; align-items: center; justify-content: center;
@@ -167,23 +178,58 @@ button { cursor: pointer; }
 .brand-dot { color: #b89bf5; }
 .navigation { display: flex; flex-direction: column; }
 .nav-caption { color: #797589; font-size: 10px; font-weight: 800; letter-spacing: .18em; padding: 0 13px 13px; }
-.nav-caption-separated { padding-top: 39px; }
-.nav-group { display: flex; flex-direction: column; gap: 6px; }
+.nav-caption-separated { padding-top: 24px; }
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
 .nav-item {
-  min-height: 46px; display: flex; align-items: center; gap: 13px; padding: 12px 13px;
+  min-height: 40px; display: flex; align-items: center; gap: 13px; padding: 9px 13px;
   font-size: 13px; font-weight: 580; color: #9692a9; border-radius: 11px;
   transition: background .16s, color .16s;
 }
 .nav-item:hover { background: rgba(255, 255, 255, .06); color: #f1ebff; }
 .nav-item-active { background: rgba(255, 255, 255, .1); box-shadow: var(--glass-shine); color: #d9caff; }
 .nav-item-active svg { color: #bb9dff; }
-.sidebar-bottom {
-  margin-top: auto; border: 1px solid rgba(195, 174, 255, .14); border-radius: 15px;
-  padding: 15px 12px; display: flex; gap: 10px; background: var(--glass); box-shadow: var(--glass-shine);
+.sidebar-bottom { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+/* Account card (where "Better together" was): who is signed in, and sign out. */
+.sidebar-account {
+  display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 15px;
+  border: 1px solid rgba(195, 174, 255, .14); background: var(--glass); box-shadow: var(--glass-shine);
 }
-.sidebar-bottom-icon { display: grid; place-items: center; width: 31px; height: 31px; flex: none; border-radius: 9px; background: rgba(255, 255, 255, .08); color: #c4a9ff; }
-.sidebar-bottom strong { font-size: 12px; }
-.sidebar-bottom p { color: #888397; font-size: 10px; line-height: 1.5; margin: 4px 0 0; }
+.sidebar-account-avatar {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%;
+  background: linear-gradient(150deg, #d1bbff, #836cf1); color: #201039; font-size: 14px; font-weight: 800;
+}
+.sidebar-account-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.sidebar-account-label { color: #888397; font-size: 10px; white-space: nowrap; }
+.sidebar-account-text strong { color: #f1ebff; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-account-out {
+  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 10px;
+  border: 1px solid var(--glass-border); background: rgba(255, 255, 255, .06); color: #e9e4f5; font-size: 12px; font-weight: 600;
+  transition: background .16s;
+}
+.sidebar-account-out:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.sidebar-account-out:disabled { opacity: .6; cursor: progress; }
+.sidebar-account-out svg { width: 15px; height: 15px; }
+.sidebar-account-in { color: #f1ebff; font-size: 13px; font-weight: 600; }
+.sidebar-credit { margin: 0; padding: 0 6px; color: #706b82; font-size: 10px; line-height: 1.4; }
+.sidebar-credit span { padding: 0 4px; }
+/* Library list under "Your space", like Spotify's sidebar. */
+.nav-library-head { display: flex; align-items: baseline; justify-content: space-between; }
+.nav-library-all { padding: 0 13px 13px; color: #888397; font-size: 11px; font-weight: 600; }
+.nav-library-all:hover { color: #f1ebff; text-decoration: underline; }
+.nav-library .nav-group { gap: 2px; }
+.nav-item.nav-library-item { min-height: 0; padding: 7px 9px; gap: 11px; }
+.nav-library-art {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: none; overflow: hidden;
+  border-radius: 8px; background: rgba(255, 255, 255, .06); color: var(--text);
+}
+.nav-library-art img { width: 100%; height: 100%; object-fit: cover; }
+.nav-library-art svg { width: 16px; height: 16px; }
+.nav-library-liked { background: linear-gradient(140deg, #ff8a5c, #e8456b 55%, #5b4cff); color: #fff; }
+.nav-library-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nav-library-name { color: #e9e4f5; font-size: 13px; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-library-meta { color: #888397; font-size: 11px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item-active .nav-library-name { color: #f1ebff; }
+.nav-library-empty { margin: 4px 13px 0; color: #888397; font-size: 11px; line-height: 1.5; }
 .workspace { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .topbar { min-height: 89px; display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 20px clamp(22px, 5.2vw, 72px);
   /* Stays at the top while the page scrolls; only the frosted search bar shows over the content. */
@@ -289,8 +335,6 @@ button { cursor: pointer; }
 .feature-tile p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 8px 0 16px; }
 .feature-action { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-size: 14px; font-weight: 500; margin-top: auto; }
 .foundation-note { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: 13px; margin: 24px 0 0; }
-.app-footer { color: #706b82; padding: 20px clamp(22px, 5.2vw, 72px) 30px; font-size: 11px; }
-.app-footer span { padding: 0 5px; }
 
 .page-heading { margin: 0 0 12px; font-size: clamp(34px, 5vw, 52px); line-height: 1.14; letter-spacing: -.04em; }
 .page-lede { color: var(--text-dim); font-size: 15px; line-height: 1.7; max-width: 650px; margin: 0 0 35px; }
@@ -309,12 +353,18 @@ button { cursor: pointer; }
 /* Auth: development's layout. */
 .auth-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .auth-header { padding: 30px clamp(22px,5vw,74px); display: flex; align-items: center; justify-content: space-between; gap: 15px; }
-.auth-back { color: #bba6e4; display: inline-flex; gap: 9px; align-items: center; font-size: 12px; }
+.auth-back {
+  display: inline-flex; gap: 9px; align-items: center; padding: 9px 16px; font-size: 12px; color: var(--text-dim);
+  border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--glass);
+  box-shadow: var(--glass-shine); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  transition: color .12s, background .12s;
+}
+.auth-back:hover { color: var(--text); background: var(--ink-3); }
 .auth-back svg { transform: rotate(180deg); }
 .auth-main { flex: 1; width: 100%; max-width: 800px; margin: 0 auto; padding: 8vh 20px 35px; }
 .auth-main .page-container { padding: 0; }
 .auth-main .placeholder-card { margin: 0 auto; }
-.auth-footer { color: #777187; font-size: 11px; padding: 30px; text-align: center; }
+.auth-footer { color: var(--muted); font-size: 11px; padding: 30px; text-align: center; }
 .not-found { min-height: 100vh; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .not-found-number {
   font-family: var(--font-display); font-size: clamp(120px, 22vw, 260px); font-weight: 500; letter-spacing: -.08em; line-height: .9;
@@ -393,7 +443,7 @@ button { cursor: pointer; }
 }
 
 /* Motion ------------------------------------------------------------------ */
-@keyframes glass-float { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(-3vmax, 2vmax, 0) rotate(8deg); } }
+@keyframes glass-drift { from { background-position: 40% 40%; } to { background-position: 60% 25%; } }
 @keyframes glass-swirl { to { transform: rotate(360deg); } }
 /* Names from the acid system, still used by feature files. */
 @keyframes acid-drift { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
@@ -432,7 +482,7 @@ button { cursor: pointer; }
   .subtle-note { display: none; }
   .placeholder-card { flex-direction: column; }
   .page-lede { font-size: 15px; }
-  .auth-back { font-size: 0; }
+  .auth-back { font-size: 0; gap: 0; padding: 10px; }
   .auth-back svg { width: 20px; height: 20px; }
   .foundation-note { align-items: flex-start; line-height: 1.6; }
   .player-label { display: none; }

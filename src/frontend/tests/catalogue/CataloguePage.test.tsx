@@ -150,7 +150,7 @@ describe('Catalogue page (WBS-7.2)', () => {
 
     const sort = screen.getByRole('combobox', { name: 'Sort by' });
     expect(within(sort).getAllByRole('option').map((option) => option.textContent))
-      .toEqual(['Newest', 'Most popular', 'Title A–Z']);
+      .toEqual(['Newest', 'Most popular', 'Title A–Z', 'Shuffle']);
     fireEvent.change(sort, { target: { value: '-play_count' } });
 
     await waitFor(() => expect(location()).toBe('/catalogue?sort=-play_count'));
@@ -207,6 +207,7 @@ describe('Catalogue page (WBS-7.2)', () => {
 
   it('reads the filters from the URL when opened from a link', async () => {
     const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    // An old link with ?page= still opens, from the top: the list scrolls endlessly now.
     openAt('/catalogue?filter=air&genre=jazz&sort=title&page=3');
     await screen.findByRole('list', { name: 'Songs' });
 
@@ -214,7 +215,7 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('title');
     const [call] = listCalls(mock, '/api/catalogue/songs/');
     expect(Object.fromEntries(call.searchParams)).toMatchObject({
-      search: 'air', genre: 'jazz', ordering: 'title', page: '3',
+      search: 'air', genre: 'jazz', ordering: 'title', page: '1',
     });
   });
 
@@ -228,38 +229,62 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(call.searchParams.get('page')).toBe('1');
   });
 
-  it('pages through the results', async () => {
+  it('loads more songs at the end of the list instead of pages', async () => {
     const mock = mockApi({ songs: (url) => {
       const n = Number(url.searchParams.get('page'));
-      return json(page([song(n, `Song on page ${n}`)], {
+      return json(page([song(n, `Song from request ${n}`)], {
         count: 45, next: n < 3 ? 'next' : null, previous: n > 1 ? 'prev' : null,
       }));
     } });
     openAt('/catalogue');
 
-    expect(await screen.findByText('Song on page 1')).toBeInTheDocument();
-    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
-    // A button that cannot be used is hidden: no Previous on the first page.
-    expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Song from request 1')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByText('Song on page 2')).toBeInTheDocument();
-    expect(location()).toBe('/catalogue?page=2');
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
+    // jsdom has no IntersectionObserver, so the fallback button does the scrolling's job.
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('Song from request 2')).toBeInTheDocument();
+    expect(screen.getByText('Song from request 1')).toBeInTheDocument();
+    expect(location()).toBe('/catalogue');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByText('Song on page 3')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('Song from request 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
     expect(listCalls(mock, '/api/catalogue/songs/').map((u) => u.searchParams.get('page')))
       .toEqual(['1', '2', '3']);
   });
 
-  it('hides the pager when everything fits on one page', async () => {
+  it('shuffles with a seed in the URL, and "Shuffle again" picks a new order', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue');
+    await screen.findByRole('list', { name: 'Songs' });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'shuffle' } });
+    await waitFor(() => expect(location()).toMatch(/^\/catalogue\?sort=shuffle&seed=\d+$/));
+    const seedOf = () => new URLSearchParams((location() ?? '').split('?')[1]).get('seed');
+    const firstSeed = seedOf();
+    await waitFor(() => expect(listCalls(mock, '/api/catalogue/songs/').at(-1)!
+      .searchParams.get('seed')).toBe(firstSeed));
+    expect(listCalls(mock, '/api/catalogue/songs/').at(-1)!.searchParams.get('ordering')).toBe('shuffle');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle again' }));
+    await waitFor(() => expect(seedOf()).not.toBe(firstSeed));
+  });
+
+  it('sends no seed when the songs are not shuffled', async () => {
+    const mock = mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
+    openAt('/catalogue?sort=title&seed=12');
+    await screen.findByRole('list', { name: 'Songs' });
+    expect(listCalls(mock, '/api/catalogue/songs/')[0].searchParams.has('seed')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Shuffle again' })).not.toBeInTheDocument();
+  });
+
+  it('shows no pager and no Show more when everything fits', async () => {
     mockApi({ songs: () => json(page([song(1, 'Airbag')])) });
     openAt('/catalogue');
     await screen.findByRole('list', { name: 'Songs' });
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
   });
 
   it('switches to albums and clears the song-only filters', async () => {
@@ -317,17 +342,6 @@ describe('Catalogue page (WBS-7.2)', () => {
     expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
   });
 
-  it('sends people on a page that no longer exists back to page 1', async () => {
-    mockApi({ songs: (url) => (url.searchParams.get('page') === '9'
-      ? json({ error: { code: 'not_found', message: 'Invalid page.' } }, 404)
-      : json(page([song(1, 'Airbag')]))) });
-    openAt('/catalogue?page=9');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent("That page doesn't exist.");
-    fireEvent.click(screen.getByRole('button', { name: 'Go to page 1' }));
-    expect(await screen.findByRole('link', { name: 'Airbag' })).toBeInTheDocument();
-    expect(location()).toBe('/catalogue');
-  });
 
   it('still works when the genre list cannot be loaded', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string) => (input.includes('genres')

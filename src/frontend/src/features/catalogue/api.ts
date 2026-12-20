@@ -53,7 +53,8 @@ export interface Page<T> {
   results: T[];
 }
 
-export type SongOrdering = '-created_at' | '-play_count' | 'title';
+/** `shuffle` needs a `seed`: the same seed keeps the same random order across pages. */
+export type SongOrdering = '-created_at' | '-play_count' | 'title' | 'shuffle';
 export type AlbumOrdering = '-created_at' | 'title' | '-release_date';
 
 export interface SongQuery {
@@ -63,6 +64,7 @@ export interface SongQuery {
   genre?: string;
   artist?: number;
   ordering?: SongOrdering;
+  seed?: number;
 }
 
 export interface AlbumQuery {
@@ -149,9 +151,12 @@ export const PAGE_SIZE = 20;
 const blank = (value?: string) => value?.trim() || undefined;
 
 export const catalogueApi = {
-  songs: ({ page = 1, pageSize = PAGE_SIZE, search, genre, artist, ordering }: SongQuery = {}) =>
+  songs: ({ page = 1, pageSize = PAGE_SIZE, search, genre, artist, ordering, seed }: SongQuery = {}) =>
     api.get<Page<Song>>('catalogue/songs/', {
-      query: { page, page_size: pageSize, search: blank(search), genre: blank(genre), artist, ordering },
+      query: {
+        page, page_size: pageSize, search: blank(search), genre: blank(genre), artist, ordering,
+        seed: ordering === 'shuffle' ? seed : undefined,
+      },
     }),
 
   song: (id: string | number) => api.get<Song>(`catalogue/songs/${encodeURIComponent(id)}/`),

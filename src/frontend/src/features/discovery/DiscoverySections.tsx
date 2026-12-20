@@ -1,6 +1,6 @@
-// Homepage discovery sections (WBS-7.5): live rooms, trending, new releases, recently played.
-// Experimental acid UI: covers everywhere, a trending carousel, "On repeat" (your top
-// songs of the last 30 days) and new songs from the artists you follow.
+// Homepage discovery sections (WBS-7.5): live rooms, new songs from the artists you follow,
+// trending, new releases (albums as a two-row carousel, songs as a list), recently played.
+// "On repeat" lives on your own profile (features/profiles/OnRepeat).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -9,8 +9,8 @@ import { links, paths } from '../../app/paths';
 import { useSession } from '../../auth/SessionContext';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/Icon';
-import { analyticsApi } from '../analytics/api';
 import { catalogueApi } from '../catalogue/api';
+import { formatDuration } from '../catalogue/format';
 import { usePlayer } from '../player/PlayerContext';
 import type { PlayerTrack } from '../player/types';
 import { getFollowing } from '../profiles/followApi';
@@ -221,9 +221,14 @@ function Trending({ songs }: { songs: DiscoverySong[] }) {
   );
 }
 
+/** New albums fill two carousel rows only past this many. */
+const TWO_ROW_MIN = 6;
+
 function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
   return (
-    <ul className="disc-carousel-track" aria-labelledby="discovery-new-albums-title">
+    // Two rows once there are enough albums to fill them; a single row otherwise.
+    <ul className={`disc-carousel-track${albums.length > TWO_ROW_MIN ? ' disc-carousel-grid' : ''}`}
+      aria-labelledby="discovery-new-albums-title">
       {albums.map((album) => (
         <li className="disc-card" key={album.id}>
           <article className="disc-card-body">
@@ -242,24 +247,57 @@ function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
   );
 }
 
+/** Songs as a list (two columns when there is room). Play starts the list from this song. */
+export function SongList({ songs, labelId, ranked = false }: {
+  songs: DiscoverySong[]; labelId: string; ranked?: boolean;
+}) {
+  const player = usePlayer();
+  return (
+    <ol className={`disc-song-list${ranked ? ' disc-song-list-ranked' : ''}`} aria-labelledby={labelId}>
+      {songs.map((song, index) => (
+        <li className="disc-song-row" key={song.id}>
+          {ranked && <span className="disc-song-rank" aria-hidden="true">{index + 1}</span>}
+          <button
+            type="button"
+            className="disc-song-art"
+            aria-label={`Play ${song.title}`}
+            onClick={() => player.playTracks(songs.map(toTrack), index)}
+          >
+            <DiscoveryCover src={song.cover} id={song.id} />
+            <span className="disc-song-play" aria-hidden="true"><Icon name="play" className="icon-filled" /></span>
+          </button>
+          <span className="disc-song-text">
+            <Link className="disc-song-title discovery-link" to={links.track(String(song.id))}>{song.title}</Link>
+            <span className="discovery-artist">{song.artist.username}</span>
+          </span>
+          {song.album_title && song.album !== null && (
+            <Link className="disc-song-album discovery-link" to={links.album(String(song.album))}>{song.album_title}</Link>
+          )}
+          {song.duration_seconds !== null && (
+            <span className="disc-song-time">{formatDuration(song.duration_seconds)}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function NewReleases({ songs, albums }: { songs: DiscoverySong[]; albums: DiscoveryAlbum[] }) {
   return (
     <section aria-labelledby="discovery-new-title">
       <SectionHeading id="discovery-new-title" title="New releases" />
-      {songs.length > 0 && (
-        <>
-          <h3 className="discovery-subheading" id="discovery-new-songs-title">New songs</h3>
-          <Carousel label="new songs">
-            <SongCards songs={songs} labelId="discovery-new-songs-title" layout="row" />
-          </Carousel>
-        </>
-      )}
       {albums.length > 0 && (
         <>
           <h3 className="discovery-subheading" id="discovery-new-albums-title">New albums</h3>
           <Carousel label="new albums">
             <AlbumCards albums={albums} />
           </Carousel>
+        </>
+      )}
+      {songs.length > 0 && (
+        <>
+          <h3 className="discovery-subheading" id="discovery-new-songs-title">New songs</h3>
+          <SongList songs={songs} labelId="discovery-new-songs-title" />
         </>
       )}
     </section>
@@ -275,7 +313,7 @@ function isEmpty(feed: BrowseFeed) {
   );
 }
 
-function BrowseBlock({ before }: { before?: ReactNode }) {
+function BrowseBlock({ afterRooms }: { afterRooms?: ReactNode }) {
   const { state, retry } = useLoad(discoveryApi.browse, 'Unable to load discovery.');
 
   if (state.status === 'loading') {
@@ -297,8 +335,8 @@ function BrowseBlock({ before }: { before?: ReactNode }) {
   return (
     <>
       {feed.rooms.length > 0 && <LiveRooms rooms={feed.rooms} />}
+      {afterRooms}
       {feed.trending.length > 0 && <Trending songs={feed.trending} />}
-      {before}
       {(feed.new_songs.length > 0 || feed.new_albums.length > 0) && (
         <NewReleases songs={feed.new_songs} albums={feed.new_albums} />
       )}
@@ -325,28 +363,6 @@ function RecentlyPlayedBlock() {
           <SongCards songs={state.data} labelId="discovery-recent-title" layout="row" />
         </Carousel>
       )}
-    </section>
-  );
-}
-
-const loadOnRepeat = async (): Promise<DiscoverySong[]> => {
-  const stats = await analyticsApi.listenerStats('30d');
-  return stats.top_songs.map(({ song }) => ({
-    id: song.id, title: song.title, artist: song.artist, cover: song.cover,
-    album: null, album_title: null, genre: '', duration_seconds: null,
-  }));
-};
-
-/** Your most played songs of the last 30 days. Extra, so it stays quiet when it can't load. */
-function OnRepeatBlock() {
-  const { state } = useLoad(loadOnRepeat, '');
-  if (state.status !== 'ready' || state.data.length === 0) return null;
-  return (
-    <section aria-labelledby="discovery-repeat-title">
-      <SectionHeading id="discovery-repeat-title" title="On repeat">
-        <Link className="text-link" to={paths.stats}>Your stats</Link>
-      </SectionHeading>
-      <SongCards songs={state.data} labelId="discovery-repeat-title" ranked />
     </section>
   );
 }
@@ -391,9 +407,8 @@ export function DiscoverySections() {
 
   return (
     <>
-      <BrowseBlock before={userId && <FollowedReleasesBlock userId={userId} />} />
+      <BrowseBlock afterRooms={userId && <FollowedReleasesBlock userId={userId} />} />
       <RecentlyPlayedBlock />
-      {userId && <OnRepeatBlock />}
     </>
   );
 }

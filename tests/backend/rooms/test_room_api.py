@@ -2,12 +2,17 @@
 Room REST API tests (WBS-9.1): FR-26 create, FR-27 list and join, FR-28 leave.
 Written before the views (test-first); each section names the requirement it checks.
 """
+from datetime import timedelta
+
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.catalogue.models import Song
 from apps.rooms.models import Room, RoomParticipant
 
 pytestmark = pytest.mark.django_db
@@ -99,6 +104,28 @@ class TestListAndJoin:
         assert entry["host"]["username"] == "listener1"
         assert entry["participant_count"] == 1
         assert entry["current_song"] is None
+        assert entry["now_playing"] is None
+
+    def test_list_shows_what_the_room_plays_for_room_cards(self, listener, musician):
+        room = create_room(listener)
+        song = Song.objects.create(
+            artist=musician, title="Night Shift", is_published=True, rights_confirmed=True,
+            duration_seconds=200,
+            audio_file=SimpleUploadedFile("t.mp3", b"\x00" * 64, content_type="audio/mpeg"),
+        )
+        Room.objects.filter(pk=room["id"]).update(
+            current_song=song, is_playing=True, position_seconds=10,
+            playing_since=timezone.now() - timedelta(seconds=30),
+        )
+
+        [entry] = client_for(musician).get(ROOMS).json()["results"]
+
+        playing = entry["now_playing"]
+        assert playing["artist"] == musician.username
+        assert playing["duration_seconds"] == 200
+        assert playing["is_playing"] is True
+        assert 39 <= playing["position_seconds"] <= 45
+        assert playing["cover"] is None
 
     def test_list_is_newest_first_and_hides_closed_rooms(self, listener, musician):
         older = create_room(listener, "Older")

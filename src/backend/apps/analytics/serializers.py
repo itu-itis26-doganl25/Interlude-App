@@ -9,6 +9,7 @@ from apps.catalogue.serializers import AlbumSerializer, ArtistSerializer, genre_
 from apps.rooms.models import Room
 from apps.rooms.serializers import RoomSerializer
 
+from .listener_stats import LISTENER_TOP_SONGS_MAX
 from .models import ListeningEvent
 from .recommendations import MAX_EXCLUDED_SONGS
 from .services import STUDIO_RANGE_DAYS, Interval
@@ -131,6 +132,12 @@ class StudioQuerySerializer(serializers.Serializer):
     """Query params for the Studio figures: a rolling range ending today."""
 
     range = serializers.ChoiceField(choices=list(STUDIO_RANGE_DAYS), default="30d")
+
+
+class ListenerStatsQuerySerializer(StudioQuerySerializer):
+    """Your stats: the range, and how many top songs to list (5 unless asked)."""
+
+    top = serializers.IntegerField(min_value=1, max_value=LISTENER_TOP_SONGS_MAX, required=False)
 
 
 class StudioRangeSerializer(serializers.Serializer):

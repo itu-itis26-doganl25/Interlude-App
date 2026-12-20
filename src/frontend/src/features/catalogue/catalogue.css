@@ -222,36 +222,38 @@
   display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px;
 }
 .cat-genre-tile {
+  /* The home page's look (a glass card with a soft glow, like the room cards), in the tile's own
+     colour: --hue and --corner come from PopularGenres (random start, never the same twice). */
+  background:
+    radial-gradient(120% 120% at var(--corner, 85% 10%), hsl(var(--hue, 20) 90% 62% / .5), transparent 60%),
+    rgba(255, 255, 255, .05);
   position: relative; display: flex; flex-direction: column; justify-content: space-between;
-  min-height: 108px; padding: 16px 18px; overflow: hidden; border-radius: 14px;
-  /* Muted pastel tint over the dark page: --tone is the tile's pastel as "r, g, b". */
-  --tone: 196, 182, 255;
-  color: #f1ebff;
-  background: linear-gradient(135deg, rgba(var(--tone), .26), rgba(var(--tone), .09));
-  border: 1px solid rgba(var(--tone), .22);
-  transition: transform .16s, box-shadow .16s, border-color .16s, background .16s;
+  min-height: 112px; padding: 18px 20px; overflow: hidden; isolation: isolate;
+  border-radius: var(--radius-lg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shine);
+  color: var(--text); background-size: 160% 160%; background-position: 0% 0%;
+  transition: transform .2s ease, border-color .2s, box-shadow .2s, background-position .8s ease;
 }
-.cat-genre-tile::after {
-  content: ""; position: absolute; right: -22px; bottom: -22px; width: 86px; height: 86px;
-  border-radius: 50%; background: rgba(var(--tone), .16); transform: rotate(25deg);
+/* A soft highlight in the top corner, like light catching the glass. */
+.cat-genre-tile::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(80% 60% at 0% 0%, rgba(255, 255, 255, .08), transparent 60%);
 }
 .cat-genre-tile:hover, .cat-genre-tile:focus-visible {
-  transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, .35);
-  border-color: rgba(var(--tone), .45);
-  background: linear-gradient(135deg, rgba(var(--tone), .34), rgba(var(--tone), .12));
+  transform: translateY(-2px); border-color: rgba(255, 255, 255, .3);
+  box-shadow: var(--glass-shine), var(--shadow-hard); background-position: 100% 100%;
 }
-.cat-genre-tile:focus-visible { outline: 2px solid #d9caff; outline-offset: 2px; }
-.cat-genre-name { font-size: 18px; font-weight: 780; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.cat-genre-meta { font-size: 12px; color: rgba(var(--tone), .85); }
-/* Lavender, periwinkle, mint, lilac, sky blue, sage green. */
-.cat-genre-tone-0 { --tone: 196, 182, 255; }
-.cat-genre-tone-1 { --tone: 170, 190, 255; }
-.cat-genre-tone-2 { --tone: 150, 225, 195; }
-.cat-genre-tone-3 { --tone: 215, 185, 245; }
-.cat-genre-tone-4 { --tone: 150, 205, 235; }
-.cat-genre-tone-5 { --tone: 180, 220, 165; }
+.cat-genre-tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.cat-genre-name { font-size: 19px; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.cat-genre-meta { font-size: 13px; color: var(--text-dim); }
 @media (max-width: 480px) {
   .cat-genre-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .cat-genre-tile { min-height: 88px; padding: 13px 14px; }
   .cat-genre-name { font-size: 15px; }
 }
+
+/* Endless scrolling: the marker the next page loads at, with its messages. */
+.cat-load-more { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 0 8px; color: var(--muted); font-size: 13px; }
+.cat-load-more p { margin: 0; }
+/* "Shuffle again" sits on the filter row, as tall as the selects. */
+.cat-reshuffle { height: 44px; display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; }
+.cat-reshuffle svg { width: 16px; height: 16px; }

@@ -339,14 +339,47 @@ def clean_message_text(text) -> str:
     return text
 
 
+class CannotReply(Exception):
+    """The message to reply to is not in this room, or not one this reply may quote."""
+
+
+REPLYABLE_KINDS = ("text", "request", "whisper")
+
+
+def _reply_target(room, user, reply_to, *, whisper_to=None):
+    """
+    The message a new one answers, or None when `reply_to` is None.
+    Anyone can quote a message everyone sees (text or song request). A whisper
+    can only be quoted in a whisper between the same two people, so a reply
+    never shows a private message to anyone else (NFR-14).
+    Raises CannotReply.
+    """
+    if reply_to is None:
+        return None
+    target = (
+        visible_messages(room, user)
+        .filter(pk=reply_to, kind__in=REPLYABLE_KINDS)
+        .select_related("author")
+        .first()
+    )
+    if target is None:
+        raise CannotReply
+    if target.kind == "whisper":
+        pair = {target.author_id, target.recipient_id}
+        if whisper_to is None or pair != {user.id, whisper_to}:
+            raise CannotReply
+    return target
+
+
 @transaction.atomic
 def post_message(*, room_id: int, user, text, client_id: str | None = None,
-                 sender: str | None = None) -> ChatMessage:
+                 sender: str | None = None, reply_to: int | None = None) -> ChatMessage:
     """
     Post a text message to the room chat (WBS-10.2). Only participants of an
     open room can post. `client_id` and `sender` (the posting socket's channel
     name) let that socket match the saved message to its pending bubble.
-    Raises MessageInvalid, Room.DoesNotExist, RoomClosed or NotParticipant.
+    `reply_to` is the id of a message this one answers (see _reply_target).
+    Raises MessageInvalid, Room.DoesNotExist, RoomClosed, NotParticipant or CannotReply.
     """
     text = clean_message_text(text)
     room = Room.objects.get(pk=room_id)
@@ -354,7 +387,10 @@ def post_message(*, room_id: int, user, text, client_id: str | None = None,
         raise RoomClosed
     if not RoomParticipant.objects.filter(room=room, user=user).exists():
         raise NotParticipant
-    message = ChatMessage.objects.create(room=room, author=user, kind="text", text=text)
+    target = _reply_target(room, user, reply_to)
+    message = ChatMessage.objects.create(
+        room=room, author=user, kind="text", text=text, reply_to=target
+    )
     transaction.on_commit(
         lambda: realtime.chat_message(room.id, message, client_id=client_id, sender=sender)
     )
@@ -363,12 +399,12 @@ def post_message(*, room_id: int, user, text, client_id: str | None = None,
 
 @transaction.atomic
 def post_whisper(*, room_id: int, user, to, text, client_id: str | None = None,
-                 sender: str | None = None) -> ChatMessage:
+                 sender: str | None = None, reply_to: int | None = None) -> ChatMessage:
     """
     A private message to one other participant (WBS-10.5, FR-61); only the
     two of them ever see it (NFR-14).
-    Raises MessageInvalid, CannotWhisperSelf, Room.DoesNotExist, RoomClosed or
-    NotParticipant (the sender or the recipient is not in the room).
+    Raises MessageInvalid, CannotWhisperSelf, Room.DoesNotExist, RoomClosed,
+    NotParticipant (the sender or the recipient is not in the room) or CannotReply.
     """
     text = clean_message_text(text)
     if to == user.id:
@@ -381,8 +417,10 @@ def post_whisper(*, room_id: int, user, to, text, client_id: str | None = None,
     recipient = RoomParticipant.objects.select_related("user").filter(room=room, user_id=to).first()
     if recipient is None:
         raise NotParticipant
+    target = _reply_target(room, user, reply_to, whisper_to=recipient.user_id)
     message = ChatMessage.objects.create(
-        room=room, author=user, recipient=recipient.user, kind="whisper", text=text
+        room=room, author=user, recipient=recipient.user, kind="whisper", text=text,
+        reply_to=target,
     )
     transaction.on_commit(
         lambda: realtime.whisper(room.id, message, client_id=client_id, sender=sender)

@@ -93,7 +93,6 @@ export function RoomListPage() {
       <section aria-labelledby="active-rooms-title">
         <div className="section-heading">
           <div>
-            <span className="section-overline">LISTEN TOGETHER</span>
             <h2 id="active-rooms-title">Active rooms</h2>
           </div>
 

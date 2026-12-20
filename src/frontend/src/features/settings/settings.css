@@ -1,10 +1,18 @@
 /* Settings page (WBS-4.6). Form fields reuse the profile edit styles (profiles.css). */
 
-.settings-sections { display: flex; flex-direction: column; max-width: 620px; }
+.settings-sections {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px; align-items: start; max-width: 1180px;
+}
+.settings-column { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+/* Each section is a glass card. */
 .settings-section {
   display: flex; flex-direction: column; gap: 14px;
-  padding: 22px 0; border-top: 1px solid var(--border);
+  padding: clamp(20px, 2.6vw, 26px); border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
+  background: var(--glass); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
+.settings-danger { border-color: rgba(242, 175, 190, .25); }
 .settings-section h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
 .settings-current { margin: 0; color: #aaa5bd; font-size: 13px; line-height: 1.6; }
 .settings-current strong { color: #f1ebff; }
@@ -45,4 +53,4 @@
 .settings-check input { margin-top: 3px; }
 .settings-danger-button { background: #f2afbe; color: #3a1622; }
 .settings-danger-button:hover:not(:disabled) { background: #f8c7d1; }
-.settings-danger-button:disabled { opacity: .5; cursor: not-allowed; }
+.settings-danger-button:disabled { opacity: .5; cursor: not-allowed; }.settings-danger-button { align-self: flex-start; }

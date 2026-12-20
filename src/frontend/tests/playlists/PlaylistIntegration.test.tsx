@@ -289,6 +289,15 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     expect(screen.getByText('3:05')).toBeInTheDocument();
   });
 
+  it('says an empty playlist is empty only once', async () => {
+    mockFetch(() => json({ ...detail, items: [], item_count: 0 }));
+
+    openAt('/playlists/42');
+
+    expect(await screen.findByText('No songs in this playlist yet.')).toBeInTheDocument();
+    expect(screen.queryByText('No playable songs in this playlist.')).not.toBeInTheDocument();
+  });
+
   it('renames an owned playlist from Edit details', async () => {
     const mock = mockFetch((_url, init) => {
       if (init?.method === 'PATCH') {

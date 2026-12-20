@@ -2,13 +2,14 @@
 // mobile room screen: messages and the host's join requests in one list, a
 // message box under it. State lives in RoomDetailPage (it owns the socket).
 // Whispers (WBS-10.5, FR-61) are private lines between two participants.
+// Any message can be answered: the reply shows the original quoted above it.
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { CHAT_MAX_LENGTH } from './api';
 import { RoomSongLink, RoomUserLink } from './RoomLinks';
 import { LinkEmbed, LinkifiedText } from './chatText';
-import type { ChatMessage, JoinRequest, RoomUser } from './api';
+import type { ChatMessage, ChatReply, JoinRequest, RoomUser } from './api';
 
 /** A message on its way: shown greyed until the server sends it back. */
 export interface PendingChatMessage {
@@ -16,6 +17,8 @@ export interface PendingChatMessage {
   text: string;
   /** Set for a whisper. */
   to?: RoomUser;
+  /** The message it answers. */
+  replyTo?: ChatReply;
 }
 
 type Item =
@@ -47,10 +50,16 @@ export function RoomChat({
   whisperTo = null,
   whisperLeft = false,
   onStopWhisper = () => {},
-  onWhisper = () => {},
   onSongDecision,
   avatars = {},
+  replyTo = null,
+  onReply = () => {},
+  onCancelReply = () => {},
 }: {
+  /** The message the next one answers, shown above the box. */
+  replyTo?: ChatReply | null;
+  onReply?: (message: ChatMessage) => void;
+  onCancelReply?: () => void;
   /** Pictures of people in the room by user id, for the chat avatars. */
   avatars?: Record<number, string | null | undefined>;
   messages: ChatMessage[];
@@ -74,7 +83,6 @@ export function RoomChat({
   /** That person left: nothing is sent until the whisper is stopped. */
   whisperLeft?: boolean;
   onStopWhisper?: () => void;
-  onWhisper?: (user: RoomUser) => void;
   /** Host only: approve or reject a song request from its chat card (WBS-9.6). */
   onSongDecision?: (requestId: number, decision: 'approve' | 'reject') => Promise<void>;
 }) {
@@ -98,6 +106,23 @@ export function RoomChat({
   }
 
   const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Choosing Reply puts you straight in the message box.
+  const replyId = replyTo?.id;
+  useEffect(() => {
+    if (replyId !== undefined) inputRef.current?.focus();
+  }, [replyId]);
+
+  /** Click a quote: scroll to the message it answers and flash it, if it is loaded. */
+  function showOriginal(id: number) {
+    const target = logRef.current?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+    if (!target) return;
+    target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    target.classList.remove('room-chat-flash');
+    void target.offsetWidth; // restart the animation when clicked twice
+    target.classList.add('room-chat-flash');
+  }
   // True while the list is scrolled to its newest message.
   const atBottomRef = useRef(true);
   const sentCountRef = useRef(pending.length);
@@ -251,7 +276,8 @@ export function RoomChat({
                 avatars={avatars}
                 grouped={sameSender(items[index - 1], item)}
                 groupEnd={!sameSender(item, items[index + 1])}
-                onWhisper={onWhisper}
+                onReply={onReply}
+                onShowOriginal={showOriginal}
                 fresh={fresh(item.at)}
                 songDecision={onSongDecision && {
                   disabled: !connected || decidingSong !== null,
@@ -261,16 +287,27 @@ export function RoomChat({
                 }}
               />
             )))}
-            {pending.map((message) => (
-              <li
-                key={message.clientId}
-                className={`room-chat-message room-chat-own room-chat-pending room-chat-new${
-                  message.to ? ' room-chat-whisper' : ''}`}
-              >
-                <strong>{message.to ? `You whisper to ${message.to.username}` : 'You'}</strong>
-                <span>{message.text}</span>
-              </li>
-            ))}
+            {pending.map((message, index) => {
+              // What came just before: the previous unsent line, or your last sent whisper.
+              const last = items[items.length - 1];
+              const lastSent = last && 'message' in last && last.message.kind === 'whisper'
+                && String(last.message.author?.id) === userId
+                ? { to: last.message.recipient } : null;
+              const grouped = continuesWhisper(message.to, index > 0 ? pending[index - 1] : lastSent);
+              return (
+                <li
+                  key={message.clientId}
+                  className={`room-chat-message room-chat-own room-chat-pending room-chat-new${
+                    message.to ? ' room-chat-whisper' : ''}${grouped ? ' room-chat-grouped' : ''}`}
+                >
+                  <strong className={grouped ? 'room-chat-sr-name' : undefined}>
+                    {message.to ? `You whisper to ${message.to.username}` : 'You'}
+                  </strong>
+                  {message.replyTo && <ReplyQuote reply={message.replyTo} userId={userId} />}
+                  <span>{message.text}</span>
+                </li>
+              );
+            })}
           </ol>
         )}
 
@@ -293,6 +330,24 @@ export function RoomChat({
         <p role="status" aria-label="Chat notice" className="room-chat-notice">{notice}</p>
       )}
 
+      {replyTo && (
+        <div className="room-chat-reply-bar">
+          <Icon name="reply" className="room-chat-reply-bar-icon" />
+          <span className="room-chat-reply-bar-text">
+            <strong>Replying to {quoteAuthor(replyTo, userId)}</strong>
+            <span>{quoteText(replyTo)}</span>
+          </span>
+          <button
+            type="button"
+            className="room-chat-whisper-stop"
+            aria-label="Cancel reply"
+            onClick={onCancelReply}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {whisperTo && (
         <div className={`room-chat-whisper-bar${whisperLeft ? ' room-chat-whisper-left' : ''}`}>
           <span>
@@ -313,6 +368,7 @@ export function RoomChat({
 
       <form className="room-chat-form" onSubmit={submit}>
         <input
+          ref={inputRef}
           aria-label="Message"
           placeholder={
             !connected ? 'Reconnecting...'
@@ -324,7 +380,11 @@ export function RoomChat({
           disabled={!connected}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Escape' && whisperTo) onStopWhisper();
+            // Escape drops the reply first, then the whisper.
+            if (event.key === 'Escape') {
+              if (replyTo) onCancelReply();
+              else if (whisperTo) onStopWhisper();
+            }
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               if (connected && draft.trim()) onSend();
@@ -348,9 +408,56 @@ const GROUP_GAP_MS = 5 * 60 * 1000;
 function sameSender(a: Item | undefined, b: Item | undefined): boolean {
   if (!a || !b || !('message' in a) || !('message' in b)) return false;
   const [first, second] = [a.message, b.message];
-  return first.kind === 'text' && second.kind === 'text'
+  // Text runs group, and so do whispers between the same two people.
+  const sameKind = (first.kind === 'text' && second.kind === 'text')
+    || (first.kind === 'whisper' && second.kind === 'whisper'
+      && first.recipient?.id === second.recipient?.id);
+  return sameKind
     && !!first.author && first.author.id === second.author?.id
     && Math.abs(Date.parse(second.created_at) - Date.parse(first.created_at)) < GROUP_GAP_MS;
+}
+
+/** A message still being sent continues the whisper before it (same person, same recipient). */
+function continuesWhisper(to: RoomUser | undefined, before: { to?: RoomUser | null } | null): boolean {
+  return !!to && !!before?.to && before.to.id === to.id;
+}
+
+function quoteAuthor(reply: ChatReply, userId: string | null): string {
+  if (!reply.author) return 'a message';
+  return String(reply.author.id) === userId ? 'yourself' : reply.author.username;
+}
+
+function quoteText(reply: ChatReply): string {
+  if (reply.kind === 'request') return `Requested ${reply.song?.title ?? 'a song'}`;
+  return reply.text;
+}
+
+/** The message a reply answers, small above it; click to go to the original. */
+function ReplyQuote({
+  reply, userId, onShow,
+}: { reply: ChatReply; userId: string | null; onShow?: (id: number) => void }) {
+  const who = !reply.author ? 'Someone'
+    : String(reply.author.id) === userId ? 'You' : reply.author.username;
+  return (
+    <button
+      type="button"
+      className="room-chat-quote"
+      aria-label={`In reply to ${who}: ${quoteText(reply)}`}
+      onClick={() => onShow?.(reply.id)}
+    >
+      <strong>{who}</strong>
+      <span>{quoteText(reply)}</span>
+    </button>
+  );
+}
+
+/** Shows on hover (and to the keyboard) beside a message. */
+function ReplyButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="room-chat-reply-button" aria-label={label} title="Reply" onClick={onClick}>
+      <Icon name="reply" />
+    </button>
+  );
 }
 
 /** Picture, or the first letter on a gradient. Decoration: the name is in the message. */
@@ -372,7 +479,8 @@ function MessageItem({
   avatars = {},
   grouped = false,
   groupEnd = true,
-  onWhisper,
+  onReply,
+  onShowOriginal,
   songDecision,
   fresh = false,
 }: {
@@ -383,7 +491,8 @@ function MessageItem({
   grouped?: boolean;
   /** The last of its group: carries the picture. */
   groupEnd?: boolean;
-  onWhisper: (user: RoomUser) => void;
+  onReply: (message: ChatMessage) => void;
+  onShowOriginal: (id: number) => void;
   /** Arrived while you were watching: slides in. */
   fresh?: boolean;
   /** Given to the host: Approve / Reject on pending song requests. */
@@ -401,34 +510,38 @@ function MessageItem({
   // Your own message already slid in while it was being sent.
   const enter = fresh && !own ? ' room-chat-new' : '';
   const name = own ? 'You' : message.author.username;
+  const replyLabel = own ? 'Reply to your message' : `Reply to ${message.author.username}`;
+  const reply = <ReplyButton label={replyLabel} onClick={() => onReply(message)} />;
+  const quote = message.reply_to
+    ? <ReplyQuote reply={message.reply_to} userId={userId} onShow={onShowOriginal} />
+    : null;
 
   if (message.kind === 'whisper') {
-    const author = message.author;
     const recipient = message.recipient;
     const label = own
       ? <>You whisper to {recipient ? <RoomUserLink user={recipient} userId={userId} /> : 'someone'}</>
-      : <><RoomUserLink user={author} userId={userId} /> whispers to you</>;
+      : <><RoomUserLink user={message.author} userId={userId} /> whispers to you</>;
     return (
-      <li className={`room-chat-message room-chat-whisper${own ? ' room-chat-own' : ''}${enter}`}>
-        <strong>{label}</strong>
-        <span>{message.text}</span>
-        {!own && (
-          <button
-            type="button"
-            className="room-chat-reply"
-            aria-label={`Reply to ${author.username}`}
-            onClick={() => onWhisper(author)}
-          >
-            Reply
-          </button>
-        )}
+      <li
+        data-message-id={message.id}
+        className={`room-chat-message room-chat-whisper${own ? ' room-chat-own' : ''}${
+          grouped ? ' room-chat-grouped' : ''}${enter}`}
+      >
+        {/* Later lines of a run keep the label for screen readers only. */}
+        <strong className={grouped ? 'room-chat-sr-name' : undefined}>{label}</strong>
+        {quote}
+        <div className="room-chat-line">
+          <span className="room-chat-whisper-text">{message.text}</span>
+          {reply}
+        </div>
       </li>
     );
   }
 
   if (message.kind === 'request') {
     return (
-      <li className={`room-chat-message room-chat-request${enter}`}>
+      <li data-message-id={message.id} className={`room-chat-message room-chat-request${enter}`}>
+        {reply}
         <strong>
           {own ? name : <RoomUserLink user={message.author} userId={userId} />} requested
         </strong>
@@ -466,17 +579,23 @@ function MessageItem({
   }
 
   return (
-    <li className={`room-chat-message room-chat-bubble${own ? ' room-chat-own' : ''}${
-      grouped ? ' room-chat-grouped' : ''}${groupEnd ? ' room-chat-group-end' : ''}${enter}`}>
+    <li
+      data-message-id={message.id}
+      className={`room-chat-message room-chat-bubble${own ? ' room-chat-own' : ''}${
+        grouped ? ' room-chat-grouped' : ''}${groupEnd ? ' room-chat-group-end' : ''}${
+        quote ? ' room-chat-has-quote' : ''}${enter}`}
+    >
       {groupEnd ? <ChatAvatar user={message.author} src={avatars[message.author.id] ?? message.author.avatar_url} /> : <span className="room-chat-avatar-gap" aria-hidden="true" />}
       <div className="room-chat-bubble-body">
         {/* Grouped messages keep the name for screen readers only. */}
         <strong className={grouped ? 'room-chat-sr-name' : undefined}>
           {own ? name : <RoomUserLink user={message.author} userId={userId} />}
         </strong>
+        {quote}
         <span><LinkifiedText text={message.text} /></span>
         <LinkEmbed text={message.text} />
       </div>
+      {reply}
     </li>
   );
 }

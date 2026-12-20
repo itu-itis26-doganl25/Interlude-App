@@ -4,6 +4,7 @@
 import { api } from '../../lib/api/client';
 import type { Album, Page, Song } from '../catalogue/api';
 import type { Playlist, PlaylistPage } from '../playlists/api';
+import { notifyLibraryChanged } from './libraryEvents';
 
 /** An album the user saved, as in the catalogue, plus when they saved it. */
 export interface SavedAlbum extends Album {
@@ -69,9 +70,9 @@ export const libraryApi = {
   /** Whether the user saved this album, and whether they may save it at all. */
   albumSaved: (id: number) => api.get<SaveState>(`/library/albums/${id}/`),
 
-  saveAlbum: (id: number) => api.post<SaveStatus>(`/library/albums/${id}/`),
+  saveAlbum: (id: number) => api.post<SaveStatus>(`/library/albums/${id}/`).then(notifyLibraryChanged),
 
-  unsaveAlbum: (id: number) => api.delete<SaveStatus>(`/library/albums/${id}/`),
+  unsaveAlbum: (id: number) => api.delete<SaveStatus>(`/library/albums/${id}/`).then(notifyLibraryChanged),
 
   savedPlaylists: (page = 1, pageSize = LIBRARY_PAGE_SIZE) =>
     api.get<SavedPlaylistPage>('/library/playlists/', { query: { page, page_size: pageSize } }),
@@ -79,7 +80,7 @@ export const libraryApi = {
   /** Whether the user saved this playlist, and whether they may save it at all. */
   playlistSaved: (id: number) => api.get<SaveState>(`/library/playlists/${id}/`),
 
-  savePlaylist: (id: number) => api.post<SaveStatus>(`/library/playlists/${id}/`),
+  savePlaylist: (id: number) => api.post<SaveStatus>(`/library/playlists/${id}/`).then(notifyLibraryChanged),
 
-  unsavePlaylist: (id: number) => api.delete<SaveStatus>(`/library/playlists/${id}/`),
+  unsavePlaylist: (id: number) => api.delete<SaveStatus>(`/library/playlists/${id}/`).then(notifyLibraryChanged),
 };

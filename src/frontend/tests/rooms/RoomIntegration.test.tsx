@@ -207,11 +207,11 @@ describe('Room UI integration (WBS-9.2)', () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText('1/10 participants'),
+      screen.getByLabelText('1/10 participants'),
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText('Now playing: Midnight'),
+      screen.getByText('Midnight'),
     ).toBeInTheDocument();
 
     expect(

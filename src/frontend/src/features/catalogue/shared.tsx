@@ -1,7 +1,7 @@
 // Owner: A (Şevval). Building blocks shared by the catalogue pages (WBS-7.2).
 // Contributor: B (Lara Doğan). Player and playlist integration (WBS-8.2, WBS-8.4).
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
@@ -185,5 +185,36 @@ export function Pager({ page, hasPrevious, hasNext, total, onPage }: {
       <button className="button button-ghost" type="button" disabled={!hasNext}
         onClick={() => onPage(page + 1)}>Next</button>
     </nav>
+  );
+}
+
+/** Loads the next page as the reader nears the end of a list (or on a click without IntersectionObserver). */
+export function LoadMore({ hasNext, loading, error, onMore, label }: {
+  hasNext: boolean; loading: boolean; error: boolean; onMore: () => void; label: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const canObserve = typeof IntersectionObserver !== 'undefined';
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !canObserve || !hasNext || error) return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((entry) => entry.isIntersecting)) onMore(); },
+      { rootMargin: '600px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [canObserve, hasNext, error, onMore]);
+
+  if (!hasNext) return null;
+  return (
+    <div className="cat-load-more" ref={ref}>
+      {loading && <p role="status">Loading more {label}…</p>}
+      {error && <p role="alert">Couldn't load more {label}.</p>}
+      {(!canObserve || error) && !loading && (
+        <button className="button button-ghost" type="button" onClick={onMore}>
+          {error ? 'Try again' : 'Show more'}
+        </button>
+      )}
+    </div>
   );
 }

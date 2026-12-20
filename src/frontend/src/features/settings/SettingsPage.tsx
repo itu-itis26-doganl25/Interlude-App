@@ -38,11 +38,17 @@ export function SettingsPage() {
     <section className="page-container cat-page" aria-labelledby="settings-title">
       <h1 id="settings-title" className="page-heading">Settings</h1>
       <p className="page-lede">Choose what others see and how playback behaves, and manage your account.</p>
+      {/* Two columns on wide screens: preferences and account removal on the left,
+          e-mail and password on the right. One column on narrow screens. */}
       <div className="settings-sections">
-        <PreferenceSections />
-        <EmailSection />
-        <PasswordSection />
-        <DeleteAccountSection />
+        <div className="settings-column">
+          <PreferenceSections />
+          <DeleteAccountSection />
+        </div>
+        <div className="settings-column">
+          <EmailSection />
+          <PasswordSection />
+        </div>
       </div>
     </section>
   );

@@ -19,6 +19,7 @@ import { searchRequestSongs } from './songRequestSearch';
 import type { PendingChatMessage } from './RoomChat';
 import type {
   ChatMessage,
+  ChatReply,
   JoinRequest,
   QueuedSong,
   RoomDetail,
@@ -166,6 +167,8 @@ function RoomDetailContent({
   const lastSentRef = useRef('');
   // Whispers (WBS-10.5): who the next message goes to, null for everyone.
   const [whisperTo, setWhisperTo] = useState<RoomUser | null>(null);
+  // The message the next one answers (quoted above it).
+  const [replyTo, setReplyTo] = useState<ChatReply | null>(null);
   const lastWasWhisperRef = useRef(false);
   // Set when the host kicks or bans us, so the close that follows says why.
   const removedRef = useRef<string | null>(null);
@@ -548,6 +551,8 @@ function RoomDetailContent({
               (code === 'not_found' && lastWasWhisperRef.current)))
         ) {
           lastWasWhisperRef.current = false;
+          // The message it answered is gone or private: send it as a plain one.
+          if (code === 'message_invalid' && message?.includes('reply')) setReplyTo(null);
           setOutgoing((current) => current.slice(0, -1));
           setDraft((text) => text || lastSentRef.current);
           setChatNotice(
@@ -555,6 +560,8 @@ function RoomDetailContent({
               ? 'You are sending messages too fast. Wait a moment.'
               : code === 'not_found'
                 ? 'That person is no longer in the room.'
+                : code === 'message_invalid' && message?.includes('reply')
+                  ? message
                 : code === 'message_invalid'
                   ? 'Messages must be 1 to 500 characters.'
                   : message ?? 'Unable to send the message.',
@@ -825,22 +832,55 @@ function RoomDetailContent({
     nextClientId.current += 1;
     const clientId = `c${nextClientId.current}`;
     const to = whisperTo;
+    const reply = replyTo;
+    const replyField = reply ? { reply_to: reply.id } : {};
     const sent = to
-      ? send('chat.whisper', { to: to.id, text, client_id: clientId })
-      : send('chat.send', { text, client_id: clientId });
+      ? send('chat.whisper', { to: to.id, text, client_id: clientId, ...replyField })
+      : send('chat.send', { text, client_id: clientId, ...replyField });
     if (!sent) {
       setChatNotice('Not connected. Try again in a moment.');
       return;
     }
     lastSentRef.current = text;
     lastWasWhisperRef.current = to !== null;
-    setOutgoing((current) => [...current, { clientId, text, ...(to ? { to } : {}) }]);
+    setOutgoing((current) => [
+      ...current, { clientId, text, ...(to ? { to } : {}), ...(reply ? { replyTo: reply } : {}) },
+    ]);
     setDraft('');
     setChatNotice('');
+    setReplyTo(null);
+  }
+
+  // Reply to a message. A whisper is answered with a whisper back to the other
+  // person (only the two of you see it); anything else goes to everyone.
+  function startReply(message: ChatMessage) {
+    const { id, kind, author, text, song } = message;
+    if (kind === 'whisper') {
+      const other = String(author?.id) === userId ? message.recipient : author;
+      if (!other) return;
+      setWhisperTo(other);
+    } else if (whisperTo) {
+      setWhisperTo(null);
+    }
+    setReplyTo({ id, kind, author, text, song });
+    setChatNotice('');
+  }
+
+  function stopWhisper() {
+    setWhisperTo(null);
+    // A whisper can only be quoted in a whisper.
+    setReplyTo((current) => (current?.kind === 'whisper' ? null : current));
   }
 
   function startWhisper(user: RoomUser) {
     setWhisperTo(user);
+    // A quoted whisper can only be answered to the other person in it.
+    setReplyTo((current) => {
+      if (current?.kind !== 'whisper') return current;
+      const quoted = messages.find((message) => message.id === current.id);
+      const other = String(current.author?.id) === userId ? quoted?.recipient : current.author;
+      return other?.id === user.id ? current : null;
+    });
     setMenuFor(null);
     setChatNotice('');
   }
@@ -1172,8 +1212,10 @@ function RoomDetailContent({
                   onDecide={handleDecision}
                   whisperTo={whisperTo}
                   whisperLeft={whisperLeft}
-                  onStopWhisper={() => setWhisperTo(null)}
-                  onWhisper={startWhisper}
+                  onStopWhisper={stopWhisper}
+                  replyTo={replyTo}
+                  onReply={startReply}
+                  onCancelReply={() => setReplyTo(null)}
                   onSongDecision={controlsMusic ? handleSongDecision : undefined}
                 />
               ) : (

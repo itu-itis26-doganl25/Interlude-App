@@ -3,6 +3,9 @@
 .studio-page { display: grid; gap: 18px; align-content: start; }
 .studio-page h2 { margin: 0; font-size: 14px; }
 .studio-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+/* Above the tabs bar that follows (a glass layer of its own), so the
+   "New album" and "Upload a song" tooltips show over it instead of under it. */
+.studio-header { position: relative; z-index: 3; }
 .studio-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .studio-notice {
