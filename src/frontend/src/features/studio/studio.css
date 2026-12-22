@@ -3,6 +3,9 @@
 .studio-page { display: grid; gap: 18px; align-content: start; }
 .studio-page h2 { margin: 0; font-size: 14px; }
 .studio-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+/* Above the tabs bar that follows (a glass layer of its own), so the
+   "New album" and "Upload a song" tooltips show over it instead of under it. */
+.studio-header { position: relative; z-index: 3; }
 .studio-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .studio-notice {
@@ -42,7 +45,7 @@
 .studio-form-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
 .studio-form-block { display: grid; gap: 12px; align-content: start; }
 .studio-fields { display: grid; gap: 14px; }
-.studio-field { display: grid; gap: 7px; font-size: 12px; color: #d8d0ea; font-weight: 650; }
+.studio-field { display: grid; gap: 8px; font-size: 13px; color: var(--text-dim); font-weight: 500; }
 .studio-field small { color: var(--muted); font-weight: 500; }
 .studio-field-narrow { max-width: 180px; }
 .studio-field-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
@@ -52,11 +55,11 @@
 .studio-page .studio-field textarea,
 .studio-album-form .studio-field input,
 .studio-album-form .studio-field textarea {
-  min-height: 42px; padding: 10px 12px; border: 1px solid rgba(226, 212, 255, .12); border-radius: 10px;
-  background: #1a1828; color: #eee9fb; font-family: inherit; font-size: 13px; color-scheme: dark;
+  min-height: 42px; padding: 10px 12px; border: 1px solid var(--glass-border); border-radius: 12px;
+  background: var(--ink-2); color: var(--text); font-family: inherit; font-size: 13px; color-scheme: dark;
 }
 .studio-field textarea { resize: vertical; }
-.studio-field input:focus, .studio-field select:focus, .studio-field textarea:focus { border-color: var(--accent); outline: none; }
+.studio-field input:focus, .studio-field select:focus, .studio-field textarea:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); outline: none; }
 .studio-field input[aria-invalid="true"] { border-color: #b4667a; }
 .studio-check { display: flex; align-items: flex-start; gap: 10px; color: #d8d0ea; font-size: 13px; line-height: 1.5; }
 .studio-check input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: #c2a8ff; }

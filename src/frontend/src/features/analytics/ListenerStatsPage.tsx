@@ -21,7 +21,6 @@ export function ListenerStatsPage() {
     <section className="page-container analytics-page" aria-labelledby="listener-stats-title">
       <header className="analytics-header">
         <div>
-          <div className="page-eyebrow"><span className="eyebrow-line" />YOUR SPACE</div>
           <h1 className="page-heading" id="listener-stats-title">Your stats</h1>
           <p className="page-lede">What you have been listening to. Only you can see this page.</p>
         </div>
@@ -43,7 +42,7 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
   return (
     <>
       <p className="cat-count">{formatDay(stats.range.start)} – {formatDay(stats.range.end)}</p>
-      <dl className="metric-grid metric-grid-fixed">
+      <dl className="metric-grid metric-grid-joined">
         <div className="metric-card">
           <dt>Plays</dt>
           <dd className="metric-value">{formatCount(stats.plays)}</dd>
@@ -65,7 +64,7 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
         <div className="top-lists">
           <TopList title="Top songs" empty="No songs in this period.">
             {stats.top_songs.map(({ song, plays }) => (
-              <TopRow key={song.id} plays={plays} cover={<Cover src={song.cover} size="sm" />}>
+              <TopRow key={song.id} plays={plays} cover={<Cover src={song.cover} seed={song.id} size="sm" />}>
                 <Link className="cat-song-title" to={links.track(String(song.id))}>{song.title}</Link>
                 <ArtistLink artist={song.artist} />
               </TopRow>
@@ -82,7 +81,7 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
           </TopList>
           <TopList title="Top albums" empty="None of these plays are from an album.">
             {stats.top_albums.map(({ album, plays }) => (
-              <TopRow key={album.id} plays={plays} cover={<Cover src={album.cover} icon="disc" size="sm" />}>
+              <TopRow key={album.id} plays={plays} cover={<Cover src={album.cover} seed={album.id} icon="disc" size="sm" />}>
                 <Link className="cat-song-title" to={links.album(String(album.id))}>{album.title}</Link>
                 <ArtistLink artist={album.artist} />
               </TopRow>

@@ -1,4 +1,5 @@
-/* Music Player — WBS-8.2 */
+/* Music Player — WBS-8.2. Tokens from styles/global.css (GLASS). The outer
+   .player-bar shell (a floating frosted bar) lives in global.css. */
 
 .player-controls {
   display: grid;
@@ -16,8 +17,27 @@
   min-width: 0;
 }
 
+/* Now-playing artwork: a small rounded cover, orb light when there is none. */
+.player-controls .player-art {
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+
 .player-track-info .player-message {
   min-width: 0;
+}
+
+.player-track-info strong {
+  font-weight: 550;
+  font-size: 14px;
+}
+
+.player-track-info .player-message span {
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 .player-track-info strong,
@@ -38,23 +58,31 @@
 .player-progress {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .player-transport-buttons {
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .player-control-button {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  padding: 7px 10px;
-  font: inherit;
-  font-size: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .04);
+  color: var(--text);
+  padding: 8px 14px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
   cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+
+.player-control-button:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, .45);
+  background: var(--ink-3);
 }
 
 .player-control-button:disabled {
@@ -72,21 +100,21 @@
   height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: #cfc7df;
+  color: var(--text-dim);
   cursor: pointer;
   transition: color .12s ease, background .12s ease;
 }
 
 .player-icon-button:hover:not(:disabled),
 .player-icon-button[aria-expanded="true"] {
-  color: #fff;
-  background: rgba(255, 255, 255, .08);
+  color: var(--text);
+  background: var(--ink-3);
 }
 
 .player-icon-button:focus-visible {
-  outline: 2px solid #c2a8ff;
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -95,10 +123,16 @@
   cursor: not-allowed;
 }
 
-/* Repeat on: accent colour and a dot underneath, as in most players. */
-.player-icon-button[aria-pressed="true"],
+/* Popup open: plain white. */
 .player-icon-button[aria-expanded="true"] {
-  color: #d0b5ff;
+  color: var(--text);
+}
+
+/* Shuffle / repeat on: warm light, a soft glow and a glowing dot underneath. */
+.player-icon-button[aria-pressed="true"] {
+  color: var(--hot);
+  background: rgba(255, 106, 61, .12);
+  filter: drop-shadow(0 0 6px rgba(255, 106, 61, .45));
 }
 
 .player-icon-button[aria-pressed="true"]::before {
@@ -108,15 +142,29 @@
   left: 50%;
   width: 4px;
   height: 4px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: currentColor;
+  box-shadow: 0 0 8px var(--hot);
   transform: translateX(-50%);
 }
 
+/* Play: a white circle (base look from .round-button-play in global.css). */
 .player-controls .player-play-button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   margin: 0 4px;
+  background: var(--acid);
+  color: var(--on-acid);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35), 0 0 24px rgba(255, 255, 255, .12);
+  transition: transform .12s, box-shadow .12s, background .12s;
+}
+
+.player-controls .player-play-button:hover:not(:disabled) {
+  background: #fff;
+}
+
+.player-controls .player-play-button:active:not(:disabled) {
+  transform: scale(.96);
 }
 
 .player-controls .player-play-button svg {
@@ -144,20 +192,108 @@
   display: none;
 }
 
+/* Time stamps in mono. */
 .player-progress {
-  color: #928ba9;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 .player-progress input,
 .player-extras input {
-  accent-color: #d0b5ff;
+  accent-color: var(--text);
   min-width: 0;
 }
 
 .player-progress input {
   flex: 1;
   width: 100%;
+}
+
+/* Range inputs: a thin translucent track, filled up to --fill (set inline by
+   PlayerControls). Seek fills warm → white, volume solid white. Round thumbs. */
+.player-progress input[type="range"],
+.player-extras input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.player-progress input[type="range"]:disabled,
+.player-extras input[type="range"]:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.player-progress input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
+}
+
+.player-extras input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--text), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
+}
+
+.player-progress input[type="range"]::-webkit-slider-thumb,
+.player-extras input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+  transition: transform .12s, box-shadow .12s;
+}
+
+.player-progress input[type="range"]::-moz-range-track,
+.player-extras input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
+}
+
+.player-progress input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
+}
+
+.player-extras input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+}
+
+.player-progress input[type="range"]::-moz-range-thumb,
+.player-extras input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+}
+
+.player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
+.player-extras input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
+}
+
+.player-progress input[type="range"]:hover:not(:disabled)::-moz-range-thumb,
+.player-extras input[type="range"]:hover::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
 }
 
 .player-extras {
@@ -175,27 +311,30 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #f0aebe;
+  color: var(--danger);
   font-size: 13px;
 }
 
-/* Popups above the bar (queue, add to playlist). They are placed against the
-   bar itself, which is position: sticky. */
+/* Popups above the bar (queue, add to playlist): strong frosted glass, big radius.
+   They are placed against the bar itself, which is position: sticky. */
 .player-popup,
 .player-extras .playlist-panel {
   position: absolute;
   right: clamp(16px, 5.2vw, 72px);
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 12px);
   z-index: 30;
   width: min(380px, calc(100vw - 32px));
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: #1a1828;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-strong);
+  box-shadow: var(--glass-shine), var(--shadow-pop);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
 }
 
 .player-extras .playlist-panel {
-  padding: 18px;
+  padding: 20px;
 }
 
 .player-popup {
@@ -208,19 +347,23 @@
 .player-popup-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 12px 10px 18px;
-  border-bottom: 1px solid var(--border);
+  gap: 12px;
+  padding: 14px 14px 12px 22px;
+  border-bottom: 1px solid var(--line);
 }
 
 .player-popup-header h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -.03em;
 }
 
 .player-popup-header span {
-  color: #928ba9;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 12px;
+  letter-spacing: 0;
 }
 
 .player-popup-header .player-icon-button {
@@ -230,16 +373,19 @@
 .player-queue-body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px 8px 12px;
+  padding: 0 8px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
 }
 
 .player-queue-body h3 {
-  margin: 10px 10px 6px;
-  color: #928ba9;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  margin: 0;
+  padding: 14px 14px 6px;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .player-queue-body ol {
@@ -249,26 +395,29 @@
 }
 
 .player-queue-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: 10px;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--radius-sm);
 }
 
 .player-queue-row:hover {
-  background: rgba(255, 255, 255, .05);
+  background: var(--ink-2);
 }
 
 .player-queue-art {
   flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  color: #928ba9;
-  background: #2c2441;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
 }
 
 .player-queue-art svg {
@@ -280,7 +429,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   font-size: 13px;
 }
@@ -292,20 +441,36 @@
   white-space: nowrap;
 }
 
-.player-queue-text span {
-  color: #928ba9;
-  font-size: 11px;
+.player-queue-text strong {
+  font-weight: 550;
 }
 
-.player-queue-row[aria-current="true"] strong,
+.player-queue-text span {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+/* Now playing in the queue: a lit glass row with orb artwork. */
+.player-queue-row[aria-current="true"] {
+  background: rgba(255, 255, 255, .1);
+  box-shadow: var(--glass-shine);
+}
+
+.player-queue-row[aria-current="true"] strong {
+  color: var(--text);
+}
+
 .player-queue-row[aria-current="true"] .player-queue-art {
-  color: #d0b5ff;
+  color: var(--text);
+  background: var(--orb-warm), #101119;
+  border-color: var(--glass-border);
 }
 
 .player-queue-empty {
-  margin: 4px 10px 8px;
-  color: #928ba9;
-  font-size: 12px;
+  margin: 8px 14px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* The remove button is the last thing in a row inside a scrolling list:
@@ -328,6 +493,12 @@
 @media (max-width: 620px) {
   .player-controls {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .player-controls .player-art {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -343,17 +514,29 @@
   flex-direction: column;
   gap: 8px;
   margin-left: auto;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .player-resume > span {
-  color: #cfc7df;
+  color: var(--text-dim);
 }
 
 .player-resume-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Resume: the primary action is the white pill. */
+.player-resume .player-play-button {
+  border-color: var(--acid);
+  background: var(--acid);
+  color: var(--on-acid);
+}
+
+.player-resume .player-play-button:hover:not(:disabled) {
+  border-color: #fff;
+  background: #fff;
 }
 
 @media (max-width: 620px) {
@@ -369,31 +552,54 @@
 
 /* Room mode: the bar follows the listening room (WBS-11.2) */
 .player-room-label {
-  color: #928ba9;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 12px;
+  letter-spacing: 0;
 }
 
 .player-room-mode progress {
   flex: 1;
   width: 100%;
-  height: 6px;
-  accent-color: #d0b5ff;
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
+  accent-color: var(--text);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.player-room-mode progress::-webkit-progress-bar {
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
+}
+
+.player-room-mode progress::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
+}
+
+.player-room-mode progress::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
 }
 
 /* Room mode away from the room page: back to the room, or leave it. */
 .player-room-link {
-  color: inherit;
+  color: var(--volt);
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
 }
 
 .player-room-link:hover {
-  color: #d0b5ff;
+  color: var(--text);
 }
 
 .player-room-error {
-  color: #ff9aa8;
-  font-size: 12px;
+  color: var(--danger);
+  font-size: 13px;
 }
 
 /* Icon-only playback controls */
@@ -416,11 +622,13 @@
 }
 
 .player-like-button.player-like-on {
-  color: #c2a8ff;
+  color: var(--hot);
+  background: transparent;
+  filter: none;
 }
 
 .player-like-button.player-like-on svg {
-  fill: #c2a8ff;
+  fill: var(--hot);
 }
 
 /* A liked song is shown by the filled heart, not by the pressed-button dot. */
@@ -436,3 +644,40 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .player-controls .player-play-button,
+  .player-progress input[type="range"]::-webkit-slider-thumb,
+  .player-extras input[type="range"]::-webkit-slider-thumb { transition: none; }
+  .player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
+  .player-extras input[type="range"]:hover::-webkit-slider-thumb { transform: none; }
+}
+
+/* Idle ------------------------------------------------------------------- */
+/* Nothing playing and nothing to resume: no bar on screen. It stays in the accessibility
+   tree (visually hidden), so screen readers still find the player and hear "Nothing playing yet". */
+.workspace > .player-bar:has(.player-idle) {
+  position: fixed; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* A session to resume: a small glass pill at the bottom right instead of the full bar. */
+.workspace > .player-bar:has(.player-idle .player-resume) {
+  position: sticky; height: auto; margin-top: 0; margin-right: 12px; overflow: visible; clip: auto; white-space: normal;
+  border: 1px solid var(--glass-border);
+  display: flex; width: fit-content; max-width: calc(100% - 24px); margin-left: auto;
+  min-height: 0; padding: 8px 8px 8px 20px; border-radius: var(--radius-pill);
+  animation: acid-rise .5s ease both;
+}
+.player-idle { display: contents; }
+.player-idle .player-resume { flex-direction: row; align-items: center; gap: 16px; margin: 0; }
+.player-idle .player-resume > strong { font-size: 14px; font-weight: 550; white-space: nowrap; }
+.player-idle .player-resume > span { color: var(--muted); font-size: 13px; }
+.player-idle .player-resume-actions { flex-wrap: nowrap; gap: 6px; }
+.player-idle .player-resume [role="alert"] { color: var(--danger); }
+@media (max-width: 620px) {
+  .workspace > .player-bar:has(.player-idle .player-resume) { border-radius: var(--radius-lg); padding: 12px 14px; }
+  .player-idle .player-resume { flex-wrap: wrap; gap: 8px 12px; }
+  .player-idle .player-resume > span { flex-basis: 100%; order: 3; }
+}
+/* Now-playing cover fills the art tile. */
+.player-art img { width: 100%; height: 100%; object-fit: cover; display: block; }

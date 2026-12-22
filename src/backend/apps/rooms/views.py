@@ -102,7 +102,7 @@ class RoomViewSet(
     def get_queryset(self):
         queryset = (
             Room.objects.filter(is_active=True)
-            .select_related("host", "current_song")
+            .select_related("host", "current_song__artist", "current_song__album")
             .annotate(participant_count=Count("participants"))
             # Meta.ordering is ignored in aggregate queries, so order explicitly
             .order_by("-created_at", "-id")
@@ -244,7 +244,7 @@ class RoomViewSet(
         if not room.participants.filter(user=request.user).exists():
             raise NotFound(ROOM_GONE)
         messages = services.visible_messages(room, request.user).select_related(
-            "author", "recipient", "song"
+            "author", "recipient", "song", "reply_to__author", "reply_to__song"
         )
         before = request.query_params.get("before")
         if before is not None:

@@ -2,17 +2,17 @@
 
 .report-form { display: flex; flex-direction: column; gap: 18px; max-width: 620px; }
 .report-form .auth-field label {
-  color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-dim); font-size: 13px; font-weight: 500; letter-spacing: 0;
 }
 .report-form select,
 .report-form textarea {
-  min-width: 0; padding: 10px 12px; border-radius: 10px;
-  border: 1px solid rgba(226, 212, 255, .12); background: #1a1828; color: #eee9fb; font: inherit; font-size: 13px;
+  min-width: 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--glass-border); background: var(--ink-2); color: var(--text); font: inherit; font-size: 13px;
 }
 .report-form select { height: 42px; }
 .report-form textarea { line-height: 1.6; resize: vertical; }
 .report-form select:focus,
-.report-form textarea:focus { border-color: #9b87d8; outline: none; }
+.report-form textarea:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); outline: none; }
 .report-form [aria-invalid='true'] { border-color: #f2afbe; }
 .report-count { align-self: flex-end; color: var(--muted); font-size: 11px; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 10px; }

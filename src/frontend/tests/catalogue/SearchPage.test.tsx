@@ -81,6 +81,19 @@ describe('Search page (WBS-7.2)', () => {
     expect(calls(mock).map((url) => url.pathname)).toEqual(['/api/analytics/popular-genres/']);
   });
 
+  it('gives every genre tile its own colour, never the same twice', async () => {
+    const names = Array.from({ length: 14 }, (_, index) => ({ name: `Genre ${index}`, song_count: 1 }));
+    mockSearch(() => json(names));
+    openAt('/search');
+
+    const grid = await screen.findByRole('region', { name: 'Popular genres' });
+    const hues = within(grid).getAllByRole('link').map((tile) => Number(tile.style.getPropertyValue('--hue')));
+    expect(hues).toHaveLength(14);
+    expect(new Set(hues).size).toBe(14);
+    hues.forEach((hue) => expect(hue).toBeGreaterThanOrEqual(0));
+    hues.forEach((hue) => expect(hue).toBeLessThan(360));
+  });
+
   it('opens the catalogue filtered by a genre', async () => {
     mockSearch(() => json([{ name: 'Hip-Hop & Rap', song_count: 2 }]));
     openAt('/search');

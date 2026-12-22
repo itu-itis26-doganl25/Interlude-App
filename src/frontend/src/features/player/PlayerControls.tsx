@@ -1,5 +1,6 @@
 // Owner: B (Lara Doğan). Playback controls (WBS-8.2).
 
+import type { CSSProperties } from 'react';
 import { Icon } from '../../components/Icon';
 import { useAudioOutputWaiting } from '../../lib/audio/tabAudioOutput';
 import { AddToPlaylist } from '../playlists/AddToPlaylist';
@@ -11,6 +12,7 @@ import { PlayerQueue } from './PlayerQueue';
 import { ResumePlayback } from './ResumePlayback';
 import type { RepeatMode } from '../../lib/analytics/playbackRecovery';
 import './player.css';
+import { coverPlaceholderClass } from '../rooms/gradientCut';
 
 function formatTime(seconds: number): string {
   const safe = Number.isFinite(seconds)
@@ -18,6 +20,12 @@ function formatTime(seconds: number): string {
     : 0;
 
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+/** How far a range input is filled, for the acid fill drawn in player.css. */
+function fill(value: number, max: number): CSSProperties {
+  const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  return { '--fill': `${share * 100}%` } as CSSProperties;
 }
 
 // Spotify-style cycle: off → repeat the queue → repeat this song → off.
@@ -48,6 +56,7 @@ export function PlayerControls() {
     muted,
     error,
     repeat,
+    shuffle,
   } = player;
 
   // With repeat on, Next and Previous go round the ends of the queue.
@@ -59,12 +68,9 @@ export function PlayerControls() {
 
   if (!track) {
     return (
-      <>
-        <span className="player-art" aria-hidden="true">
-          <Icon name="disc" />
-        </span>
-
-        <div className="player-message">
+      // Idle: the bar hides (player.css) unless there is a session to resume.
+      <div className="player-idle">
+        <div className="player-message sr-only">
           <strong>Nothing playing yet</strong>
           <span>Choose a track to start listening.</span>
         </div>
@@ -75,9 +81,7 @@ export function PlayerControls() {
             userId={player.userId}
           />
         )}
-
-        <span className="player-label">PLAYER</span>
-      </>
+      </div>
     );
   }
 
@@ -85,8 +89,10 @@ export function PlayerControls() {
     <div className="player-controls">
 
       <div className="player-track-info">
-        <span className="player-art" aria-hidden="true">
-          <Icon name="disc" />
+        <span className={`player-art${track.cover ? '' : ` ${coverPlaceholderClass(track.id)}`}`} aria-hidden="true">
+          {track.cover
+            ? <img key={track.cover} src={track.cover} alt="" onError={(event) => event.currentTarget.remove()} />
+            : <Icon name="disc" />}
         </span>
 
         <div className="player-message">
@@ -148,6 +154,17 @@ export function PlayerControls() {
 
           <button
             type="button"
+            className="player-icon-button player-repeat-button player-shuffle-button"
+            aria-label={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+            aria-pressed={shuffle}
+            data-tooltip={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+            onClick={() => player.setShuffle(!shuffle)}
+          >
+            <Icon name="shuffle" />
+          </button>
+
+          <button
+            type="button"
             className="player-icon-button player-repeat-button"
             aria-label={repeatLabel[repeat]}
             aria-pressed={repeat !== 'off'}
@@ -169,6 +186,7 @@ export function PlayerControls() {
             max={duration || 1}
             step={0.1}
             value={Math.min(position, duration || 1)}
+            style={fill(position, duration)}
             disabled={
               duration <= 0 ||
               status === 'loading' ||
@@ -212,6 +230,7 @@ export function PlayerControls() {
           max={1}
           step={0.01}
           value={volume}
+          style={fill(muted ? 0 : volume, 1)}
           onChange={(event) =>
             player.setVolume(Number(event.target.value))
           }

@@ -147,10 +147,72 @@ describe('Homepage discovery (WBS-7.5)', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Live rooms' })).toBeInTheDocument();
     expect(screen.getByText('Late Night Sessions')).toBeInTheDocument();
     expect(screen.getByText('Hosted by host-user')).toBeInTheDocument();
-    expect(screen.getByText('1/10 participants')).toBeInTheDocument();
-    expect(screen.getByText('Now playing: Midnight')).toBeInTheDocument();
+    expect(screen.getByLabelText('1/10 participants')).toBeInTheDocument();
+    expect(screen.getByText('Midnight')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View room' })).toHaveAttribute('href', '/rooms/42');
     expect(screen.queryByText('secret-token')).not.toBeInTheDocument();
+  });
+
+  it('room cards show the cover, artist and timestamp, and fill one person per seat taken', async () => {
+    const playing: Room = {
+      ...room,
+      participant_count: 3,
+      now_playing: {
+        cover: 'https://media.test/midnight.jpg', artist: 'night-artist',
+        duration_seconds: 227, position_seconds: 83, is_playing: false,
+      },
+    };
+    routeFetch({ browse: () => json({ ...feed, rooms: [playing] }), recent: () => json(recent) });
+
+    const { container } = openHome();
+
+    expect(await screen.findByText('Midnight')).toBeInTheDocument();
+    expect(screen.getByText('night-artist')).toBeInTheDocument();
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText('1:23 / 3:47')).toBeInTheDocument();
+    expect(container.querySelector('.room-tile-cover img')).toHaveAttribute('src', 'https://media.test/midnight.jpg');
+    expect(screen.getByLabelText('3/10 participants')).toBeInTheDocument();
+    expect(container.querySelectorAll('.room-seat')).toHaveLength(10);
+    expect(container.querySelectorAll('.room-seat-on')).toHaveLength(3);
+  });
+
+  it('puts "From your artists" right after Live rooms, above Trending, and has no On repeat', async () => {
+    const followed = {
+      count: 1, next: null, previous: null,
+      results: [{ id: 30, username: 'nova', display_name: 'Nova', avatar_url: null, role: 'musician', is_following: true }],
+    };
+    const artistSong = {
+      id: 90, title: 'Fresh Cut', artist: { id: 30, username: 'nova' }, album: null, album_title: null,
+      track_number: null, genres: [], cover: null, duration_seconds: 180, is_published: true,
+      like_count: 0, is_liked: false, created_at: '2026-12-18T10:00:00Z',
+    };
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/analytics/browse/')) return json(feed);
+      if (url.includes('/analytics/recently-played/')) return json(recent);
+      if (url.includes('/following/')) return json(followed);
+      if (url.includes('/catalogue/songs/')) return json({ count: 1, next: null, previous: null, results: [artistSong] });
+      return json({ detail: 'Not found' }, 404);
+    });
+
+    openHome();
+
+    await screen.findByRole('heading', { level: 2, name: 'From your artists' });
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    expect(headings.slice(0, 4)).toEqual(['Live rooms', 'From your artists', 'Trending this week', 'New releases']);
+    expect(screen.queryByRole('heading', { name: 'On repeat' })).not.toBeInTheDocument();
+    expect(callsTo('/analytics/my-stats/')).toHaveLength(0);
+  });
+
+  it('shows new songs as a list under the new albums', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+    openHome();
+
+    const songs = await screen.findByRole('list', { name: 'New songs' });
+    expect(within(songs).getByRole('link', { name: 'Sunrise' })).toBeInTheDocument();
+    expect(within(songs).getByRole('button', { name: 'Play Sunrise' })).toBeInTheDocument();
+    const subheadings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    expect(subheadings.indexOf('New albums')).toBeLessThan(subheadings.indexOf('New songs'));
   });
 
   it('says so when a live room has no track playing', async () => {

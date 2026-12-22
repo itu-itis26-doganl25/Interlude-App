@@ -45,7 +45,6 @@ export function StudioPage() {
     <section className="page-container studio-page" aria-label="Studio">
       <header className="studio-header">
         <div>
-          <div className="page-eyebrow"><span className="eyebrow-line" />ARTIST SPACE</div>
           <h1 className="page-heading">Studio</h1>
           <p className="page-lede">Upload songs, make albums and choose what is published.</p>
         </div>
@@ -225,7 +224,7 @@ function SongList({ onDelete }: { onDelete: (song: StudioSong) => void }) {
       <ol className="studio-list" aria-label="Your songs">
         {items.map((song) => (
           <li className="studio-row" key={song.id}>
-            <Cover src={song.cover} size="sm" />
+            <Cover src={song.cover} seed={song.id} size="sm" />
             <div className="studio-row-main">
               <Link className="studio-row-title" to={links.track(String(song.id))}>{song.title}</Link>
               <span className="cat-muted">
@@ -337,7 +336,7 @@ function AlbumList({ onEdit, onDelete }: {
         const year = releaseYear(album.release_date);
         return (
           <li className="studio-album" key={album.id}>
-            <Cover src={album.cover} icon="disc" size="lg" />
+            <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
             <Link className="cat-album-title" to={links.album(String(album.id))}>{album.title}</Link>
             <span className="cat-muted">
               {songs(album.song_count)} published{year ? ` · ${year}` : ''}

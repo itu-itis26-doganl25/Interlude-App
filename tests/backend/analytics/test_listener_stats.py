@@ -176,6 +176,26 @@ def test_a_new_user_gets_empty_figures(get_stats, listener):
     }
 
 
+def test_top_asks_for_more_songs_and_leaves_the_other_lists_at_five(
+    api_client, musician, listener, make_song, complete
+):
+    for index in range(8):
+        complete(make_song(musician, f"Song {index}"), listener)
+    api_client.force_authenticate(listener)
+
+    data = api_client.get(MY_STATS, {"range": "7d", "top": 7}).json()
+
+    assert len(data["top_songs"]) == 7
+    assert len(data["top_artists"]) == 1
+
+
+@pytest.mark.parametrize("top", ["0", "51", "many"])
+def test_top_out_of_range_is_rejected(api_client, listener, top):
+    api_client.force_authenticate(listener)
+
+    assert api_client.get(MY_STATS, {"top": top}).status_code == 400
+
+
 def test_default_range_is_30_days(api_client, listener):
     api_client.force_authenticate(listener)
 

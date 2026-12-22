@@ -1,5 +1,6 @@
 import { api, apiRequest, ApiError } from '../../lib/api/client';
 import { getFieldErrors } from '../auth/api';
+import { notifyLibraryChanged } from '../library/libraryEvents';
 
 export interface PlaylistOwner {
   id: number;
@@ -92,13 +93,13 @@ export const playlistApi = {
       ...extra,
       is_public: false,
       is_displayed: false,
-    }),
+    }).then(notifyLibraryChanged),
 
   update: (id: number, changes: PlaylistChanges) =>
-    send<Playlist>('PATCH', `/playlists/${id}/`, changes),
+    send<Playlist>('PATCH', `/playlists/${id}/`, changes).then(notifyLibraryChanged),
 
   remove: (id: number) =>
-    api.delete<void>(`/playlists/${id}/`),
+    api.delete<void>(`/playlists/${id}/`).then(notifyLibraryChanged),
 
   addSong: (id: number, songId: number) =>
     api.post<PlaylistItem>(`/playlists/${id}/items/`, {

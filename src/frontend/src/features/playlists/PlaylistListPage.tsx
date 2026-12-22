@@ -18,7 +18,6 @@ export function PlaylistListPage() {
     <section className="playlist-page">
       <header className="playlist-header playlist-header-row">
         <div className="playlist-header">
-          <span className="playlist-eyebrow">YOUR LIBRARY</span>
           <h1>My library</h1>
           <p>Your playlists, the albums you saved and playlists you saved from other people.</p>
         </div>

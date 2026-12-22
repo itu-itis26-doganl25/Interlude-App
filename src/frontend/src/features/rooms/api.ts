@@ -22,6 +22,17 @@ export interface RoomParticipant {
   is_cohost?: boolean;
 }
 
+/** What a room plays, for room cards (GET /api/rooms/ and the home feed). */
+export interface RoomNowPlaying {
+  /** The song's cover, else its album's; null when there is none. */
+  cover: string | null;
+  artist: string;
+  duration_seconds: number | null;
+  /** Where the song was when the list was loaded. */
+  position_seconds: number;
+  is_playing: boolean;
+}
+
 export interface Room {
   id: number;
   name: string;
@@ -31,6 +42,8 @@ export interface Room {
   participant_count: number;
   capacity: number;
   current_song: RoomSong | null;
+  /** Cover, artist and position of the current song; null without one. */
+  now_playing?: RoomNowPlaying | null;
   is_private: boolean;
   auto_approve: boolean;
   invite_token: string | null;
@@ -132,7 +145,18 @@ export interface ChatMessage {
   text: string;
   song: RoomSong | null;
   request_status: 'pending' | 'queued' | 'rejected' | null;
+  /** The message this one answers, quoted above it; null when it was deleted. */
+  reply_to?: ChatReply | null;
   created_at: string;
+}
+
+/** The message a reply answers: who wrote it and what it said. */
+export interface ChatReply {
+  id: number;
+  kind: ChatMessage['kind'];
+  author: RoomUser | null;
+  text: string;
+  song?: RoomSong | null;
 }
 
 export interface ChatHistory {

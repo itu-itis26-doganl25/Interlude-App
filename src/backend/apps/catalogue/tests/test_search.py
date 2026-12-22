@@ -170,6 +170,24 @@ class TestOrderingAndPagination:
         response = api_client.get(SONGS, {"ordering": "audio_file"})
         assert titles(response) == ["Sunrise", "Red Lights", "Blue Hour"]
 
+    def test_shuffle_is_random_looking_and_stable_for_one_seed(self, api_client, musician):
+        for i in range(40):
+            song(musician, f"Song {i:02}")
+        def order(seed, page=1):
+            query = {"ordering": "shuffle", "seed": seed, "page": page, "page_size": 20}
+            return titles(api_client.get(SONGS, query))
+
+        first = order(7) + order(7, page=2)
+        assert sorted(first) == [f"Song {i:02}" for i in range(40)]  # every song once
+        assert first != sorted(first) and first != sorted(first, reverse=True)
+        assert order(7) == first[:20]  # same seed, same order
+        assert order(8) + order(8, page=2) != first  # a new seed reshuffles
+
+    def test_shuffle_without_a_seed_still_works(self, api_client, catalogue):
+        response = api_client.get(SONGS, {"ordering": "shuffle", "seed": "abc"})
+        assert response.status_code == 200
+        assert sorted(titles(response)) == ["Blue Hour", "Red Lights", "Sunrise"]
+
     def test_client_chooses_page_size(self, api_client, musician):
         for i in range(30):
             song(musician, f"Song {i}")

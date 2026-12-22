@@ -4,28 +4,37 @@
 .cat-muted { color: var(--muted); }
 
 /* Tabs */
-.cat-tabs { display: flex; gap: 6px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
-.cat-tab {
-  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-  color: #9692a9; font-size: 13px; font-weight: 700; padding: 10px 14px;
+/* Tabs, filters and song rows: the glass branch's look. */
+.cat-tabs {
+  display: inline-flex; align-self: flex-start; max-width: 100%; gap: 4px; margin-bottom: 24px; padding: 4px; overflow-x: auto;
+  background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius-pill); box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
-.cat-tab:hover { color: #f1ebff; }
-.cat-tab-active { color: #d9caff; border-bottom-color: var(--accent); }
+.cat-tab {
+  flex: none; background: transparent; border: 1px solid transparent; border-radius: var(--radius-pill);
+  color: var(--muted); padding: 8px 16px; font-size: 13px; font-weight: 500; letter-spacing: 0;
+  transition: color .12s, background .12s, border-color .12s;
+}
+.cat-tab:hover { color: var(--text); background: var(--ink-2); }
+.cat-tab-active, .cat-tab-active:hover { color: var(--on-acid); background: var(--acid); border-color: var(--acid); }
 
 /* Filters */
-.cat-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 22px; }
+.cat-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 24px; }
 .cat-filter-form { display: flex; gap: 8px; flex: 1 1 280px; max-width: 470px; }
 .cat-filter-form input,
 .cat-select select {
-  height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(226, 212, 255, .12);
-  background: #1a1828; color: #eee9fb; font-size: 12px;
+  height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--glass-border);
+  background: var(--glass); box-shadow: var(--glass-shine); color: var(--text); font-size: 14px; font-weight: 400;
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: border-color .12s, background .12s;
 }
+.cat-filter-form input::placeholder { color: var(--faint); }
 .cat-filter-form input { flex: 1; min-width: 0; }
 .cat-filter-form input:focus,
-.cat-select select:focus { border-color: #9b87d8; outline: none; }
-.cat-filter-form .button { padding: 0 16px; }
-.cat-select { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.cat-select select:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); outline: none; }
+.cat-filter-form .button { padding: 0 18px; }
+.cat-select { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; }
 .cat-select select { min-width: 150px; text-transform: none; letter-spacing: 0; }
+.cat-select select option { background: #16161e; color: var(--text); }
 
 /* States */
 /* Old results stay visible, dimmed, while new ones load (no flashing). */
@@ -52,18 +61,19 @@
 .cat-cover-xl svg { width: 40%; height: 40%; }
 
 /* Song list */
-.cat-song-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.cat-song-list { list-style: none; margin: 0; padding: 0; }
 .cat-song-row {
   display: grid; grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 52px;
-  align-items: center; gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--border); font-size: 13px;
+  align-items: center; gap: 16px; padding: 8px; border-bottom: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 14px;
+  transition: background .1s;
 }
-.cat-song-row:hover { background: rgba(176, 149, 246, .06); }
+.cat-song-row:hover { background: var(--ink-2); }
 .cat-song-index { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cat-song-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.cat-song-title { font-weight: 650; color: #f4f2fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-song-title:hover, .cat-artist:hover, .cat-song-album a:hover, .cat-genre-link:hover { color: #d9caff; text-decoration: underline; }
+.cat-song-title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-song-title:hover, .cat-artist:hover, .cat-song-album a:hover, .cat-genre-link:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .cat-artist { color: var(--muted); font-size: 12px; }
-.cat-song-album, .cat-song-genre { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-song-album, .cat-song-genre { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-song-duration { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Album grid */
@@ -80,7 +90,7 @@
 .cat-pager .button:disabled { visibility: hidden; }
 
 @media (max-width: 760px) {
-  .cat-song-row { grid-template-columns: 42px minmax(0, 1fr) 46px; }
+  .cat-song-row { grid-template-columns: 44px minmax(0, 1fr) 46px; }
   .cat-song-album, .cat-song-genre { display: none; }
 }
 
@@ -122,8 +132,8 @@
 .cat-like-button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .cat-like-button:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
 .cat-like-button:disabled { opacity: .5; cursor: default; }
-.cat-like-on { border-color: #c2a8ff; color: #d9caff; }
-.cat-like-on svg { fill: #c2a8ff; stroke: #c2a8ff; }
+.cat-like-on { border-color: var(--hot); color: var(--text); }
+.cat-like-on svg { fill: var(--hot); stroke: var(--hot); }
 .cat-like-problem { flex-basis: 100%; margin: 0; color: #f3c3c3; }
 .cat-like-problem a { color: #cfbbff; text-decoration: underline; }
 .cat-more { margin-top: 8px; }
@@ -176,19 +186,19 @@
     }
   }
 /* Heart on song rows (LikeHeart): shares the last column with the duration. */
-.cat-song-row { grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 84px; }
-.cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 2.2fr) minmax(0, 1fr) 84px; }
-.cat-song-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.cat-song-row { grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 84px; }
+.cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1fr) 84px; }
+.cat-song-end { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .cat-heart-wrap { display: inline-flex; }
 .cat-heart {
-  display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
-  border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer;
+  display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); cursor: pointer;
 }
 .cat-heart svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.cat-heart:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: #ede5f8; }
+.cat-heart:hover:not(:disabled) { background: var(--ink-3); color: var(--text); }
 .cat-heart:disabled { opacity: .4; cursor: default; }
-.cat-heart.cat-like-on { color: #c2a8ff; }
-.cat-heart.cat-like-on svg { fill: #c2a8ff; }
+.cat-heart.cat-like-on { color: var(--hot); }
+.cat-heart.cat-like-on svg { fill: var(--hot); }
 .cat-heart-problem { color: #f3c3c3; }
 @media (max-width: 760px) {
   .cat-song-row, .cat-song-row:where(:not(:has(.cat-song-album))) { grid-template-columns: 42px minmax(0, 1fr) 78px; }
@@ -197,8 +207,8 @@
 
 /* Song page like button: a heart icon (count beside it) */
 .cat-like-icon svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.cat-like-icon.cat-like-on { border-color: #c2a8ff; color: #c2a8ff; }
-.cat-like-icon.cat-like-on svg { fill: #c2a8ff; }
+.cat-like-icon.cat-like-on { border-color: var(--hot); color: var(--hot); }
+.cat-like-icon.cat-like-on svg { fill: var(--hot); }
 
 /* Row heart tooltip: same look as the icon buttons, but lined up with the
    heart's right edge, since the heart sits at the end of the row. */
@@ -212,36 +222,38 @@
   display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px;
 }
 .cat-genre-tile {
+  /* The home page's look (a glass card with a soft glow, like the room cards), in the tile's own
+     colour: --hue and --corner come from PopularGenres (random start, never the same twice). */
+  background:
+    radial-gradient(120% 120% at var(--corner, 85% 10%), hsl(var(--hue, 20) 90% 62% / .5), transparent 60%),
+    rgba(255, 255, 255, .05);
   position: relative; display: flex; flex-direction: column; justify-content: space-between;
-  min-height: 108px; padding: 16px 18px; overflow: hidden; border-radius: 14px;
-  /* Muted pastel tint over the dark page: --tone is the tile's pastel as "r, g, b". */
-  --tone: 196, 182, 255;
-  color: #f1ebff;
-  background: linear-gradient(135deg, rgba(var(--tone), .26), rgba(var(--tone), .09));
-  border: 1px solid rgba(var(--tone), .22);
-  transition: transform .16s, box-shadow .16s, border-color .16s, background .16s;
+  min-height: 112px; padding: 18px 20px; overflow: hidden; isolation: isolate;
+  border-radius: var(--radius-lg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shine);
+  color: var(--text); background-size: 160% 160%; background-position: 0% 0%;
+  transition: transform .2s ease, border-color .2s, box-shadow .2s, background-position .8s ease;
 }
-.cat-genre-tile::after {
-  content: ""; position: absolute; right: -22px; bottom: -22px; width: 86px; height: 86px;
-  border-radius: 50%; background: rgba(var(--tone), .16); transform: rotate(25deg);
+/* A soft highlight in the top corner, like light catching the glass. */
+.cat-genre-tile::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(80% 60% at 0% 0%, rgba(255, 255, 255, .08), transparent 60%);
 }
 .cat-genre-tile:hover, .cat-genre-tile:focus-visible {
-  transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, .35);
-  border-color: rgba(var(--tone), .45);
-  background: linear-gradient(135deg, rgba(var(--tone), .34), rgba(var(--tone), .12));
+  transform: translateY(-2px); border-color: rgba(255, 255, 255, .3);
+  box-shadow: var(--glass-shine), var(--shadow-hard); background-position: 100% 100%;
 }
-.cat-genre-tile:focus-visible { outline: 2px solid #d9caff; outline-offset: 2px; }
-.cat-genre-name { font-size: 18px; font-weight: 780; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.cat-genre-meta { font-size: 12px; color: rgba(var(--tone), .85); }
-/* Lavender, periwinkle, mint, lilac, sky blue, sage green. */
-.cat-genre-tone-0 { --tone: 196, 182, 255; }
-.cat-genre-tone-1 { --tone: 170, 190, 255; }
-.cat-genre-tone-2 { --tone: 150, 225, 195; }
-.cat-genre-tone-3 { --tone: 215, 185, 245; }
-.cat-genre-tone-4 { --tone: 150, 205, 235; }
-.cat-genre-tone-5 { --tone: 180, 220, 165; }
+.cat-genre-tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.cat-genre-name { font-size: 19px; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.cat-genre-meta { font-size: 13px; color: var(--text-dim); }
 @media (max-width: 480px) {
   .cat-genre-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .cat-genre-tile { min-height: 88px; padding: 13px 14px; }
   .cat-genre-name { font-size: 15px; }
 }
+
+/* Endless scrolling: the marker the next page loads at, with its messages. */
+.cat-load-more { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 0 8px; color: var(--muted); font-size: 13px; }
+.cat-load-more p { margin: 0; }
+/* "Shuffle again" sits on the filter row, as tall as the selects. */
+.cat-reshuffle { height: 44px; display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; }
+.cat-reshuffle svg { width: 16px; height: 16px; }

@@ -14,7 +14,6 @@ interface FeaturePlaceholderProps {
 
 /** Replace this with the feature owner's actual page when their PR lands. */
 export function FeaturePlaceholder({
-  label,
   title,
   description,
   icon = 'music',
@@ -22,7 +21,6 @@ export function FeaturePlaceholder({
 }: FeaturePlaceholderProps) {
   return (
     <section className="page-container" aria-label={title}>
-      <div className="page-eyebrow"><span className="eyebrow-line" />{label}</div>
       <h1 className="page-heading">{title}</h1>
       <p className="page-lede">{description}</p>
       <div className="placeholder-card">

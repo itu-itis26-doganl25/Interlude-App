@@ -359,3 +359,118 @@ class TestPrivacy:
 
         await sync_to_async(friend.delete)()
         assert await stored() == [("system", "friend1 joined the room")]
+
+
+# --------------------------------------------------------------------------
+# Replies: a message can answer an earlier one, shown quoted above it
+# --------------------------------------------------------------------------
+post_message = sync_to_async(services.post_message)
+post_whisper = sync_to_async(services.post_whisper)
+
+
+class TestReplies:
+    async def test_a_reply_carries_the_message_it_answers(self, listener, friend):
+        room, host, guest = await room_with_two(listener, friend)
+        original = await post_message(room_id=room.id, user=listener, text="first song?")
+        for socket in (host, guest):
+            await next_of(socket, "chat.message")
+
+        await say(guest, "this one!", reply_to=original.id)
+        message = (await next_of(host, "chat.message"))["message"]
+        assert message["text"] == "this one!"
+        assert message["reply_to"] == {
+            "id": original.id, "kind": "text", "author": user_ref(listener),
+            "text": "first song?", "song": None,
+        }
+        for socket in (host, guest):
+            await socket.disconnect()
+
+    async def test_history_and_snapshot_include_the_reply(self, listener, friend):
+        room = await create_room(host=listener, name="Friday Night")
+        await join_room(room_id=room.id, user=friend)
+        original = await post_message(room_id=room.id, user=listener, text="hi")
+        await post_message(room_id=room.id, user=friend, text="hey", reply_to=original.id)
+
+        response = await get_history(friend, room.id)
+        assert response.status_code == 200
+        newest = response.json()["results"][0]
+        assert newest["reply_to"]["id"] == original.id
+        socket, snapshot = await connect(room.id, friend)
+        assert snapshot["recent_messages"][-1]["reply_to"]["text"] == "hi"
+        await socket.disconnect()
+
+    async def test_plain_messages_have_no_reply(self, listener, friend):
+        room, host, guest = await room_with_two(listener, friend)
+        await say(guest, "hello")
+        assert (await next_of(host, "chat.message"))["message"]["reply_to"] is None
+        for socket in (host, guest):
+            await socket.disconnect()
+
+    async def test_a_bad_or_unknown_reply_is_refused(self, listener, friend):
+        room, host, guest = await room_with_two(listener, friend)
+        for bad in ("abc", 999999, True):
+            await say(guest, "hm", reply_to=bad)
+            error = await next_of(guest, "error")
+            assert error["code"] == "message_invalid"
+        await no_chat(host)
+        assert ("text", "hm") not in await stored()
+        for socket in (host, guest):
+            await socket.disconnect()
+
+    async def test_cannot_reply_to_a_message_from_another_room(self, listener, friend):
+        mine = await create_room(host=listener, name="Mine")
+        await join_room(room_id=mine.id, user=friend)
+        other = await create_room(host=friend, name="Other")
+        elsewhere = await post_message(room_id=other.id, user=friend, text="over here")
+        with pytest.raises(services.CannotReply):
+            await post_message(room_id=mine.id, user=friend, text="x", reply_to=elsewhere.id)
+
+    async def test_cannot_reply_to_a_system_message(self, listener, friend):
+        room = await create_room(host=listener, name="Friday Night")
+        await join_room(room_id=room.id, user=friend)
+        system = await sync_to_async(
+            lambda: ChatMessage.objects.filter(room=room, kind="system").first()
+        )()
+        with pytest.raises(services.CannotReply):
+            await post_message(room_id=room.id, user=friend, text="x", reply_to=system.id)
+
+    async def test_a_whisper_is_never_quoted_in_public(self, listener, friend, stranger):
+        room = await create_room(host=listener, name="Friday Night")
+        await join_room(room_id=room.id, user=friend)
+        await join_room(room_id=room.id, user=stranger)
+        secret = await post_whisper(room_id=room.id, user=listener, to=friend.id, text="psst")
+
+        # Not to the whole room, not to a third person, and not by someone who never saw it.
+        with pytest.raises(services.CannotReply):
+            await post_message(room_id=room.id, user=friend, text="x", reply_to=secret.id)
+        with pytest.raises(services.CannotReply):
+            await post_whisper(
+                room_id=room.id, user=friend, to=stranger.id, text="x", reply_to=secret.id
+            )
+        with pytest.raises(services.CannotReply):
+            await post_whisper(
+                room_id=room.id, user=stranger, to=friend.id, text="x", reply_to=secret.id
+            )
+
+        reply = await post_whisper(
+            room_id=room.id, user=friend, to=listener.id, text="what?", reply_to=secret.id
+        )
+        assert reply.reply_to_id == secret.id
+
+    async def test_a_whisper_can_answer_a_public_message(self, listener, friend):
+        room = await create_room(host=listener, name="Friday Night")
+        await join_room(room_id=room.id, user=friend)
+        public = await post_message(room_id=room.id, user=listener, text="who picked this?")
+        reply = await post_whisper(
+            room_id=room.id, user=friend, to=listener.id, text="me", reply_to=public.id
+        )
+        assert reply.reply_to_id == public.id
+
+    async def test_the_reply_stays_when_the_original_is_deleted(self, listener, friend):
+        room = await create_room(host=listener, name="Friday Night")
+        await join_room(room_id=room.id, user=friend)
+        original = await post_message(room_id=room.id, user=listener, text="hi")
+        reply = await post_message(room_id=room.id, user=friend, text="hey", reply_to=original.id)
+        await sync_to_async(original.delete)()
+        reply = await sync_to_async(ChatMessage.objects.get)(pk=reply.pk)
+        assert reply.reply_to_id is None and reply.text == "hey"

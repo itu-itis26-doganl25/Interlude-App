@@ -7,6 +7,8 @@ import {
   moveQueue,
   playlistToTracks,
   removeTrack,
+  shuffleQueue,
+  unshuffleQueue,
 } from '../../src/features/player/queue';
 
 import type { PlayerTrack } from '../../src/features/player/types';
@@ -147,5 +149,35 @@ describe('Playback queue', () => {
       second,
       first,
     ]);
+  });
+});
+
+describe('Shuffle', () => {
+  it('keeps the current song first and the others in a new order', () => {
+    const queue = createQueue([first, second, third], 1);
+    const playing = currentTrack(queue);
+    // random() = 0 always swaps with the first remaining song.
+    const shuffled = shuffleQueue(queue, () => 0);
+
+    expect(shuffled.index).toBe(0);
+    expect(currentTrack(shuffled)).toBe(playing);
+    expect(shuffled.tracks.map((track) => track.id)).toEqual([2, 3, 1]);
+  });
+
+  it('goes back to the original order, keeping the current song and later additions', () => {
+    const queue = createQueue([first, second, third], 0);
+    const shuffled = shuffleQueue(queue, () => 0);
+    const added = appendTracks(moveQueue(shuffled, 1), [{ ...first, id: 4, title: 'Added' }]);
+    const playing = currentTrack(added);
+
+    const restored = unshuffleQueue(added, queue.tracks);
+
+    expect(restored.tracks.map((track) => track.id)).toEqual([1, 2, 3, 4]);
+    expect(currentTrack(restored)).toBe(playing);
+  });
+
+  it('leaves a one-song queue alone', () => {
+    const queue = createQueue([first]);
+    expect(shuffleQueue(queue)).toBe(queue);
   });
 });

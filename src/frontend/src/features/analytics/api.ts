@@ -87,8 +87,9 @@ export interface ListenerStats {
 }
 
 export const analyticsApi = {
-  listenerStats: (range: RangeName) =>
-    api.get<ListenerStats>('/analytics/my-stats/', { query: { range } }),
+  /** `top` lists more top songs than the usual 5 (the profile's "On repeat" asks for 30). */
+  listenerStats: (range: RangeName, top?: number) =>
+    api.get<ListenerStats>('/analytics/my-stats/', { query: top ? { range, top } : { range } }),
   /**
    * Everything the dashboard shows for one range. The second call uses the dates the
    * first one answered with, so both cover the same days (server time zone) even when

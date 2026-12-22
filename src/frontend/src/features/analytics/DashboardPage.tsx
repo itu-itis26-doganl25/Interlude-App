@@ -21,7 +21,6 @@ export function DashboardPage() {
     <section className="page-container analytics-page" aria-labelledby="dashboard-title">
       <header className="analytics-header">
         <div>
-          <div className="page-eyebrow"><span className="eyebrow-line" />ARTIST SPACE</div>
           <h1 className="page-heading" id="dashboard-title">Musician dashboard</h1>
           <p className="page-lede">See how your music is heard. Figures are totals; listeners stay anonymous.</p>
         </div>

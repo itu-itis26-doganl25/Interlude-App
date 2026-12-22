@@ -74,7 +74,8 @@ export function RoomNowPlaying({ roomId, roomName, enabled, fallbackSong, host }
         <RoomSongArtwork song={song} fallback="music" />
       </span>
 
-      <h2 id="now-playing-title">Now playing</h2>
+      {/* The panel keeps its name for screen readers; on screen the song speaks for itself. */}
+      <h2 id="now-playing-title" className="sr-only">Now playing</h2>
 
       <p className="room-now-playing-title">
         {song ? <RoomSongLink song={song} /> : 'No track playing'}

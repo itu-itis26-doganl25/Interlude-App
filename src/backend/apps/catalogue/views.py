@@ -79,6 +79,8 @@ class SongViewSet(OwnedMediaViewSet):
     search_rank_field = "title"
     # play_count: most played first with ?ordering=-play_count ("Most popular").
     ordering_fields = ["created_at", "title", "play_count"]
+    # ?ordering=shuffle&seed=N: the catalogue in a random order (StableOrderingFilter).
+    allow_shuffle = True
 
     def get_queryset(self):
         user = self.request.user

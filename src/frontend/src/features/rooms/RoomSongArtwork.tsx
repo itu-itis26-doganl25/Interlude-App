@@ -3,6 +3,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { catalogueApi } from '../catalogue/api';
 import type { RoomSong } from './api';
 import './roomSongArtwork.css';
+import { coverPlaceholderClass } from './gradientCut';
 
 // Share concurrent lookups between the room panel and player bar.
 const pendingArtwork = new Map<number, Promise<string | null>>();
@@ -65,6 +66,6 @@ export function RoomSongArtwork({
       onError={() => setFailedSrc(src)}
     />
   ) : (
-    <Icon name={fallback} />
+    <span className={`room-song-artwork-empty ${coverPlaceholderClass(songId)}`}><Icon name={fallback} /></span>
   );
 }

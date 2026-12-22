@@ -10,6 +10,7 @@ import { PlaylistCover } from '../playlists/PlaylistDialogs';
 import '../playlists/playlists.css';
 import { LIBRARY_PAGE_SIZE, libraryApi } from './api';
 import type { LibraryOverview, SavedAlbum, SavedPlaylist } from './api';
+import { coverPlaceholderClass } from '../rooms/gradientCut';
 
 type Entry =
   | { kind: 'liked'; key: string; count: number }
@@ -92,11 +93,12 @@ function visibility(playlist: Playlist) {
 }
 
 /** Album cover, or the disc icon when there is none or it fails to load. */
-function AlbumArt({ src }: { src: string | null }) {
+function AlbumArt({ src, id }: { src: string | null; id: number }) {
   const [failed, setFailed] = useState(false);
+  const show = src && !failed;
   return (
-    <span className="playlist-art" aria-hidden="true">
-      {src && !failed
+    <span className={`playlist-art${show ? '' : ` ${coverPlaceholderClass(id)}`}`} aria-hidden="true">
+      {show
         ? <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
         : <Icon name="disc" />}
     </span>
@@ -118,7 +120,7 @@ function Card({ entry }: { entry: Entry }) {
     const { album } = entry;
     return (
       <Link className="playlist-card" to={links.album(String(album.id))}>
-        <AlbumArt src={album.cover} />
+        <AlbumArt src={album.cover} id={album.id} />
         <h3>{album.title}</h3>
         <p>Album · {album.artist.username}</p>
         <span className="playlist-visibility">{songs(album.song_count)}</span>

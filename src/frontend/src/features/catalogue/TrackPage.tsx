@@ -49,7 +49,6 @@ class NotFound extends Error {}
 function TrackNotFound() {
   return (
     <section className="page-container cat-page" aria-label="Track not found">
-      <div className="page-eyebrow"><span className="eyebrow-line" />SONG</div>
       <h1 className="page-heading">Track not found</h1>
       <p className="page-lede">This song doesn't exist, was removed, or hasn't been published yet.</p>
       <Link className="text-link" to={paths.catalogue}>Browse the catalogue</Link>
@@ -63,9 +62,8 @@ function Track({ song }: { song: Song }) {
   return (
     <section className="page-container cat-page" aria-label={song.title}>
       <div className="cat-hero">
-        <Cover src={song.cover} alt={`Cover of ${song.title}`} size="xl" />
+        <Cover src={song.cover} seed={song.id} alt={`Cover of ${song.title}`} size="xl" />
         <div className="cat-hero-main">
-          <div className="page-eyebrow"><span className="eyebrow-line" />SONG</div>
           {!song.is_published && (
             <span className="cat-draft-tag">Draft · only you can see this</span>
           )}

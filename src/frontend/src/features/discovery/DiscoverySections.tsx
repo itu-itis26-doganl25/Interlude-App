@@ -1,14 +1,26 @@
-// Homepage discovery sections (WBS-7.5): live rooms, trending, new releases, recently played.
+// Homepage discovery sections (WBS-7.5): live rooms, new songs from the artists you follow,
+// trending, new releases (albums as a two-row carousel, songs as a list), recently played.
+// "On repeat" lives on your own profile (features/profiles/OnRepeat).
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
+import { useSession } from '../../auth/SessionContext';
 import { Icon } from '../../components/Icon';
+import type { IconName } from '../../components/Icon';
+import { catalogueApi } from '../catalogue/api';
+import { formatDuration } from '../catalogue/format';
+import { usePlayer } from '../player/PlayerContext';
+import type { PlayerTrack } from '../player/types';
+import { getFollowing } from '../profiles/followApi';
 import { Cover } from '../catalogue/shared';
 import '../catalogue/catalogue.css';
 import { discoveryApi } from './api';
 import type { BrowseFeed, DiscoveryAlbum, DiscoverySong } from './api';
 import type { Room } from '../rooms/api';
+import { RoomTiles } from '../rooms/RoomTile';
+import { gradientFor } from '../rooms/gradientCut';
 import './discovery.css';
 
 type LoadState<T> =
@@ -61,61 +73,139 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
-function SongList({
-  songs,
-  labelId,
-  ranked = false,
-}: {
-  songs: DiscoverySong[];
-  labelId: string;
-  ranked?: boolean;
+function SectionHeading({ id, title, children }: {
+  id: string; title: string; children?: ReactNode;
+}) {
+  return (
+    <div className="section-heading">
+      <div>
+        <h2 id={id}>{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+
+function DiscoveryCover({ src, id, icon = 'music' }: { src: string | null; id: number; icon?: IconName }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const show = src && src !== failed;
+  return (
+    <span className={`disc-cover${show ? '' : ` disc-cover-empty ${gradientFor(id)}`}`}>
+      {show
+        ? <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
+        : <Icon name={icon} aria-hidden="true" />}
+    </span>
+  );
+}
+
+function toTrack(song: DiscoverySong): PlayerTrack {
+  return {
+    id: song.id,
+    title: song.title,
+    artist: song.artist,
+    duration_seconds: song.duration_seconds,
+    cover: song.cover,
+  };
+}
+
+/** A song as a cover card. Play starts the whole row from this song. */
+function SongCard({ song, songs, index, rank }: {
+  song: DiscoverySong; songs: DiscoverySong[]; index: number; rank?: number;
+}) {
+  const player = usePlayer();
+  return (
+    <li className="disc-card">
+      <div className="disc-card-art">
+        <DiscoveryCover src={song.cover} id={song.id} />
+        {rank !== undefined && <span className="disc-rank">{rank}</span>}
+        <button
+          type="button"
+          className="round-button round-button-play disc-card-play"
+          aria-label={`Play ${song.title}`}
+          onClick={() => player.playTracks(songs.map(toTrack), index)}
+        >
+          <Icon name="play" className="icon-filled" />
+        </button>
+      </div>
+      <Link className="disc-card-title discovery-link" to={links.track(String(song.id))}>
+        {song.title}
+      </Link>
+      <span className="discovery-artist">{song.artist.username}</span>
+    </li>
+  );
+}
+
+function SongCards({ songs, labelId, ranked = false, layout = 'grid' }: {
+  songs: DiscoverySong[]; labelId: string; ranked?: boolean; layout?: 'grid' | 'row';
 }) {
   const items = songs.map((song, index) => (
-    <li className="discovery-row" key={song.id}>
-      {ranked && <span className="discovery-rank">{index + 1}</span>}
-      <Cover src={song.cover} size="sm" />
-      <div className="discovery-row-text">
-        <Link className="discovery-link" to={links.track(String(song.id))}>
-          {song.title}
-        </Link>
-        <span className="discovery-artist">{song.artist.username}</span>
-      </div>
-    </li>
+    <SongCard key={song.id} song={song} songs={songs} index={index} rank={ranked ? index + 1 : undefined} />
   ));
+  const className = layout === 'grid' ? 'disc-grid' : 'disc-carousel-track';
+  return ranked
+    ? <ol className={className} aria-labelledby={labelId}>{items}</ol>
+    : <ul className={className} aria-labelledby={labelId}>{items}</ul>;
+}
 
-  return ranked ? (
-    <ol className="discovery-list" aria-labelledby={labelId}>{items}</ol>
-  ) : (
-    <ul className="discovery-list" aria-labelledby={labelId}>{items}</ul>
+/**
+ * Horizontal scroller with snap points. The arrows sit on its edges, over the covers,
+ * for people without a trackpad; each one fades out when there is nothing more that way.
+ */
+function Carousel({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const update = useCallback(() => {
+    const node = ref.current;
+    if (!node) return;
+    setEnds({
+      start: node.scrollLeft <= 4,
+      end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 4,
+    });
+  }, []);
+  useEffect(() => {
+    update();
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [update]);
+  const scroll = (direction: -1 | 1) => {
+    const node = ref.current;
+    if (!node) return;
+    node.scrollBy({ left: direction * node.clientWidth * 0.8, behavior: 'smooth' });
+  };
+  return (
+    <div className="disc-carousel">
+      <div className="disc-carousel-viewport" ref={ref} onScroll={update}>{children}</div>
+      <button
+        type="button"
+        className="round-button disc-carousel-arrow disc-carousel-back"
+        data-hidden={ends.start || undefined}
+        aria-label={`Scroll ${label} back`}
+        onClick={() => scroll(-1)}
+      >
+        <Icon name="arrow" className="icon-flip" />
+      </button>
+      <button
+        type="button"
+        className="round-button disc-carousel-arrow disc-carousel-forward"
+        data-hidden={ends.end || undefined}
+        aria-label={`Scroll ${label} forward`}
+        onClick={() => scroll(1)}
+      >
+        <Icon name="arrow" />
+      </button>
+    </div>
   );
 }
 
 function LiveRooms({ rooms }: { rooms: Room[] }) {
   return (
     <section aria-labelledby="discovery-rooms-title">
-      <div className="section-heading">
-        <div>
-          <span className="section-overline">LISTEN TOGETHER</span>
-          <h2 id="discovery-rooms-title">Live rooms</h2>
-        </div>
-      </div>
-      <div className="feature-grid">
-        {rooms.map((room) => (
-          <article className="feature-tile" key={room.id}>
-            <span className="feature-icon feature-icon-peach">
-              <Icon name="rooms" />
-            </span>
-            <strong>{room.name}</strong>
-            <p>Hosted by {room.host.username}</p>
-            <p>{room.participant_count}/{room.capacity} participants</p>
-            <p>{room.current_song ? `Now playing: ${room.current_song.title}` : 'No track playing'}</p>
-            <Link className="feature-action" to={links.room(String(room.id))}>
-              View room
-              <Icon name="arrow" width="16" height="16" />
-            </Link>
-          </article>
-        ))}
-      </div>
+      <SectionHeading id="discovery-rooms-title" title="Live rooms" />
+      <RoomTiles rooms={rooms} />
     </section>
   );
 }
@@ -123,57 +213,91 @@ function LiveRooms({ rooms }: { rooms: Room[] }) {
 function Trending({ songs }: { songs: DiscoverySong[] }) {
   return (
     <section aria-labelledby="discovery-trending-title">
-      <div className="section-heading">
-        <div>
-          <span className="section-overline">THIS WEEK</span>
-          <h2 id="discovery-trending-title">Trending this week</h2>
-        </div>
-      </div>
-      <SongList songs={songs} labelId="discovery-trending-title" ranked />
+      <SectionHeading id="discovery-trending-title" title="Trending this week" />
+      <Carousel label="trending">
+        <SongCards songs={songs} labelId="discovery-trending-title" ranked layout="row" />
+      </Carousel>
     </section>
   );
 }
 
+/** New albums fill two carousel rows only past this many. */
+const TWO_ROW_MIN = 6;
+
 function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
   return (
-    <div className="feature-grid">
+    // Two rows once there are enough albums to fill them; a single row otherwise.
+    <ul className={`disc-carousel-track${albums.length > TWO_ROW_MIN ? ' disc-carousel-grid' : ''}`}
+      aria-labelledby="discovery-new-albums-title">
       {albums.map((album) => (
-        <article className="feature-tile" key={album.id}>
-          <div className="discovery-album-cover">
-            <Cover src={album.cover} icon="disc" size="lg" />
-          </div>
-          <strong>
-            <Link className="discovery-link" to={links.album(String(album.id))}>
+        <li className="disc-card" key={album.id}>
+          <article className="disc-card-body">
+            <div className="disc-card-art">
+              <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+            </div>
+            <Link className="disc-card-title discovery-link" to={links.album(String(album.id))}>
               {album.title}
             </Link>
-          </strong>
-          <p>{album.artist.username}</p>
-          <p>{`${album.song_count} ${album.song_count === 1 ? 'song' : 'songs'}`}</p>
-        </article>
+            <span className="discovery-artist">{album.artist.username}</span>
+            <span className="disc-card-meta">{`${album.song_count} ${album.song_count === 1 ? 'song' : 'songs'}`}</span>
+          </article>
+        </li>
       ))}
-    </div>
+    </ul>
+  );
+}
+
+/** Songs as a list (two columns when there is room). Play starts the list from this song. */
+export function SongList({ songs, labelId, ranked = false }: {
+  songs: DiscoverySong[]; labelId: string; ranked?: boolean;
+}) {
+  const player = usePlayer();
+  return (
+    <ol className={`disc-song-list${ranked ? ' disc-song-list-ranked' : ''}`} aria-labelledby={labelId}>
+      {songs.map((song, index) => (
+        <li className="disc-song-row" key={song.id}>
+          {ranked && <span className="disc-song-rank" aria-hidden="true">{index + 1}</span>}
+          <button
+            type="button"
+            className="disc-song-art"
+            aria-label={`Play ${song.title}`}
+            onClick={() => player.playTracks(songs.map(toTrack), index)}
+          >
+            <DiscoveryCover src={song.cover} id={song.id} />
+            <span className="disc-song-play" aria-hidden="true"><Icon name="play" className="icon-filled" /></span>
+          </button>
+          <span className="disc-song-text">
+            <Link className="disc-song-title discovery-link" to={links.track(String(song.id))}>{song.title}</Link>
+            <span className="discovery-artist">{song.artist.username}</span>
+          </span>
+          {song.album_title && song.album !== null && (
+            <Link className="disc-song-album discovery-link" to={links.album(String(song.album))}>{song.album_title}</Link>
+          )}
+          {song.duration_seconds !== null && (
+            <span className="disc-song-time">{formatDuration(song.duration_seconds)}</span>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 
 function NewReleases({ songs, albums }: { songs: DiscoverySong[]; albums: DiscoveryAlbum[] }) {
   return (
     <section aria-labelledby="discovery-new-title">
-      <div className="section-heading">
-        <div>
-          <span className="section-overline">FRESH</span>
-          <h2 id="discovery-new-title">New releases</h2>
-        </div>
-      </div>
+      <SectionHeading id="discovery-new-title" title="New releases" />
+      {albums.length > 0 && (
+        <>
+          <h3 className="discovery-subheading" id="discovery-new-albums-title">New albums</h3>
+          <Carousel label="new albums">
+            <AlbumCards albums={albums} />
+          </Carousel>
+        </>
+      )}
       {songs.length > 0 && (
         <>
           <h3 className="discovery-subheading" id="discovery-new-songs-title">New songs</h3>
           <SongList songs={songs} labelId="discovery-new-songs-title" />
-        </>
-      )}
-      {albums.length > 0 && (
-        <>
-          <h3 className="discovery-subheading" id="discovery-new-albums-title">New albums</h3>
-          <AlbumCards albums={albums} />
         </>
       )}
     </section>
@@ -189,7 +313,7 @@ function isEmpty(feed: BrowseFeed) {
   );
 }
 
-function BrowseBlock() {
+function BrowseBlock({ afterRooms }: { afterRooms?: ReactNode }) {
   const { state, retry } = useLoad(discoveryApi.browse, 'Unable to load discovery.');
 
   if (state.status === 'loading') {
@@ -211,6 +335,7 @@ function BrowseBlock() {
   return (
     <>
       {feed.rooms.length > 0 && <LiveRooms rooms={feed.rooms} />}
+      {afterRooms}
       {feed.trending.length > 0 && <Trending songs={feed.trending} />}
       {(feed.new_songs.length > 0 || feed.new_albums.length > 0) && (
         <NewReleases songs={feed.new_songs} albums={feed.new_albums} />
@@ -230,25 +355,59 @@ function RecentlyPlayedBlock() {
 
   return (
     <section aria-labelledby="discovery-recent-title">
-      <div className="section-heading">
-        <div>
-          <span className="section-overline">YOUR LISTENING</span>
-          <h2 id="discovery-recent-title">Recently played</h2>
-        </div>
-      </div>
+      <SectionHeading id="discovery-recent-title" title="Recently played" />
       {state.status === 'error' ? (
         <LoadError message={state.message} onRetry={retry} />
       ) : (
-        <SongList songs={state.data} labelId="discovery-recent-title" />
+        <Carousel label="recently played">
+          <SongCards songs={state.data} labelId="discovery-recent-title" layout="row" />
+        </Carousel>
       )}
     </section>
   );
 }
 
+/** Newest songs of up to 8 musicians you follow, 4 each, newest first. */
+async function loadFollowedReleases(userId: string): Promise<DiscoverySong[]> {
+  const following = await getFollowing(userId);
+  const musicians = following.results.filter((person) => person.role === 'musician').slice(0, 8);
+  const pages = await Promise.all(musicians.map((artist) =>
+    catalogueApi.songs({ artist: artist.id, ordering: '-created_at', pageSize: 4 })
+      .catch(() => ({ results: [] }))));
+  return pages
+    .flatMap((page) => page.results)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 12)
+    .map((song) => ({
+      id: song.id, title: song.title, artist: song.artist, album: song.album,
+      album_title: song.album_title, genre: song.genres[0] ?? '', cover: song.cover,
+      duration_seconds: song.duration_seconds,
+    }));
+}
+
+function FollowedReleasesBlock({ userId }: { userId: string }) {
+  const load = useCallback(() => loadFollowedReleases(userId), [userId]);
+  const { state } = useLoad(load, '');
+  if (state.status !== 'ready' || state.data.length === 0) return null;
+  return (
+    <section aria-labelledby="discovery-followed-title">
+      <SectionHeading id="discovery-followed-title" title="From your artists" />
+      <Carousel label="releases from artists you follow">
+        <SongCards songs={state.data} labelId="discovery-followed-title" layout="row" />
+      </Carousel>
+    </section>
+  );
+}
+
 export function DiscoverySections() {
+  const { session } = useSession();
+  const userId = session.status === 'authenticated' && session.userId !== 'preview-only'
+    ? session.userId
+    : null;
+
   return (
     <>
-      <BrowseBlock />
+      <BrowseBlock afterRooms={userId && <FollowedReleasesBlock userId={userId} />} />
       <RecentlyPlayedBlock />
     </>
   );

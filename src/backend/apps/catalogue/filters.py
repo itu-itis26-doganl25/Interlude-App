@@ -7,7 +7,8 @@ Examples:
     /api/catalogue/songs/?artist=3&album=7
     /api/catalogue/albums/?search=live&ordering=-release_date
 """
-from django.db.models import Case, Exists, IntegerField, OuterRef, Value, When
+from django.db.models import BigIntegerField, Case, Exists, F, IntegerField, OuterRef, Value, When
+from django.db.models.functions import Cast, Mod
 from django_filters import rest_framework as filters
 from rest_framework.filters import OrderingFilter
 from rest_framework.settings import api_settings
@@ -56,6 +57,32 @@ def search_rank(field: str, query: str) -> Case:
     )
 
 
+SHUFFLE = "shuffle"
+# The order is (id × m) mod p with p prime and m picked from the seed: each seed
+# gives another order, and the same seed always gives the same one.
+_SHUFFLE_MODULUS = 2147483647  # prime
+
+
+def shuffled(queryset, seed):
+    """
+    ?ordering=shuffle&seed=N: a random-looking order that stays the same for the
+    same seed, so later pages neither repeat nor skip songs. A new seed reshuffles.
+    """
+    try:
+        seed_value = int(seed)
+    except (TypeError, ValueError):
+        seed_value = 0
+    multiplier = (seed_value * 2654435761 + 1013904223) % _SHUFFLE_MODULUS or 1
+    big = BigIntegerField()
+    # 64-bit maths: on PostgreSQL id × multiplier would overflow a plain integer.
+    key = Mod(
+        Cast(F("id"), big) * Value(multiplier, output_field=big),
+        Value(_SHUFFLE_MODULUS, output_field=big),
+        output_field=big,
+    )
+    return queryset.annotate(shuffle_key=key).order_by("shuffle_key", "id")
+
+
 class StableOrderingFilter(OrderingFilter):
     """
     Adds the id as a tie-breaker, so items with the same title or date keep a
@@ -67,6 +94,9 @@ class StableOrderingFilter(OrderingFilter):
     """
 
     def filter_queryset(self, request, queryset, view):
+        wants_shuffle = request.query_params.get(self.ordering_param) == SHUFFLE
+        if wants_shuffle and getattr(view, "allow_shuffle", False):
+            return shuffled(queryset, request.query_params.get("seed"))
         ordering = self.get_ordering(request, queryset, view)
         field = getattr(view, "search_rank_field", None)
         query = request.query_params.get(api_settings.SEARCH_PARAM, "").strip()

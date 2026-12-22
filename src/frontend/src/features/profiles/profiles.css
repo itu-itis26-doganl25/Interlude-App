@@ -49,18 +49,18 @@
 .profile-edit-section h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
 
 .profile-edit-form .auth-field label {
-  color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-dim); font-size: 13px; font-weight: 500; letter-spacing: 0;
 }
 .profile-edit-form .auth-field input,
 .profile-edit-form textarea,
 .profile-edit-link input {
-  min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px;
-  border: 1px solid rgba(226, 212, 255, .12); background: #1a1828; color: #eee9fb; font: inherit; font-size: 13px;
+  min-width: 0; height: 42px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--glass-border); background: var(--ink-2); color: var(--text); font: inherit; font-size: 13px;
 }
 .profile-edit-form textarea { height: auto; padding: 10px 12px; line-height: 1.6; resize: vertical; }
 .profile-edit-form .auth-field input:focus,
 .profile-edit-form textarea:focus,
-.profile-edit-link input:focus { border-color: #9b87d8; outline: none; }
+.profile-edit-link input:focus { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); outline: none; }
 .profile-edit-form [aria-invalid='true'] { border-color: #f2afbe; }
 .profile-edit-count { align-self: flex-end; color: var(--muted); font-size: 11px; }
 
@@ -84,3 +84,9 @@
 @media (max-width: 640px) {
   .profile-edit-link { grid-template-columns: 1fr; }
 }
+/* Role tag above the name (Listener / Musician / Admin). */
+.profile-role { display: inline-block; margin-bottom: 10px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .18em; }
+
+/* Section heading with a link on the right (On repeat → Your stats). */
+.profile-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.profile-section-note { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }

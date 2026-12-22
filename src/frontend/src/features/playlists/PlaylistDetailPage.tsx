@@ -180,7 +180,6 @@ function PlaylistDetails({ id }: { id: number }) {
       <header className="playlist-header playlist-header-with-cover">
         <PlaylistCover src={playlist.cover_url} className="playlist-header-cover" />
         <div className="playlist-header-text">
-        <span className="playlist-eyebrow">YOUR LIBRARY</span>
         <h1>{playlist.name}</h1>
         {playlist.description && (
           <p className="playlist-description">{playlist.description}</p>
@@ -315,7 +314,8 @@ function PlaylistDetails({ id }: { id: number }) {
         />
       )}
 
-      {playableTracks.length === 0 && (
+      {/* Only when it has songs but none can play; an empty playlist says so below. */}
+      {playableTracks.length === 0 && orderedItems.length > 0 && (
         <p>No playable songs in this playlist.</p>
       )}
 

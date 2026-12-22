@@ -68,6 +68,7 @@ class RoomSerializer(serializers.ModelSerializer):
     participant_count = serializers.IntegerField(read_only=True)
     capacity = serializers.SerializerMethodField()
     invite_token = serializers.SerializerMethodField()
+    now_playing = serializers.SerializerMethodField()
     description = serializers.CharField(
         max_length=200, required=False, allow_blank=True, allow_null=True, default="",
     )
@@ -76,12 +77,35 @@ class RoomSerializer(serializers.ModelSerializer):
         model = Room
         fields = [
             "id", "name", "description", "host", "participant_count", "capacity", "current_song",
-            "is_private", "auto_approve", "invite_token", "created_at",
+            "now_playing", "is_private", "auto_approve", "invite_token", "created_at",
         ]
         read_only_fields = ["created_at"]
 
     def get_capacity(self, room) -> int:
         return settings.ROOM_CAPACITY
+
+    def get_now_playing(self, room) -> dict | None:
+        """
+        What the room plays, for room cards: cover (the song's, else its album's),
+        artist, length, where it is now and whether it plays. None without a song.
+        """
+        song = room.current_song
+        if song is None:
+            return None
+        from .playback import resume_position  # playback imports this module
+
+        cover = song.cover or (song.album.cover if song.album_id else None)
+        request = self.context.get("request")
+        cover_url = None
+        if cover:
+            cover_url = request.build_absolute_uri(cover.url) if request else cover.url
+        return {
+            "cover": cover_url,
+            "artist": song.artist.username,
+            "duration_seconds": song.duration_seconds,
+            "position_seconds": round(resume_position(room), 1),
+            "is_playing": room.is_playing,
+        }
 
     def get_invite_token(self, room) -> str | None:
         user = self.context.get("user")
@@ -136,6 +160,18 @@ def playback_state(song, playing: bool) -> dict:
     return {"song": PlaybackSongSerializer(song).data if song else None, "playing": playing}
 
 
+class ChatReplySerializer(serializers.ModelSerializer):
+    """The message a reply answers, shown above the reply: who wrote it and its text."""
+
+    author = RoomUserSerializer(read_only=True, allow_null=True)
+    song = RoomSongSerializer(read_only=True, allow_null=True)  # song requests
+
+    class Meta:
+        model = ChatMessage
+        fields = ["id", "kind", "author", "text", "song"]
+        read_only_fields = fields
+
+
 class ChatMessageSerializer(serializers.ModelSerializer):
     """A chat message as clients see it (WBS-10.2)."""
 
@@ -143,11 +179,13 @@ class ChatMessageSerializer(serializers.ModelSerializer):
     song = RoomSongSerializer(read_only=True, allow_null=True)
     request_status = serializers.SerializerMethodField()
     recipient = RoomUserSerializer(read_only=True, allow_null=True)  # whispers only (WBS-10.5)
+    reply_to = ChatReplySerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = ChatMessage
         fields = [
-            "id", "kind", "author", "recipient", "text", "song", "request_status", "created_at",
+            "id", "kind", "author", "recipient", "text", "song", "request_status",
+            "reply_to", "created_at",
         ]
         read_only_fields = fields
 

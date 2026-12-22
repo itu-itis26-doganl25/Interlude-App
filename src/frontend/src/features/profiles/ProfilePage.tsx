@@ -14,6 +14,7 @@ import type { AlbumCard, ListenerProfile, MusicianProfile, Profile, SongCard } f
 import { Avatar } from './Avatar';
 import { FollowButton } from './FollowButton';
 import { PersonRow } from './PersonRow';
+import { OnRepeat } from './OnRepeat';
 
 type LoadState =
   | { status: 'loading' }
@@ -88,7 +89,6 @@ function ProfileView({ id, saved }: { id: string | undefined; saved: boolean }) 
   if (state.status === 'not-found') {
     return (
       <section className="page-container cat-page">
-        <div className="page-eyebrow"><span className="eyebrow-line" />PROFILE</div>
         <h1 className="page-heading">Profile not found</h1>
         <p className="page-lede">This account does not exist or is no longer active.</p>
         <Link className="text-link" to={paths.home}>Back to home</Link>
@@ -112,6 +112,7 @@ function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean })
       <ProfileHeader profile={profile} followers={followers} following={following}
         onFollowChange={(isFollowing, count) =>
           setFollowers((current) => count ?? current + (isFollowing ? 1 : -1))} />
+      {profile.is_me && <OnRepeat />}
       {isMusicianProfile(profile)
         ? <MusicianSections profile={profile} />
         : (
@@ -144,7 +145,7 @@ function ProfileHeader({ profile, followers, following, onFollowChange }: {
     <header className="cat-hero profile-hero">
       <Avatar person={user} size="xl" />
       <div className="cat-hero-main">
-        <div className="page-eyebrow"><span className="eyebrow-line" />{ROLE_LABELS[user.role]}</div>
+        <span className="profile-role">{ROLE_LABELS[user.role]}</span>
         <h1 id="profile-name" className="page-heading cat-hero-title">
           {user.display_name || user.username}
         </h1>
@@ -253,7 +254,7 @@ function AlbumGrid({ albums }: { albums: AlbumCard[] }) {
     <div className="cat-album-grid">
       {albums.map((album) => (
         <article key={album.id} className="cat-album-card">
-          <Cover src={album.cover} icon="disc" size="lg" />
+          <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
           <Link className="cat-album-title" to={links.album(String(album.id))}>{album.title}</Link>
           {album.release_date && <span className="cat-muted">{releaseYear(album.release_date)}</span>}
         </article>

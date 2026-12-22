@@ -56,7 +56,6 @@ export function SearchPage() {
 
   return (
     <section className="page-container cat-page" aria-label="Search">
-      <div className="page-eyebrow"><span className="eyebrow-line" />DISCOVER</div>
       {/* The top bar holds the search box; this heading is for screen readers. */}
       <h1 className="cat-visually-hidden">Search music</h1>
 

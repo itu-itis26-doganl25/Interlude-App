@@ -20,6 +20,10 @@ import type {
   RoomDetail,
 } from '../../src/features/rooms/api';
 
+// These flows click through the whole room page; with the glass stylesheets loaded
+// (css: true) jsdom needs more than the default 5 s on a slow machine.
+vi.setConfig({ testTimeout: 20_000 });
+
 vi.mock('../../src/features/rooms/songRequestSearch', () => ({
   searchRequestSongs: vi.fn().mockResolvedValue([
     { id: 10, title: 'Test Song' },

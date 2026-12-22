@@ -22,6 +22,8 @@ export interface PlayerContextValue {
   error: string;
   /** off, repeat the queue (all) or repeat the current song (one). */
   repeat: RepeatMode;
+  /** The queue plays in a random order after the current song. */
+  shuffle: boolean;
 
   playTracks: (
     tracks: readonly PlayerTrack[],
@@ -39,6 +41,7 @@ export interface PlayerContextValue {
   setVolume: (volume: number) => void;
   toggleMute: () => void;
   setRepeat: (mode: RepeatMode) => void;
+  setShuffle: (on: boolean) => void;
   retry: () => void;
 }
 

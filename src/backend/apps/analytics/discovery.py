@@ -131,7 +131,7 @@ def live_public_rooms(limit: int = BROWSE_ROOMS_LIMIT) -> list[Room]:
     """
     return list(
         Room.objects.filter(is_active=True, is_private=False)
-        .select_related("host", "current_song")
+        .select_related("host", "current_song__artist", "current_song__album")
         .annotate(participant_count=Count("participants"))
         .order_by("-created_at", "-id")[:limit]
     )
