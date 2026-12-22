@@ -106,7 +106,14 @@ class PlaylistViewSet(viewsets.ModelViewSet):
         )
         return Response(serializer.data)
 
-    @extend_schema(request=AddSongSerializer, responses={201: PlaylistItemSerializer})
+    @extend_schema(
+        summary="Add a song",
+        description=(
+            "Appends the song. 409 `song_already_in_playlist` when it is already there."
+        ),
+        request=AddSongSerializer,
+        responses={201: PlaylistItemSerializer, 409: None},
+    )
     @action(detail=True, methods=["post"], url_path="items")
     def add_song(self, request: Request, pk=None) -> Response:
         playlist = self.get_object()

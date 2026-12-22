@@ -11,8 +11,7 @@ const RESULT_COUNT = 8;
 const TYPING_DELAY_MS = 300;
 
 /**
- * Songs already in the playlist show as "Added" (a song can only be added
- * again from elsewhere, so duplicates are not made by accident).
+ * Songs already in the playlist show as "Added"; the server refuses to add one twice.
  */
 export function AddSongsDialog({ playlistId, songIdsInPlaylist, onAdded, onClose }: {
   playlistId: number;
@@ -103,7 +102,7 @@ export function AddSongsDialog({ playlistId, songIdsInPlaylist, onAdded, onClose
             return (
               <li className="playlist-track" key={song.id}>
                 <div className="playlist-track-info">
-                  <strong>{song.title}</strong>
+                  <strong title={song.title}>{song.title}</strong>
                   <span>{song.artist.username}</span>
                 </div>
                 <span>{formatDuration(song.duration_seconds)}</span>

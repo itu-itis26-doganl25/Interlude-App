@@ -8,14 +8,16 @@ import { playlistApi, playlistErrorMessage } from '../playlists/api';
 import type { Playlist } from '../playlists/api';
 import { PlaylistCover } from '../playlists/PlaylistDialogs';
 import '../playlists/playlists.css';
+import { ALL_ABOUT_CREATOR, allAboutTitle } from '../profiles/allAbout';
 import { LIBRARY_PAGE_SIZE, libraryApi } from './api';
-import type { LibraryOverview, SavedAlbum, SavedPlaylist } from './api';
+import type { LibraryOverview, SavedAlbum, SavedArtistPlaylist, SavedPlaylist } from './api';
 import { coverPlaceholderClass } from '../rooms/gradientCut';
 
 type Entry =
   | { kind: 'liked'; key: string; count: number }
   | { kind: 'own'; key: string; playlist: Playlist }
   | { kind: 'saved-playlist'; key: string; savedAt: string; playlist: SavedPlaylist }
+  | { kind: 'all-about'; key: string; savedAt: string; playlist: SavedArtistPlaylist }
   | { kind: 'album'; key: string; savedAt: string; album: SavedAlbum };
 
 /**
@@ -33,6 +35,9 @@ function libraryEntries(overview: LibraryOverview): Entry[] {
     })),
     ...overview.saved_playlists.results.map((playlist) => ({
       kind: 'saved-playlist' as const, key: `saved-${playlist.id}`, savedAt: playlist.saved_at, playlist,
+    })),
+    ...overview.saved_artist_playlists.results.map((playlist) => ({
+      kind: 'all-about' as const, key: `all-about-${playlist.id}`, savedAt: playlist.saved_at, playlist,
     })),
   ];
   saved.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
@@ -53,19 +58,19 @@ function matches(entry: Entry, filter: Filter): boolean {
   switch (filter) {
     case 'playlists': return entry.kind !== 'album';
     case 'albums': return entry.kind === 'album';
-    case 'saved': return entry.kind === 'album' || entry.kind === 'saved-playlist';
+    case 'saved': return 'savedAt' in entry;
     default: return true;
   }
 }
 
-type SectionKey = 'playlists' | 'saved_albums' | 'saved_playlists';
+type SectionKey = 'playlists' | 'saved_albums' | 'saved_playlists' | 'saved_artist_playlists';
 
 /** The overview sections each filter shows (what "Show more" loads more of). */
 const SECTIONS: Record<Filter, SectionKey[]> = {
-  all: ['playlists', 'saved_albums', 'saved_playlists'],
-  playlists: ['playlists', 'saved_playlists'],
+  all: ['playlists', 'saved_albums', 'saved_playlists', 'saved_artist_playlists'],
+  playlists: ['playlists', 'saved_playlists', 'saved_artist_playlists'],
   albums: ['saved_albums'],
-  saved: ['saved_albums', 'saved_playlists'],
+  saved: ['saved_albums', 'saved_playlists', 'saved_artist_playlists'],
 };
 
 const hasMore = (overview: LibraryOverview, key: SectionKey) =>
@@ -127,10 +132,21 @@ function Card({ entry }: { entry: Entry }) {
       </Link>
     );
   }
+  if (entry.kind === 'all-about') {
+    const { playlist } = entry;
+    return (
+      <Link className="playlist-card" to={links.musicianSongs(String(playlist.id))}>
+        <PlaylistCover src={playlist.artist.avatar_url} seed={playlist.id} />
+        <h3>{allAboutTitle(playlist.artist)}</h3>
+        <p>Playlist · by {ALL_ABOUT_CREATOR}</p>
+        <span className="playlist-visibility">{songs(playlist.song_count)}</span>
+      </Link>
+    );
+  }
   const { playlist } = entry;
   return (
     <Link className="playlist-card" to={links.playlist(String(playlist.id))}>
-      <PlaylistCover src={playlist.cover_url} />
+      <PlaylistCover src={playlist.cover_url} seed={playlist.id} />
       <h3>{playlist.name}</h3>
       <p>
         {entry.kind === 'own'
@@ -188,16 +204,20 @@ export function LibraryGrid() {
     setLoadingMore(true);
     setMoreError('');
     try {
-      const [own, albums, saved] = await Promise.all([
+      const [own, albums, saved, allAbout] = await Promise.all([
         wanted.includes('playlists') ? playlistApi.list(nextPage('playlists'), LIBRARY_PAGE_SIZE) : null,
         wanted.includes('saved_albums') ? libraryApi.savedAlbums(nextPage('saved_albums')) : null,
         wanted.includes('saved_playlists') ? libraryApi.savedPlaylists(nextPage('saved_playlists')) : null,
+        wanted.includes('saved_artist_playlists')
+          ? libraryApi.savedArtistPlaylists(nextPage('saved_artist_playlists')) : null,
       ]);
       setOverview((current) => current && {
         ...current,
         playlists: own ? extend(current.playlists, own) : current.playlists,
         saved_albums: albums ? extend(current.saved_albums, albums) : current.saved_albums,
         saved_playlists: saved ? extend(current.saved_playlists, saved) : current.saved_playlists,
+        saved_artist_playlists: allAbout
+          ? extend(current.saved_artist_playlists, allAbout) : current.saved_artist_playlists,
       });
     } catch (err) {
       setMoreError(playlistErrorMessage(err));

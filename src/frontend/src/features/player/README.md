@@ -103,4 +103,8 @@ Integration tests cover catalogue playback, track detail actions, album playback
 
 Room WebRTC audio is separate from individual music playback.
 
-Shuffle, repeat and recommendation-based autoplay are not implemented in this iteration.
+Shuffle deals only the songs after the current one. While it is on, each step to the next song adds
+one more song from the list being played at the end of the queue (`pickRefill` in `queue.ts`), so the
+queue does not run dry; turning it off puts what is next back in order and takes those songs out again.
+
+Recommendation-based autoplay is not implemented in this iteration.

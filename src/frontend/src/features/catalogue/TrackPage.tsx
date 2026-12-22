@@ -67,7 +67,7 @@ function Track({ song }: { song: Song }) {
           {!song.is_published && (
             <span className="cat-draft-tag">Draft · only you can see this</span>
           )}
-          <h1 className="page-heading cat-hero-title">{song.title}</h1>
+          <h1 className="page-heading cat-hero-title cat-track-title" title={song.title}>{song.title}</h1>
           <p className="cat-hero-meta">
             <ArtistLink artist={song.artist} />
             {song.album && song.album_title && (

@@ -368,9 +368,7 @@ describe('Hearts and adding the album to a playlist', () => {
     openAt('/albums/2');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add album to playlist' }));
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Choose a playlist' }), {
-      target: { value: '42' },
-    });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Study music' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add album' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Added 2 songs; 1 already in the playlist.');
@@ -383,9 +381,7 @@ describe('Hearts and adding the album to a playlist', () => {
     openAt('/albums/2');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add album to playlist' }));
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Choose a playlist' }), {
-      target: { value: '42' },
-    });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Study music' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add album' }));
 
     expect(await screen.findByRole('status'))

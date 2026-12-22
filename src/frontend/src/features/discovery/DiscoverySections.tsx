@@ -14,7 +14,7 @@ import { formatDuration } from '../catalogue/format';
 import { usePlayer } from '../player/PlayerContext';
 import type { PlayerTrack } from '../player/types';
 import { getFollowing } from '../profiles/followApi';
-import { Cover } from '../catalogue/shared';
+import { Cover, CoverLink } from '../catalogue/shared';
 import '../catalogue/catalogue.css';
 import { discoveryApi } from './api';
 import type { BrowseFeed, DiscoveryAlbum, DiscoverySong } from './api';
@@ -117,7 +117,9 @@ function SongCard({ song, songs, index, rank }: {
   return (
     <li className="disc-card">
       <div className="disc-card-art">
-        <DiscoveryCover src={song.cover} id={song.id} />
+        <CoverLink to={links.track(String(song.id))}>
+          <DiscoveryCover src={song.cover} id={song.id} />
+        </CoverLink>
         {rank !== undefined && <span className="disc-rank">{rank}</span>}
         <button
           type="button"
@@ -128,7 +130,7 @@ function SongCard({ song, songs, index, rank }: {
           <Icon name="play" className="icon-filled" />
         </button>
       </div>
-      <Link className="disc-card-title discovery-link" to={links.track(String(song.id))}>
+      <Link className="disc-card-title discovery-link" to={links.track(String(song.id))} title={song.title}>
         {song.title}
       </Link>
       <span className="discovery-artist">{song.artist.username}</span>
@@ -233,7 +235,9 @@ function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
         <li className="disc-card" key={album.id}>
           <article className="disc-card-body">
             <div className="disc-card-art">
-              <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+              <CoverLink to={links.album(String(album.id))}>
+                <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+              </CoverLink>
             </div>
             <Link className="disc-card-title discovery-link" to={links.album(String(album.id))}>
               {album.title}
@@ -257,22 +261,29 @@ export function SongList({ songs, labelId, ranked = false }: {
       {songs.map((song, index) => (
         <li className="disc-song-row" key={song.id}>
           {ranked && <span className="disc-song-rank" aria-hidden="true">{index + 1}</span>}
-          <button
-            type="button"
-            className="disc-song-art"
-            aria-label={`Play ${song.title}`}
-            onClick={() => player.playTracks(songs.map(toTrack), index)}
-          >
-            <DiscoveryCover src={song.cover} id={song.id} />
-            <span className="disc-song-play" aria-hidden="true"><Icon name="play" className="icon-filled" /></span>
-          </button>
+          <div className="disc-song-art">
+            <CoverLink to={links.track(String(song.id))}>
+              <DiscoveryCover src={song.cover} id={song.id} />
+            </CoverLink>
+            <button
+              type="button"
+              className="disc-song-play"
+              aria-label={`Play ${song.title}`}
+              onClick={() => player.playTracks(songs.map(toTrack), index)}
+            >
+              <Icon name="play" className="icon-filled" />
+            </button>
+          </div>
           <span className="disc-song-text">
-            <Link className="disc-song-title discovery-link" to={links.track(String(song.id))}>{song.title}</Link>
+            <Link className="disc-song-title discovery-link" to={links.track(String(song.id))} title={song.title}>{song.title}</Link>
             <span className="discovery-artist">{song.artist.username}</span>
           </span>
-          {song.album_title && song.album !== null && (
-            <Link className="disc-song-album discovery-link" to={links.album(String(song.album))}>{song.album_title}</Link>
-          )}
+          {/* The column stays for a single, so the length is always at the right edge. */}
+          <span className="disc-song-album">
+            {song.album_title && song.album !== null && (
+              <Link className="discovery-link" to={links.album(String(song.album))}>{song.album_title}</Link>
+            )}
+          </span>
           {song.duration_seconds !== null && (
             <span className="disc-song-time">{formatDuration(song.duration_seconds)}</span>
           )}

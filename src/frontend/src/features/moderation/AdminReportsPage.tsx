@@ -152,7 +152,7 @@ function ReportItem({ report, onAction }: { report: Report; onAction: (action: A
     <li className="report-item">
       <div className="report-item-main">
         <p className="report-item-title">
-          <strong>{song.title}</strong>
+          <strong className="song-name" title={song.title}>{song.title}</strong>
           {' by '}
           <Link to={links.musician(String(song.artist.id))}>{nameOf(song.artist)}</Link>
         </p>

@@ -12,7 +12,7 @@ import { playlistRoutes } from '../../src/features/playlists/routes';
 import { AddToPlaylist } from '../../src/features/playlists/AddToPlaylist';
 import { PublicPlaylists } from '../../src/features/playlists/PublicPlaylists';
 import { getPlayableSongIds } from '../../src/features/playlists/api';
-import type { SavedAlbum, SavedPlaylist } from '../../src/features/library/api';
+import type { SavedAlbum, SavedArtistPlaylist, SavedPlaylist } from '../../src/features/library/api';
 import type {
   Playlist,
   PlaylistDetail,
@@ -97,11 +97,12 @@ const isLibraryList = (url: string, kind: 'albums' | 'playlists') =>
 /** GET /api/library/ (the overview "My library" loads). */
 const isOverview = (url: string) => url.includes('/api/library/?');
 
-function overviewOf({ liked = 0, playlists = [], albums = [], saved = [], counts = {} }: {
+function overviewOf({ liked = 0, playlists = [], albums = [], saved = [], allAbout = [], counts = {} }: {
   liked?: number;
   playlists?: Playlist[];
   albums?: SavedAlbum[];
   saved?: SavedPlaylist[];
+  allAbout?: SavedArtistPlaylist[];
   counts?: Partial<Record<'playlists' | 'saved_albums' | 'saved_playlists', number>>;
 } = {}) {
   return {
@@ -109,6 +110,7 @@ function overviewOf({ liked = 0, playlists = [], albums = [], saved = [], counts
     playlists: { count: counts.playlists ?? playlists.length, results: playlists },
     saved_albums: { count: counts.saved_albums ?? albums.length, results: albums },
     saved_playlists: { count: counts.saved_playlists ?? saved.length, results: saved },
+    saved_artist_playlists: { count: allAbout.length, results: allAbout },
   };
 }
 
@@ -668,11 +670,7 @@ describe('Playlist integration (FR-47, FR-48)', () => {
       screen.getByRole('button', { name: 'Add to playlist' }),
     );
 
-    const select = await screen.findByRole('combobox', {
-      name: 'Choose a playlist',
-    });
-
-    fireEvent.change(select, { target: { value: '42' } });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Study music' }));
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Add song' }),
@@ -766,6 +764,43 @@ describe('Playlist integration (FR-47, FR-48)', () => {
     expect(mock.mock.calls.some(
       ([url]) => url.includes('/playlists/users/7/'),
     )).toBe(true);
+  });
+
+  it('shows one row of a profile\'s playlists and all of them behind "More"', async () => {
+    const shown = Array.from({ length: 23 }, (_, i) => ({
+      ...playlist, id: i + 1, name: `List ${i + 1}`, is_public: true, is_displayed: true,
+    }));
+    // The API gives 20 per page unless asked for more; here at most 10, to cross a page.
+    mockFetch((url) => {
+      const query = new URL(url, 'http://test').searchParams;
+      const page = Number(query.get('page'));
+      const size = Math.min(Number(query.get('page_size') ?? 10), 10);
+      return json({
+        count: shown.length,
+        next: page * size < shown.length ? 'next' : null,
+        previous: null,
+        results: shown.slice((page - 1) * size, page * size),
+      });
+    });
+    render(<MemoryRouter><PublicPlaylists userId={7} /></MemoryRouter>);
+
+    // Nothing is laid out in tests, so the row has the default five.
+    expect(await screen.findAllByRole('link', { name: /^List/ })).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More public playlists' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Public playlists' }));
+    expect(await dialog.findAllByRole('link')).toHaveLength(23);
+  });
+
+  it('leaves the section out when someone else shows no playlists', async () => {
+    const mock = mockFetch(() => json(pageOf([])));
+    const { container, rerender } = render(<MemoryRouter><PublicPlaylists userId={7} /></MemoryRouter>);
+    await waitFor(() => expect(mock).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<MemoryRouter><PublicPlaylists userId={8} isMe /></MemoryRouter>);
+    expect(await screen.findByText('No public playlists yet.')).toBeInTheDocument();
   });
 
   it('preserves queue order and duplicates, skipping unavailable items', () => {
@@ -868,6 +903,29 @@ describe('My library grid', () => {
     openAt('/playlists');
     expect(await screen.findByRole('link', { name: /Liked songs/ })).toHaveTextContent('0 songs');
     expect(screen.getByText(/Choose “New playlist” to make one/)).toBeInTheDocument();
+  });
+
+  it('shows saved "All about" playlists among the saved playlists', async () => {
+    mockFetch(() => json({}), () => json(overviewOf({
+      albums: [album(2, 'Old album', '2026-12-01T10:00:00Z')],
+      allAbout: [{
+        id: 5, song_count: 12, saved_at: '2026-12-09T10:00:00Z',
+        artist: { id: 5, username: 'radiohead', display_name: 'Radiohead', avatar_url: null, role: 'musician' },
+      }],
+    })));
+    openAt('/playlists');
+
+    const card = await screen.findByRole('link', { name: /All about Radiohead/ });
+    expect(card).toHaveAttribute('href', '/musicians/5/songs');
+    expect(card).toHaveTextContent('by Interlude');
+    expect(cardTitles()).toEqual(['Liked songs', 'All about Radiohead', 'Old album']);
+    // No picture: a coloured placeholder, like songs and albums.
+    expect(card.querySelector('.playlist-art')).toHaveClass('cover-empty', 'grad-cut-0');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    expect(cardTitles()).toEqual(['Old album']);
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+    expect(cardTitles()).toEqual(['All about Radiohead', 'Old album']);
   });
 
   it('Show more loads the next 10 of each type', async () => {

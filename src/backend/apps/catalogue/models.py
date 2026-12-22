@@ -73,6 +73,26 @@ class Genre(models.Model):
         super().save(*args, **kwargs)
 
 
+class AlbumQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """
+        Albums with at least one song this user may see (the rule of
+        Song.objects.visible_to), so an album of drafts, or of an artist whose songs
+        were taken down, is not public. Admins see everything.
+        """
+        if user.is_authenticated and user.is_platform_admin:
+            return self
+        visible_songs = Song.objects.visible_to(user).filter(album=models.OuterRef("pk"))
+        return self.filter(models.Exists(visible_songs))
+
+    def visible_or_own(self, user):
+        """`visible_to`, plus the musician's own albums that are still empty (Studio)."""
+        visible = self.visible_to(user)
+        if not user.is_authenticated:
+            return visible
+        return self.filter(models.Q(pk__in=visible.values("pk")) | models.Q(artist=user))
+
+
 class Album(TimeStampedModel):
     title = models.CharField(max_length=200)
     artist = models.ForeignKey(
@@ -88,6 +108,8 @@ class Album(TimeStampedModel):
         validators=[validate_image_extension, validate_image_size, validate_image_content],
     )
     release_date = models.DateField(null=True, blank=True)
+
+    objects = AlbumQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at"]

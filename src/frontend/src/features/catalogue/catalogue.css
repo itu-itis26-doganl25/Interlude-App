@@ -116,6 +116,13 @@
 .cat-hero-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .cat-hero-main .page-eyebrow { margin-bottom: 10px; }
 .cat-hero-title { margin-bottom: 10px; overflow-wrap: anywhere; }
+/* Song page: a long name ends with "..." after one line (two on phones, where there is no
+   hover to read the rest). The padding keeps the dot of İ and the tail of g from being cut. */
+.cat-track-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden;
+  max-width: 100%; margin-top: -.12em; padding: .12em 0 .08em; word-break: break-all;
+}
+@media (max-width: 760px) { .cat-track-title { -webkit-line-clamp: 2; word-break: normal; } }
 .cat-hero-meta { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
 .cat-hero-meta .cat-artist { font-size: 14px; color: #f1ebff; font-weight: 650; }
 .cat-hero-meta a:hover { color: #d9caff; text-decoration: underline; }

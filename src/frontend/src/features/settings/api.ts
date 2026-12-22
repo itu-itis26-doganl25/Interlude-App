@@ -4,12 +4,10 @@
 import { api } from '../../lib/api/client';
 import type { User } from '../auth/api';
 
-/** GET/PATCH /api/me/privacy/. */
+/** GET/PATCH /api/me/privacy/. It also has autoplay and data_saver, which the web does not use. */
 export type Settings = {
   show_listening_now: boolean;
   show_recently_played: boolean;
-  autoplay: boolean;
-  data_saver: boolean;
 };
 
 export function getSettings(): Promise<Settings> {

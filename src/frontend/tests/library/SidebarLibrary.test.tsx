@@ -36,6 +36,10 @@ function overview(extra: { playlists?: unknown[] } = {}) {
         owner: other, item_count: 5, created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z',
         saved_at: '2026-12-05T10:00:00Z' },
     ] },
+    saved_artist_playlists: { count: 1, results: [
+      { id: 3, artist: { id: 3, username: 'slowdive', display_name: 'Slowdive', avatar_url: null, role: 'musician' },
+        song_count: 9, saved_at: '2026-12-12T10:00:00Z' },
+    ] },
   };
 }
 
@@ -67,7 +71,10 @@ describe('Sidebar library', () => {
     await within(library).findByText('Souvlaki');
     const names = within(library).getAllByRole('link')
       .map((link) => link.querySelector('.nav-library-name')?.textContent).filter(Boolean);
-    expect(names).toEqual(['Liked songs', 'Souvlaki', 'Study focus', 'Lara mix']);
+    expect(names).toEqual(['Liked songs', 'Souvlaki', 'All about Slowdive', 'Study focus', 'Lara mix']);
+    expect(within(library).getByRole('link', { name: /All about Slowdive/ }))
+      .toHaveAttribute('href', '/musicians/3/songs');
+    expect(within(library).getByText('Playlist · Interlude')).toBeInTheDocument();
     expect(within(library).getByText('Playlist · 12 songs')).toBeInTheDocument();
     expect(within(library).getByText('Album · slowdive')).toBeInTheDocument();
     expect(within(library).getByText('Playlist · lara')).toBeInTheDocument();

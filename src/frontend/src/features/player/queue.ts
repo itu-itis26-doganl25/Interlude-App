@@ -88,42 +88,87 @@ export function playlistToTracks(
     );
 }
 
+/** The queue with everything after the current song replaced by `next`. */
+function withNext(queue: PlaybackQueue, next: readonly PlayerTrack[]): PlaybackQueue {
+  return { ...queue, tracks: [...queue.tracks.slice(0, queue.index + 1), ...next] };
+}
+
 /**
- * Shuffle: the current song moves to the front and everything else is dealt in a
- * random order after it. Song objects are moved, not copied, so the one playing
- * keeps playing.
+ * Shuffle on: only the songs after the current one are dealt in a random order. The
+ * songs already played and the one playing stay where they are, and no song is added.
+ * Song objects are moved, not copied, so the one playing keeps playing.
  */
 export function shuffleQueue(
   queue: PlaybackQueue,
   random: () => number = Math.random,
 ): PlaybackQueue {
-  const current = currentTrack(queue);
-  if (!current || queue.tracks.length < 2) return queue;
+  const next = queue.tracks.slice(queue.index + 1);
+  if (!currentTrack(queue) || next.length < 2) return queue;
 
-  const rest = queue.tracks.filter((_, i) => i !== queue.index);
-  for (let i = rest.length - 1; i > 0; i -= 1) {
+  for (let i = next.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1));
-    [rest[i], rest[j]] = [rest[j], rest[i]];
+    [next[i], next[j]] = [next[j], next[i]];
   }
-  return { tracks: [current, ...rest], index: 0 };
+  return withNext(queue, next);
 }
 
 /**
- * Shuffle off: back to the order the songs came in. Songs removed while shuffled
- * stay removed, songs added while shuffled go at the end.
+ * A list started from its middle while shuffle is on: nothing before the chosen song
+ * has been played, so those songs belong to "Next up" too, after the rest of the list.
+ */
+export function startFromCurrent(queue: PlaybackQueue): PlaybackQueue {
+  if (queue.index <= 0) return queue;
+  return {
+    tracks: [...queue.tracks.slice(queue.index), ...queue.tracks.slice(0, queue.index)],
+    index: 0,
+  };
+}
+
+/**
+ * Shuffle off: "Next up" goes back to the order the songs came in. `refills` are the
+ * songs shuffle added by itself; the ones still waiting are taken out again. Songs you
+ * queued while shuffled go at the end, and songs you removed stay removed.
  */
 export function unshuffleQueue(
   queue: PlaybackQueue,
   original: readonly PlayerTrack[],
+  refills: { has: (track: PlayerTrack) => boolean } = new Set<PlayerTrack>(),
 ): PlaybackQueue {
-  const current = currentTrack(queue);
-  if (!current) return queue;
+  if (!currentTrack(queue)) return queue;
 
-  const present = new Set(queue.tracks);
+  const next = queue.tracks.slice(queue.index + 1);
+  const waiting = new Set(next);
   const known = new Set(original);
-  const tracks = [
-    ...original.filter((track) => present.has(track)),
-    ...queue.tracks.filter((track) => !known.has(track)),
-  ];
-  return { tracks, index: tracks.indexOf(current) };
+  return withNext(queue, [
+    ...original.filter((track) => waiting.has(track)),
+    ...next.filter((track) => !known.has(track) && !refills.has(track)),
+  ]);
+}
+
+/**
+ * The song shuffle adds at the end of the queue when it moves on, so the queue never
+ * runs dry: a random one from `source` (the list being played) that is neither playing
+ * nor already waiting. Songs not heard yet come first, and the song just played comes
+ * back only when there is no other. Null when the list has nothing different to add.
+ */
+export function pickRefill(
+  queue: PlaybackQueue,
+  source: readonly PlayerTrack[],
+  random: () => number = Math.random,
+): PlayerTrack | null {
+  // One song on its own is not a list to pick from.
+  if (new Set(source.map((track) => track.id)).size < 2) return null;
+
+  const ahead = new Set(queue.tracks.slice(queue.index).map((track) => track.id));
+  const heard = new Set(queue.tracks.slice(0, queue.index).map((track) => track.id));
+  const justPlayed = queue.tracks[queue.index - 1]?.id;
+
+  const different = source.filter((track) => !ahead.has(track.id));
+  const unheard = different.filter((track) => !heard.has(track.id));
+  const notJustPlayed = different.filter((track) => track.id !== justPlayed);
+  const choices = [unheard, notJustPlayed, different].find((list) => list.length > 0);
+  if (!choices) return null;
+
+  // A copy: the same song can be in the queue twice, and the player tells them apart.
+  return { ...choices[Math.floor(random() * choices.length)] };
 }

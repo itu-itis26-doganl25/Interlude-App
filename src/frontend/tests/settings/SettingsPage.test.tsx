@@ -10,7 +10,7 @@ import { ApiError } from '../../src/lib/api/client';
 vi.mock('../../src/features/settings/api');
 const api = vi.mocked(settingsApi);
 
-const defaults = { show_listening_now: true, show_recently_played: true, autoplay: true, data_saver: false };
+const defaults = { show_listening_now: true, show_recently_played: true };
 const account = { id: 7, username: 'sudi', email: 'sudi@example.com', role: 'listener' as const };
 
 function validationError(fields: Record<string, string[]>) {
@@ -50,14 +50,14 @@ afterEach(() => {
 });
 
 describe('settings switches (WBS-4.6)', () => {
-  it('shows privacy as "hide" options and playback as it is', async () => {
-    api.getSettings.mockResolvedValue({ ...defaults, show_recently_played: false, data_saver: true });
+  it('shows privacy as "hide" options, and no playback switches', async () => {
+    api.getSettings.mockResolvedValue({ ...defaults, show_recently_played: false });
     open();
 
     expect(await screen.findByRole('switch', { name: "Hide what I'm listening to" })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Hide my recently played songs' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Autoplay' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Data saver' })).toBeChecked();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    expect(screen.queryByRole('heading', { name: 'Playback' })).not.toBeInTheDocument();
   });
 
   it('hiding the listening status saves show_listening_now: false', async () => {
@@ -75,11 +75,11 @@ describe('settings switches (WBS-4.6)', () => {
     api.updateSettings.mockRejectedValue(new Error('offline'));
     open();
 
-    const autoplay = await screen.findByRole('switch', { name: 'Autoplay' });
-    fireEvent.click(autoplay);
+    const hide = await screen.findByRole('switch', { name: "Hide what I'm listening to" });
+    fireEvent.click(hide);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved');
-    expect(autoplay).toBeChecked();
+    expect(hide).not.toBeChecked();
   });
 
   it('offers a retry when the settings cannot be loaded', async () => {
@@ -87,7 +87,7 @@ describe('settings switches (WBS-4.6)', () => {
     open();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('switch', { name: 'Autoplay' })).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Hide my recently played songs' })).toBeInTheDocument();
   });
 });
 

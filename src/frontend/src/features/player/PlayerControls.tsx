@@ -1,6 +1,8 @@
 // Owner: B (Lara Doğan). Playback controls (WBS-8.2).
 
 import type { CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import { useAudioOutputWaiting } from '../../lib/audio/tabAudioOutput';
 import { AddToPlaylist } from '../playlists/AddToPlaylist';
@@ -96,8 +98,18 @@ export function PlayerControls() {
         </span>
 
         <div className="player-message">
-          <strong>{track.title}</strong>
-          <span>{waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}</span>
+          <strong>
+            <Link className="player-link" to={links.track(String(track.id))} title={track.title}>
+              {track.title}
+            </Link>
+          </strong>
+          <span>
+            {waitingForAudio ? 'Audio is playing in another tab' : (
+              <Link className="player-link" to={links.musician(String(track.artist.id))}>
+                {track.artist.username}
+              </Link>
+            )}
+          </span>
         </div>
 
         <PlayerLike key={track.id} track={track} />

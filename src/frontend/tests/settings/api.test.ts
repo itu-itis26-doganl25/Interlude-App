@@ -29,10 +29,10 @@ describe('settings api', () => {
   it('reads and saves settings', async () => {
     const fetchMock = mockFetch();
     await getSettings();
-    await updateSettings({ autoplay: false });
+    await updateSettings({ show_listening_now: false });
 
     expect(call(fetchMock, 0)).toMatchObject({ path: '/api/me/privacy/', method: 'GET' });
-    expect(call(fetchMock, 1)).toEqual({ path: '/api/me/privacy/', method: 'PATCH', body: { autoplay: false } });
+    expect(call(fetchMock, 1)).toEqual({ path: '/api/me/privacy/', method: 'PATCH', body: { show_listening_now: false } });
   });
 
   it('changes the e-mail address', async () => {

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { allPages, MAX_PAGE_SIZE } from '../../lib/api/allPages';
 import { playlistApi, playlistErrorMessage } from './api';
-import type { PlaylistPage } from './api';
+import type { Playlist } from './api';
+import { DialogShell } from './PlaylistDialogs';
 import './playlists.css';
 
-export interface AddToPlaylistProps {
-  songId: number;
+interface PickerButtonProps {
   disabled?: boolean;
   /** Button style (default: the playlist pages' text button). */
   className?: string;
@@ -15,119 +17,122 @@ export interface AddToPlaylistProps {
   tooltip?: string;
 }
 
-export function AddToPlaylist({
-  songId,
-  disabled = false,
-  className = 'playlist-button',
-  icon,
-  tooltip,
-}: AddToPlaylistProps) {
-  const [open, setOpen] = useState(false);
+export interface AddToPlaylistProps extends PickerButtonProps {
+  songId: number;
+}
 
+export function AddToPlaylist({ songId, ...button }: AddToPlaylistProps) {
   return (
-    <div className="playlist-picker">
-      <button
-        className={className}
-        type="button"
-        disabled={disabled}
-        aria-expanded={open && !disabled}
-        onClick={() => setOpen((value) => !value)}
-        aria-label={icon ? 'Add to playlist' : undefined}
-        data-tooltip={tooltip}
-      >
-        {icon ?? 'Add to playlist'}
-      </button>
-
-      {open && !disabled && (
-        <PlaylistPicker
-          key={songId}
-          submitLabel="Add song"
-          add={async (playlistId) => {
-            await playlistApi.addSong(playlistId, songId);
-            return 'Song added to playlist.';
-          }}
-        />
-      )}
-    </div>
+    <PickerButton
+      key={songId}
+      label="Add to playlist"
+      submitLabel="Add song"
+      add={async (playlistId) => {
+        await playlistApi.addSong(playlistId, songId);
+        return 'Song added to playlist.';
+      }}
+      {...button}
+    />
   );
 }
 
 /** Contributor: A (Şevval). Adds every song of an album to one of your playlists. */
-export function AddAlbumToPlaylist({ albumId, disabled = false, className = 'playlist-button', icon, tooltip }: {
-  albumId: number;
-  disabled?: boolean;
-  /** Button style, so it matches the buttons next to it. */
-  className?: string;
-  /** Show this icon instead of the text (the label stays for screen readers). */
-  icon?: ReactNode;
-  /** Explanation shown on hover. */
-  tooltip?: string;
-}) {
-  const [open, setOpen] = useState(false);
-
+export function AddAlbumToPlaylist({ albumId, ...button }: PickerButtonProps & { albumId: number }) {
   return (
-    <div className="playlist-picker">
-      <button
-        className={className}
-        type="button"
-        disabled={disabled}
-        aria-expanded={open && !disabled}
-        onClick={() => setOpen((value) => !value)}
-        aria-label={icon ? 'Add album to playlist' : undefined}
-        data-tooltip={tooltip}
-      >
-        {icon ?? 'Add album to playlist'}
-      </button>
-
-      {open && !disabled && (
-        <PlaylistPicker
-          key={albumId}
-          submitLabel="Add album"
-          add={async (playlistId) => {
-            const { added, skipped } = await playlistApi.addAlbum(playlistId, albumId);
-            const songs = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
-            if (added.length === 0) return 'All of this album’s songs are already in that playlist.';
-            return skipped
-              ? `Added ${songs(added.length)}; ${skipped} already in the playlist.`
-              : `Added ${songs(added.length)} to the playlist.`;
-          }}
-        />
-      )}
-    </div>
+    <PickerButton
+      key={albumId}
+      label="Add album to playlist"
+      submitLabel="Add album"
+      add={async (playlistId) => {
+        const { added, skipped } = await playlistApi.addAlbum(playlistId, albumId);
+        const songs = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
+        if (added.length === 0) return 'All of this album’s songs are already in that playlist.';
+        return skipped
+          ? `Added ${songs(added.length)}; ${skipped} already in the playlist.`
+          : `Added ${songs(added.length)} to the playlist.`;
+      }}
+      {...button}
+    />
   );
 }
 
-/** Lists your playlists; `add` does the adding and returns the message to show. */
+/** The button and the pop-up it opens: the same one everywhere in the app. */
+function PickerButton({
+  label, submitLabel, add, disabled = false, className = 'playlist-button', icon, tooltip,
+}: PickerButtonProps & {
+  /** The button's name and the pop-up's title. */
+  label: string;
+  submitLabel: string;
+  add: (playlistId: number) => Promise<string>;
+}) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }, []);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        className={className}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open && !disabled}
+        onClick={() => setOpen(true)}
+        aria-label={icon ? label : undefined}
+        data-tooltip={tooltip}
+      >
+        {icon ?? label}
+      </button>
+
+      {/* In document.body: inside a row, the player bar or an animated page section it would
+          be placed against that element instead of the window. */}
+      {open && !disabled && createPortal(
+        <DialogShell title={label} titleId="playlist-picker-title" onClose={close}>
+          <PlaylistPicker submitLabel={submitLabel} add={add} />
+        </DialogShell>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+/** Lists all your playlists; `add` does the adding and returns the message to show. */
 function PlaylistPicker({ submitLabel, add }: {
   submitLabel: string;
   add: (playlistId: number) => Promise<string>;
 }) {
-  const [data, setData] = useState<PlaylistPage | null>(null);
-  const [page, setPage] = useState(1);
+  const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
   const [revision, setRevision] = useState(0);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Take the keyboard into the pop-up.
+  useEffect(() => rootRef.current?.focus(), []);
 
   useEffect(() => {
     let active = true;
 
     setLoading(true);
-    setError('');
-    setSelected('');
-    setFeedback('');
+    setLoadError('');
 
-    playlistApi.list(page)
+    allPages((page) => playlistApi.list(page, MAX_PAGE_SIZE))
       .then((result) => {
-        if (active) setData(result);
+        if (active) setPlaylists(result);
       })
       .catch((err: unknown) => {
-        if (active) setError(playlistErrorMessage(err));
+        if (active) setLoadError(playlistErrorMessage(err));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -136,17 +141,17 @@ function PlaylistPicker({ submitLabel, add }: {
     return () => {
       active = false;
     };
-  }, [page, revision]);
+  }, [revision]);
 
   async function submit() {
-    if (!selected || busy || creating) return;
+    if (selected === null || busy || creating) return;
 
     setBusy(true);
     setError('');
     setFeedback('');
 
     try {
-      setFeedback(await add(Number(selected)));
+      setFeedback(await add(selected));
     } catch (err) {
       setError(playlistErrorMessage(err));
     } finally {
@@ -168,15 +173,11 @@ function PlaylistPicker({ submitLabel, add }: {
       const playlist = await playlistApi.create(trimmedName);
       created = true;
 
-      setData((current) => current ? {
-        ...current,
-        results: [
-          playlist,
-          ...current.results.filter((item) => item.id !== playlist.id),
-        ],
-      } : current);
-
-      setSelected(String(playlist.id));
+      setPlaylists((current) => [
+        playlist,
+        ...(current ?? []).filter((item) => item.id !== playlist.id),
+      ]);
+      setSelected(playlist.id);
       setName('');
       setShowCreate(false);
 
@@ -191,82 +192,61 @@ function PlaylistPicker({ submitLabel, add }: {
   }
 
   return (
-    <div className="playlist-panel">
+    <div className="playlist-picker" ref={rootRef} tabIndex={-1}>
       {loading ? (
         <p role="status">Loading playlists...</p>
-      ) : (
-        <>
-          {data?.results.length ? (
-            <>
-              <label>
-                Choose a playlist
-                <select
-                  value={selected}
-                  disabled={busy || creating}
-                  onChange={(event) => {
-                    setSelected(event.target.value);
-                    setFeedback('');
-                  }}
-                >
-                  <option value="">Select playlist</option>
-                  {data.results.map((playlist) => (
-                    <option key={playlist.id} value={playlist.id}>
-                      {playlist.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button
-                className="playlist-button"
-                type="button"
-                disabled={!selected || busy || creating}
-                onClick={submit}
-              >
-                {busy ? 'Adding...' : submitLabel}
-              </button>
-
-              <div className="playlist-pagination">
-                <button
-                  className="playlist-button"
-                  type="button"
-                  disabled={!data.previous || busy || creating}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </button>
-                <span>Page {page}</span>
-                <button
-                  className="playlist-button"
-                  type="button"
-                  disabled={!data.next || busy || creating}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </button>
-              </div>
-            </>
-          ) : !error ? (
-            <p>Create a playlist first.</p>
-          ) : null}
-        </>
-      )}
-
-      {error && (
-        <>
-          <p role="alert">{error}</p>
+      ) : loadError ? (
+        <div className="playlist-picker-error" role="alert">
+          <p>{loadError}</p>
           <button
             className="playlist-button"
             type="button"
-            disabled={busy || creating}
             onClick={() => setRevision((value) => value + 1)}
           >
-            Refresh playlists
+            Try again
+          </button>
+        </div>
+      ) : playlists?.length ? (
+        <>
+          <fieldset className="playlist-picker-list" disabled={busy || creating}>
+            <legend>Choose a playlist</legend>
+            <div className="playlist-picker-options">
+              {playlists.map((playlist) => (
+                <label key={playlist.id} className="playlist-picker-option" title={playlist.name}>
+                  <input
+                    type="radio"
+                    name="playlist"
+                    value={playlist.id}
+                    checked={selected === playlist.id}
+                    onChange={() => {
+                      setSelected(playlist.id);
+                      setFeedback('');
+                      setError('');
+                    }}
+                  />
+                  <span>{playlist.name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <button
+            className="playlist-button playlist-button-primary"
+            type="button"
+            disabled={selected === null || busy || creating}
+            onClick={submit}
+          >
+            {busy ? 'Adding...' : submitLabel}
           </button>
         </>
+      ) : (
+        <p>Create a playlist first.</p>
       )}
 
-      {!loading && data && (
+      {error && <p role="alert">{error}</p>}
+      {feedback && <p role="status">{feedback}</p>}
+
+      {!loading && playlists && (
         <div className="playlist-picker-create">
           {showCreate ? (
             <>
@@ -275,6 +255,7 @@ function PlaylistPicker({ submitLabel, add }: {
                 <input
                   type="text"
                   value={name}
+                  maxLength={100}
                   disabled={creating}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="My new playlist"
@@ -313,8 +294,6 @@ function PlaylistPicker({ submitLabel, add }: {
           )}
         </div>
       )}
-
-      {feedback && <p role="status">{feedback}</p>}
     </div>
   );
 }

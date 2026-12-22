@@ -483,13 +483,7 @@ describe('Catalogue player and playlist integration (WBS-8.2, WBS-8.4)', () => {
       name: 'Add to playlist',
     }));
 
-    const select = await screen.findByRole('combobox', {
-      name: 'Choose a playlist',
-    });
-
-    fireEvent.change(select, {
-      target: { value: '42' },
-    });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Study music' }));
 
     fireEvent.click(screen.getByRole('button', {
       name: 'Add song',

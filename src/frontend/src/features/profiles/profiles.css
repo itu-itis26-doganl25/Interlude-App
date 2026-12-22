@@ -89,4 +89,25 @@
 
 /* Section heading with a link on the right (On repeat → Your stats). */
 .profile-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.profile-section-head > h2 { margin: 0 0 16px; font-size: 20px; letter-spacing: -.03em; }
+.profile-more {
+  padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .04); color: var(--text); font-size: 13px; font-weight: 500;
+}
+.profile-more:hover { border-color: rgba(255, 255, 255, .45); background: var(--ink-3); }
+/* Full lists in a pop-up scroll inside it. */
+.profile-dialog-list { max-height: min(60vh, 520px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+
+/* "All about <artist>" (AllAboutArtist.tsx) */
+.all-about-card {
+  display: flex; align-items: center; gap: 18px; padding: 14px;
+  border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--glass); box-shadow: var(--glass-shine);
+}
+.all-about-cover { width: 84px; font-size: 32px; }
+.all-about-text { flex: 1; min-width: 0; }
+.all-about-text h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.all-about-text h2 a:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.all-about-text p { margin: 0; color: var(--muted); font-size: 13px; }
+.all-about-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.all-about-error { color: var(--danger); font-size: 13px; }
 .profile-section-note { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }

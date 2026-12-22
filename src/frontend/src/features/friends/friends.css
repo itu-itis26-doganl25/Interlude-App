@@ -76,10 +76,17 @@
   color: var(--accent);
 }
 
-.friends-row-song span {
+.friends-row-song .friends-row-link {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.friends-row-link:hover,
+.friends-row-link:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
 }
 
 .friends-more {

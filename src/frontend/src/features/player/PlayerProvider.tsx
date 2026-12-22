@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { PlayerContext } from './PlayerContext';
+import { QueueNotice } from './QueueNotice';
 import { tabAudioOutput } from '../../lib/audio/tabAudioOutput';
 import type { AudioOutput } from '../../lib/audio/tabAudioOutput';
 
@@ -27,8 +28,10 @@ import {
   createQueue,
   currentTrack,
   moveQueue,
+  pickRefill,
   removeTrack,
   shuffleQueue,
+  startFromCurrent,
   unshuffleQueue,
 } from './queue';
 
@@ -63,6 +66,32 @@ function recordEvent(
   });
 }
 
+/** What shuffle needs to know, readable from the audio listeners too. */
+interface ShuffleState {
+  on: boolean;
+  /** The queue's order before shuffling, to go back to when shuffle is turned off. */
+  original: readonly PlayerTrack[];
+  /** The list being played (a playlist, an album...): shuffle adds its songs. */
+  source: readonly PlayerTrack[];
+  /** Songs shuffle added by itself. */
+  refills: WeakSet<PlayerTrack>;
+}
+
+/** Step to the next song; with shuffle on, one more song joins the end of the queue. */
+function goToNext(
+  queue: PlaybackQueue,
+  wrap: boolean,
+  shuffle: ShuffleState,
+): PlaybackQueue {
+  const moved = moveQueue(queue, 1, wrap);
+  if (!shuffle.on || moved.index !== queue.index + 1) return moved;
+
+  const added = pickRefill(moved, shuffle.source);
+  if (!added) return moved;
+  shuffle.refills.add(added);
+  return { ...moved, tracks: [...moved.tracks, added] };
+}
+
 interface PlayerProviderProps {
   children: ReactNode;
   resolveStream: StreamResolver;
@@ -91,8 +120,14 @@ export function PlayerProvider({
   const [error, setError] = useState('');
   const [repeat, setRepeatState] = useState<RepeatMode>('off');
   const [shuffle, setShuffleState] = useState(false);
-  // The queue's order before shuffling, to go back to when shuffle is turned off.
-  const unshuffledRef = useRef<readonly PlayerTrack[]>([]);
+  const shuffleRef = useRef<ShuffleState>({
+    on: false,
+    original: [],
+    source: [],
+    refills: new WeakSet(),
+  });
+  // Counts "add to queue" presses: each one shows the notice again.
+  const [queuedCount, setQueuedCount] = useState(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const outputRef = useRef<AudioOutput | null>(null);
@@ -234,7 +269,7 @@ export function PlayerProvider({
 
       output?.setActive(false);
       setStatus('ended');
-      setQueue((current) => moveQueue(current, 1, mode === 'all'));
+      setQueue((current) => goToNext(current, mode === 'all', shuffleRef.current));
     }
 
     function onError() {
@@ -430,7 +465,9 @@ export function PlayerProvider({
     skipCurrent();
 
     let nextQueue = createQueue(tracks, startIndex);
-    unshuffledRef.current = nextQueue.tracks;
+    if (shuffle) nextQueue = startFromCurrent(nextQueue);
+    shuffleRef.current.source = nextQueue.tracks;
+    shuffleRef.current.original = nextQueue.tracks;
     if (shuffle) nextQueue = shuffleQueue(nextQueue);
     const nextTrack = currentTrack(nextQueue);
 
@@ -459,10 +496,18 @@ export function PlayerProvider({
   }
 
   function enqueue(tracks: readonly PlayerTrack[]) {
+    if (tracks.length === 0) return;
     setQueue((current) => appendTracks(current, tracks));
+    setQueuedCount((count) => count + 1);
   }
 
   function remove(index: number) {
+    // A song you took out of "Next up" is not brought back by shuffle.
+    const removed = queue.tracks[index];
+    if (removed && index > queue.index) {
+      shuffleRef.current.source = shuffleRef.current.source
+        .filter((item) => item.id !== removed.id);
+    }
     setQueue((current) => removeTrack(current, index));
   }
 
@@ -527,7 +572,7 @@ export function PlayerProvider({
   }
 
   function next() {
-    const updated = moveQueue(queue, 1, repeat === 'all');
+    const updated = goToNext(queue, repeat === 'all', shuffleRef.current);
 
     if (updated !== queue) {
       skipCurrent();
@@ -583,12 +628,14 @@ export function PlayerProvider({
   }
 
   function setShuffle(on: boolean) {
+    const state = shuffleRef.current;
     setShuffleState(on);
+    state.on = on;
     if (on) {
-      unshuffledRef.current = queue.tracks;
+      state.original = queue.tracks;
       setQueue(shuffleQueue(queue));
     } else {
-      setQueue(unshuffleQueue(queue, unshuffledRef.current));
+      setQueue(unshuffleQueue(queue, state.original, state.refills));
     }
   }
 
@@ -631,6 +678,7 @@ export function PlayerProvider({
       }}
     >
       {children}
+      <QueueNotice count={queuedCount} />
     </PlayerContext.Provider>
   );
 }

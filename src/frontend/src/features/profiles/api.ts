@@ -24,7 +24,8 @@ export type SongCard = {
   duration_seconds: number | null;
 };
 
-export type PopularSong = SongCard & { play_count: number };
+/** `is_liked`: whether the viewer likes the song (the heart on its row). */
+export type PopularSong = SongCard & { play_count: number; is_liked?: boolean };
 
 export type AlbumCard = {
   id: number;

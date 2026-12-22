@@ -1,6 +1,8 @@
 // Pop-ups of the playlist pages: create, edit details and delete share one look.
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import { Icon } from '../../components/Icon';
+import { coverPlaceholderClass } from '../rooms/gradientCut';
 import { playlistErrorMessage } from './api';
 import './playlists.css';
 
@@ -68,7 +70,7 @@ function oneLine(text: string): string {
  */
 export function PlaylistDetailsDialog({
   title, submitLabel, busyLabel, initialName = '', initialDescription = '',
-  initialCoverUrl = null, note, onSubmit, onClose,
+  initialCoverUrl = null, coverSeed, note, onSubmit, onClose,
 }: {
   title: string;
   submitLabel: string;
@@ -76,6 +78,8 @@ export function PlaylistDetailsDialog({
   initialName?: string;
   initialDescription?: string;
   initialCoverUrl?: string | null;
+  /** The playlist's id, for the same colour as its cover elsewhere; a new one has none yet. */
+  coverSeed?: number;
   note?: string;
   onSubmit: (values: PlaylistDetailsValues) => Promise<void>;
   onClose: () => void;
@@ -144,12 +148,13 @@ export function PlaylistDetailsDialog({
         <div className="playlist-cover-picker">
           <button
             type="button"
-            className="playlist-art playlist-dialog-art playlist-cover-button"
+            className={`playlist-art playlist-dialog-art playlist-cover-button${
+              shownCover ? '' : ` ${coverPlaceholderClass(coverSeed)}`}`}
             aria-label={shownCover ? 'Change cover picture' : 'Choose cover picture'}
             disabled={busy}
             onClick={() => fileRef.current?.click()}
           >
-            {shownCover ? <img src={shownCover} alt="" /> : <span aria-hidden="true">♫</span>}
+            {shownCover ? <img src={shownCover} alt="" /> : <Icon name="music" aria-hidden="true" />}
             <span className="playlist-cover-hint" aria-hidden="true">
               {shownCover ? 'Change' : 'Add cover'}
             </span>
@@ -216,14 +221,25 @@ export function PlaylistDetailsDialog({
   );
 }
 
-/** A playlist's cover picture, or the note icon when there is none or it fails to load. */
-export function PlaylistCover({ src, className = '' }: { src: string | null; className?: string }) {
+/**
+ * A playlist's cover picture. Without one (or when it fails to load) it is the note icon on
+ * one of the coloured lights songs and albums use, picked by `seed` (the playlist's id).
+ */
+export function PlaylistCover({ src, seed, className = '' }: {
+  src: string | null;
+  seed: number;
+  className?: string;
+}) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const show = src && failedSrc !== src;
   return (
-    <span className={`playlist-art ${className}`.trim()} aria-hidden="true">
-      {src && failedSrc !== src
+    <span
+      className={`playlist-art ${show ? '' : coverPlaceholderClass(seed)} ${className}`.trim()}
+      aria-hidden="true"
+    >
+      {show
         ? <img src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />
-        : '♫'}
+        : <Icon name="music" />}
     </span>
   );
 }

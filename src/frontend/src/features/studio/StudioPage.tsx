@@ -6,7 +6,7 @@ import { links, paths } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import type { Album } from '../catalogue/api';
 import { formatDuration, releaseYear } from '../catalogue/format';
-import { Cover } from '../catalogue/shared';
+import { Cover, CoverLink } from '../catalogue/shared';
 import '../catalogue/catalogue.css';
 import { ConfirmDialog } from '../playlists/PlaylistDialogs';
 import { AlbumDialog } from './AlbumDialog';
@@ -224,9 +224,11 @@ function SongList({ onDelete }: { onDelete: (song: StudioSong) => void }) {
       <ol className="studio-list" aria-label="Your songs">
         {items.map((song) => (
           <li className="studio-row" key={song.id}>
-            <Cover src={song.cover} seed={song.id} size="sm" />
+            <CoverLink to={links.track(String(song.id))}>
+              <Cover src={song.cover} seed={song.id} size="sm" />
+            </CoverLink>
             <div className="studio-row-main">
-              <Link className="studio-row-title" to={links.track(String(song.id))}>{song.title}</Link>
+              <Link className="studio-row-title" to={links.track(String(song.id))} title={song.title}>{song.title}</Link>
               <span className="cat-muted">
                 {[song.album_title ?? 'Single', song.genres.join(', '), formatDuration(song.duration_seconds)]
                   .filter(Boolean).join(' · ')}
@@ -336,7 +338,9 @@ function AlbumList({ onEdit, onDelete }: {
         const year = releaseYear(album.release_date);
         return (
           <li className="studio-album" key={album.id}>
-            <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+            <CoverLink to={links.album(String(album.id))}>
+              <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+            </CoverLink>
             <Link className="cat-album-title" to={links.album(String(album.id))}>{album.title}</Link>
             <span className="cat-muted">
               {songs(album.song_count)} published{year ? ` · ${year}` : ''}

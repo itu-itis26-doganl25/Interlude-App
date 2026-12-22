@@ -107,8 +107,9 @@ describe('Friends listening now', () => {
     openAt('/friends');
     const row = (await screen.findByRole('link', { name: /Ayse/ })).closest('li')!;
 
-    expect(within(row).getByText('Blue Hour')).toBeInTheDocument();
-    expect(within(row).getByText('The Band')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Blue Hour' })).toHaveAttribute('href', '/tracks/3');
+    expect(within(row).getByRole('link', { name: 'The Band' }))
+      .toHaveAttribute('href', '/musicians/12');
     expect(within(row).getByText('In Indie Friday')).toBeInTheDocument();
     expect(within(row).getByRole('link', { name: /Ayse/ })).toHaveAttribute('href', '/users/1');
 

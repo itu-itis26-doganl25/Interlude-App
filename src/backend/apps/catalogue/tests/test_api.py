@@ -362,6 +362,39 @@ class TestAlbums:
         song.refresh_from_db()
         assert song.album is None
 
+    def test_only_albums_with_a_visible_song_are_shown(
+        self, api_client, musician, listener, platform_admin
+    ):
+        public = Album.objects.create(title="Public", artist=musician)
+        make_song(musician, album=public, is_published=True)
+        drafts = Album.objects.create(title="Drafts", artist=musician)
+        make_song(musician, album=drafts)
+        empty = Album.objects.create(title="Empty", artist=musician)
+
+        for viewer in (None, listener):
+            api_client.force_authenticate(viewer)
+            assert ids(api_client.get(ALBUMS)) == {public.id}
+            assert api_client.get(f"{ALBUMS}{public.id}/").status_code == 200
+            for hidden in (drafts, empty):
+                assert api_client.get(f"{ALBUMS}{hidden.id}/").status_code == 404
+
+        api_client.force_authenticate(platform_admin)
+        assert ids(api_client.get(ALBUMS)) == {public.id, drafts.id, empty.id}
+
+    def test_musician_keeps_seeing_and_editing_own_empty_and_draft_albums(
+        self, api_client, musician
+    ):
+        drafts = Album.objects.create(title="Drafts", artist=musician)
+        make_song(musician, album=drafts)
+        empty = Album.objects.create(title="Empty", artist=musician)
+        api_client.force_authenticate(musician)
+
+        assert ids(api_client.get(f"{ALBUMS}mine/")) == {drafts.id, empty.id}
+        for album in (drafts, empty):
+            url = f"{ALBUMS}{album.id}/"
+            assert api_client.get(url).status_code == 200
+            assert api_client.patch(url, {"title": "New"}, format="json").status_code == 200
+
     def test_mine_lists_own_albums(self, api_client, musician, other_musician):
         mine = Album.objects.create(title="Mine", artist=musician)
         Album.objects.create(title="Theirs", artist=other_musician)

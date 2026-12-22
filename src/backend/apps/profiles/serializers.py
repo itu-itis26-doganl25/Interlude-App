@@ -99,6 +99,8 @@ class SongCardSerializer(serializers.Serializer):
 
 class PopularSongSerializer(SongCardSerializer):
     play_count = serializers.IntegerField()
+    # Whether the viewer likes the song.
+    is_liked = serializers.BooleanField()
 
 
 class AlbumCardSerializer(serializers.Serializer):
@@ -144,10 +146,10 @@ class ProfileSerializer(serializers.Serializer):
         )
         if user.role == Role.MUSICIAN:
             data["popular_songs"] = PopularSongSerializer(
-                services.popular_songs(user), many=True, context=ctx
+                services.popular_songs(user, viewer), many=True, context=ctx
             ).data
             data["albums"] = AlbumCardSerializer(
-                services.albums(user), many=True, context=ctx
+                services.albums(user, viewer), many=True, context=ctx
             ).data
         else:
             # Hidden from others when the person turned it off (WBS-4.6); you always see your own.

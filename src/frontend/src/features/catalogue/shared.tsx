@@ -33,6 +33,14 @@ export function Cover({ src, alt = '', icon = 'music', size = 'md', seed }: {
   );
 }
 
+/**
+ * Makes a cover open its song or album page. For the mouse and touch only: the title
+ * beside it is the same link, so keyboards and screen readers don't meet it twice.
+ */
+export function CoverLink({ to, children }: { to: string; children: ReactNode }) {
+  return <Link className="cover-link" to={to} tabIndex={-1} aria-hidden="true">{children}</Link>;
+}
+
 export function ArtistLink({ artist }: { artist: Artist }) {
   return <Link className="cat-artist" to={links.musician(String(artist.id))}>{artist.username}</Link>;
 }
@@ -73,13 +81,18 @@ export function SongRow({ song, index, showAlbum = true }: {
     <li className="cat-song-row">
       {index !== undefined
         ? <span className="cat-song-index">{index}</span>
-        : <Cover src={song.cover} seed={song.id} size="sm" />}
+        : (
+          <CoverLink to={links.track(String(song.id))}>
+            <Cover src={song.cover} seed={song.id} size="sm" />
+          </CoverLink>
+        )}
 
       <div className="cat-song-main">
         <span className="cat-song-title-line">
           <Link
             className="cat-song-title"
             to={links.track(String(song.id))}
+            title={song.title}
           >
             {song.title}
           </Link>
@@ -139,7 +152,9 @@ export function AlbumCard({ album }: {
   const year = releaseYear(album.release_date);
   return (
     <article className="cat-album-card">
-      <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+      <CoverLink to={links.album(String(album.id))}>
+        <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+      </CoverLink>
       <Link className="cat-album-title" to={links.album(String(album.id))}>{album.title}</Link>
       <span className="cat-muted">
         {album.artist.username}{year ? ` · ${year}` : ''} · {album.song_count} {album.song_count === 1 ? 'song' : 'songs'}

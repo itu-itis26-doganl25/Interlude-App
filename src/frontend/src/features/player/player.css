@@ -315,27 +315,64 @@
   font-size: 13px;
 }
 
-/* Popups above the bar (queue, add to playlist): strong frosted glass, big radius.
-   They are placed against the bar itself, which is position: sticky. */
-.player-popup,
-.player-extras .playlist-panel {
-  position: absolute;
-  right: clamp(16px, 5.2vw, 72px);
-  bottom: calc(100% + 12px);
+/* Things that open above the bar (the queue, the "Added to queue" notice): strong frosted
+   glass. They live in document.body, because inside the bar (which blurs too) their own
+   blur would not reach the page; usePlayerBarPosition sets the --bar-* properties.
+   Two layers of --glass-strong: the page behind must not be readable through them. */
+.player-popup {
+  position: fixed;
+  right: calc(var(--bar-right, 12px) + clamp(16px, 5.2vw, 72px));
+  bottom: calc(var(--bar-top, 100px) + 12px);
   z-index: 30;
   width: min(380px, calc(100vw - 32px));
   overflow: hidden;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
-  background: var(--glass-strong);
+  background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--glass-strong);
   box-shadow: var(--glass-shine), var(--shadow-pop);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
 }
 
-.player-extras .playlist-panel {
-  padding: 20px;
+.player-popup:focus { outline: none; }
+
+.player-queue-notice {
+  position: fixed;
+  left: var(--bar-center, 50%);
+  bottom: calc(var(--bar-top, 100px) + 12px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-strong);
+  box-shadow: var(--glass-shine), var(--shadow-hard);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  /* Never in the way of a click. */
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity .3s ease;
 }
+
+.player-queue-notice svg { width: 16px; height: 16px; }
+.player-queue-notice-leaving { opacity: 0; }
+
+/* Song and artist in the bar open their pages. */
+.player-link:hover,
+.player-link:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, .5);
+  text-underline-offset: 4px;
+}
+
+.player-track-info .player-message span .player-link:hover { color: var(--text); }
 
 .player-popup {
   display: flex;

@@ -4,7 +4,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.accounts.models import User
 from apps.catalogue.models import Album, Song, SongLike
-from apps.library.models import SavedAlbum, SavedPlaylist
+from apps.library.models import SavedAlbum, SavedArtistPlaylist, SavedPlaylist
 from apps.playlists.models import Playlist, PlaylistItem
 from apps.profiles.models import Follow
 
@@ -14,6 +14,7 @@ LIBRARY = "/api/library/"
 SONGS = f"{LIBRARY}songs/"
 ALBUMS = f"{LIBRARY}albums/"
 PLAYLISTS = f"{LIBRARY}playlists/"
+ARTIST_PLAYLISTS = f"{LIBRARY}artist-playlists/"
 
 
 def song(artist, title="Song", album=None, is_published=True, track_number=None):
@@ -233,6 +234,65 @@ class TestSavedPlaylists:
 
 
 # --------------------------------------------------------------------------
+# Saved "All about <artist>" playlists
+# --------------------------------------------------------------------------
+class TestSavedArtistPlaylists:
+    def test_save_list_and_unsave(self, listener_client, listener, musician):
+        song(musician, "One")
+        song(musician, "Two")
+        song(musician, "Draft", is_published=False)
+        url = f"{ARTIST_PLAYLISTS}{musician.id}/"
+        assert listener_client.get(url).json() == {"saved": False, "can_save": True}
+
+        assert listener_client.post(url).status_code == 201
+        assert listener_client.post(url).status_code == 200
+        assert listener_client.get(url).json() == {"saved": True, "can_save": True}
+        [row] = results(listener_client.get(ARTIST_PLAYLISTS))
+        assert (row["id"], row["artist"]["username"]) == (musician.id, musician.username)
+        assert row["song_count"] == 2  # drafts are not counted
+        assert row["saved_at"]
+        assert not Playlist.objects.exists()  # no playlist is made for it
+
+        for _ in range(2):
+            assert listener_client.delete(url).json() == {"saved": False}
+        assert not SavedArtistPlaylist.objects.filter(user=listener).exists()
+
+    def test_only_active_musicians_with_a_published_song(
+        self, listener_client, listener, musician, other_musician
+    ):
+        song(musician, is_published=False)
+        song(other_musician)
+        other_musician.is_active = False
+        other_musician.save()
+        for pk in (musician.id, other_musician.id, listener.id, 999_999):
+            url = f"{ARTIST_PLAYLISTS}{pk}/"
+            assert listener_client.post(url).status_code == 404
+            assert listener_client.get(url).json() == {"saved": False, "can_save": False}
+
+    def test_drops_out_while_the_artist_has_nothing_published(self, listener_client, musician):
+        track = song(musician)
+        listener_client.post(f"{ARTIST_PLAYLISTS}{musician.id}/")
+        Song.objects.filter(pk=track.pk).update(is_published=False)
+        assert results(listener_client.get(ARTIST_PLAYLISTS)) == []
+        Song.objects.filter(pk=track.pk).update(is_published=True)
+        assert len(results(listener_client.get(ARTIST_PLAYLISTS))) == 1
+
+    def test_each_user_sees_only_their_own(self, api_client, listener, musician, other_musician):
+        song(musician)
+        SavedArtistPlaylist.objects.create(user=listener, artist=musician)
+        api_client.force_authenticate(other_musician)
+        assert results(api_client.get(ARTIST_PLAYLISTS)) == []
+
+    @pytest.mark.parametrize("ordering", ["recent", "title", "artist"])
+    def test_orderings(self, listener_client, listener, musician, other_musician, ordering):
+        for artist in (other_musician, musician):
+            song(artist)
+            SavedArtistPlaylist.objects.create(user=listener, artist=artist)
+        rows = results(listener_client.get(ARTIST_PLAYLISTS, {"ordering": ordering}))
+        assert [row["id"] for row in rows] == [musician.id, other_musician.id]
+
+
+# --------------------------------------------------------------------------
 # Overview
 # --------------------------------------------------------------------------
 class TestOverview:
@@ -252,11 +312,13 @@ class TestOverview:
         )
         playlist(listener, "My hidden mix", public=False)
         SavedPlaylist.objects.create(user=listener, playlist=playlist(other_musician, "Theirs"))
+        SavedArtistPlaylist.objects.create(user=listener, artist=musician)
 
     def test_lists_every_section(self, listener_client, library, musician):
         body = listener_client.get(LIBRARY).json()
         assert set(body) == {
             "liked_songs", "saved_albums", "followed_artists", "playlists", "saved_playlists",
+            "saved_artist_playlists",
         }
         # Liked songs: newest like first, unpublished ones left out.
         assert body["liked_songs"]["count"] == 2
@@ -270,6 +332,8 @@ class TestOverview:
         # Own playlists include hidden ones; saved ones are someone else's.
         assert names(body["playlists"]["results"], "name") == ["My hidden mix"]
         assert names(body["saved_playlists"]["results"], "name") == ["Theirs"]
+        about = body["saved_artist_playlists"]
+        assert (about["count"], about["results"][0]["id"]) == (1, musician.id)
 
     def test_limit_caps_results_but_not_count(self, listener_client, library):
         body = listener_client.get(LIBRARY, {"limit": 1}).json()
@@ -295,7 +359,7 @@ class TestOverview:
             playlist(listener, f"Mine {i}")
         Follow.objects.create(follower=listener, followee=musician)
         # count + rows per section, plus one query for the liked songs' genres
-        with django_assert_max_num_queries(11):
+        with django_assert_max_num_queries(13):
             listener_client.get(LIBRARY)
 
 
@@ -410,6 +474,8 @@ def test_list_query_count_does_not_grow(
         ("get", f"{PLAYLISTS}1/"),
         ("post", f"{PLAYLISTS}1/"),
         ("delete", f"{PLAYLISTS}1/"),
+        ("get", ARTIST_PLAYLISTS),
+        ("post", f"{ARTIST_PLAYLISTS}1/"),
     ],
 )
 def test_login_is_required(api_client, method, url):

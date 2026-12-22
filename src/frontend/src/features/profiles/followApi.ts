@@ -27,8 +27,11 @@ export function getFollowers(userId: string, page = 1): Promise<PeoplePage> {
   return api.get<PeoplePage>(`profiles/${encodeURIComponent(userId)}/followers/`, { query: { page } });
 }
 
-export function getFollowing(userId: string, page = 1): Promise<PeoplePage> {
-  return api.get<PeoplePage>(`profiles/${encodeURIComponent(userId)}/following/`, { query: { page } });
+/** `pageSize` is optional: the server's default is 20. */
+export function getFollowing(userId: string, page = 1, pageSize?: number): Promise<PeoplePage> {
+  return api.get<PeoplePage>(`profiles/${encodeURIComponent(userId)}/following/`, {
+    query: pageSize ? { page, page_size: pageSize } : { page },
+  });
 }
 
 /** People the signed-in user follows who follow them back. */

@@ -152,15 +152,22 @@
   margin-top: 8px;
 }
 
-.playlist-form-row input {
+/* The track panel after the buttons is a layer of its own (backdrop-filter), so without
+   this the buttons' tooltips would open behind it. */
+.playlist-form-row {
+  position: relative;
+  z-index: 2;
+}
+
+/* Not the hidden checkboxes of the Public / Show on my profile buttons: 160px wide, they
+   covered the buttons beside them and took their hover and clicks. */
+.playlist-form-row input:not([type="checkbox"]) {
   flex: 1;
   min-width: 160px;
 }
 
 .playlist-page input:not([type="checkbox"]),
-.playlist-page select,
-.playlist-picker select,
-.playlist-picker input:not([type="checkbox"]) {
+.playlist-page select {
   min-height: 44px;
   padding: 10px 14px;
   border: 1px solid var(--glass-border);
@@ -172,21 +179,17 @@
   transition: border-color .15s, background .15s;
 }
 
-.playlist-page input::placeholder,
-.playlist-picker input::placeholder {
+.playlist-page input::placeholder {
   color: var(--faint);
 }
 
 .playlist-page input:focus,
-.playlist-page select:focus,
-.playlist-picker select:focus,
-.playlist-picker input:focus {
+.playlist-page select:focus {
   border-color: rgba(255, 255, 255, .45);
   background: var(--ink-3);
 }
 
-.playlist-page select,
-.playlist-picker select {
+.playlist-page select {
   color-scheme: dark;
 }
 
@@ -410,9 +413,18 @@
 .playlist-track-info {
   display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 2px;
-  overflow-wrap: anywhere;
+}
+
+/* Names that do not fit in the row end with "..."; the full title shows on hover. */
+.playlist-track-info strong,
+.playlist-track-info span,
+.playlist-track-info > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .playlist-track-info strong {
@@ -460,20 +472,9 @@
 
 .playlist-picker {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
   font-size: 13px;
-}
-
-/* The picker that opens under an "Add to playlist" button: a popover pane. */
-.playlist-picker > .playlist-panel {
-  padding: 16px;
-  border-color: var(--glass-border);
-  border-radius: var(--radius-lg);
-  background: var(--glass-strong);
-  box-shadow: var(--glass-shine), var(--shadow-pop);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
 }
 
 .playlist-picker label {
@@ -486,12 +487,75 @@
   text-transform: none;
 }
 
-.playlist-picker select {
-  width: 100%;
+/* "Choose a playlist": every playlist in one list that scrolls inside the pop-up. */
+.playlist-picker:focus { outline: none; }
+.playlist-picker p { margin: 0; }
+
+.playlist-picker-list {
   min-width: 0;
-  font-family: var(--font-body);
-  letter-spacing: 0;
-  text-transform: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.playlist-picker-list legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.playlist-picker-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-height: min(38vh, 300px);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--ink-1);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+.playlist-picker .playlist-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.playlist-picker-option:hover { background: var(--ink-2); }
+.playlist-picker-option:has(input:checked) { background: var(--ink-3); }
+
+.playlist-picker .playlist-picker-option input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--acid);
+}
+
+.playlist-picker-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playlist-picker-error {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
 }
 
 /* Loading and error states */
@@ -590,9 +654,9 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(7, 8, 12, .5);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(7, 8, 12, .6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   animation: playlist-fade-in .16s ease-out;
 }
 
@@ -601,10 +665,16 @@
   padding: 24px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
-  background: var(--glass-strong);
+  /* Two layers: the dimmed page must not be readable through the pop-up. */
+  background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--glass-strong);
   box-shadow: var(--glass-shine), var(--shadow-pop);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
   animation: playlist-pop-in .2s ease-out;
 }
 
@@ -909,6 +979,16 @@
 .playlist-dialog-search { width: 100%; margin-bottom: 12px; }
 .playlist-dialog-wide .playlist-search-results {
   max-height: min(52vh, 440px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+/* All public playlists of a profile, scrolling inside the pop-up */
+.playlist-dialog-grid {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  max-height: min(64vh, 560px);
+  padding: 2px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--ink-3) transparent;

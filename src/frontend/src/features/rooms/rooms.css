@@ -573,6 +573,8 @@
 
 .room-chat-log ol {
   display: grid;
+  /* Never wider than the chat, whatever a line holds (a long song title). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
   padding: 0 0 6px; /* a little room under the last bubble */
@@ -707,6 +709,7 @@
 }
 
 .room-chat-song {
+  min-width: 0;
   font-weight: 700;
 }
 
@@ -1237,6 +1240,10 @@ body:has(.song-requests-popup) {
   scrollbar-width: thin;
   padding-right: 4px;
   margin: 8px 0 0;
+}
+
+.song-requests-popup .song-picker-results li > .song-name {
+  flex: 1;
 }
 
 .song-requests-popup .song-picker-results:empty {
@@ -1877,7 +1884,8 @@ body:has(.song-requests-popup) {
 .room-chat-reply-button {
   flex: none; align-self: center; display: grid; place-items: center;
   width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-pill);
-  background: transparent; color: var(--ink-3, var(--muted)); cursor: pointer;
+  /* --muted, not --ink-3: that one is a 12% white fill, which left the icon unreadable. */
+  background: transparent; color: var(--muted); cursor: pointer;
   opacity: 0; transition: opacity .15s ease, background-color .15s ease, color .15s ease;
 }
 .room-chat-reply-button svg { width: 16px; height: 16px; }
@@ -1885,8 +1893,8 @@ body:has(.song-requests-popup) {
 .room-chat-reply-button:focus-visible { opacity: 1; }
 .room-chat-reply-button:hover,
 .room-chat-reply-button:focus-visible { background: rgba(255, 255, 255, .1); color: var(--text); }
-/* No hover on touch screens: keep it faintly there. */
-@media (hover: none) { .room-chat-reply-button { opacity: .6; } }
+/* No hover on touch screens: always there, and big enough for a finger. */
+@media (hover: none) { .room-chat-reply-button { width: 36px; height: 36px; opacity: 1; } }
 
 /* A whisper's text and its button sit on one line. */
 .room-chat-line { display: flex; align-items: center; gap: 6px; max-width: 100%; }
@@ -1937,11 +1945,11 @@ body:has(.song-requests-popup) {
   border: 1px solid var(--glass-border); border-left: 3px solid var(--acid); border-radius: 10px;
   background: rgba(255, 255, 255, .05); font-size: 12px;
 }
-.room-chat-reply-bar-icon { flex: none; width: 16px; height: 16px; color: var(--ink-3, var(--muted)); }
+.room-chat-reply-bar-icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
 .room-chat-reply-bar-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .room-chat-reply-bar-text strong { color: var(--text); font-weight: 600; }
 .room-chat-reply-bar-text span {
-  overflow: hidden; color: var(--ink-2, var(--muted)); text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; color: var(--text-dim); text-overflow: ellipsis; white-space: nowrap;
 }
 .room-chat-reply-bar .room-chat-whisper-stop { color: var(--text); }
 .room-chat-reply-bar .room-chat-whisper-stop:hover,

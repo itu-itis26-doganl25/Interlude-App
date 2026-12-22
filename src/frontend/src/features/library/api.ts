@@ -4,6 +4,7 @@
 import { api } from '../../lib/api/client';
 import type { Album, Page, Song } from '../catalogue/api';
 import type { Playlist, PlaylistPage } from '../playlists/api';
+import type { Person } from '../profiles/api';
 import { notifyLibraryChanged } from './libraryEvents';
 
 /** An album the user saved, as in the catalogue, plus when they saved it. */
@@ -13,6 +14,14 @@ export interface SavedAlbum extends Album {
 
 /** Someone else's playlist the user saved, plus when they saved it. */
 export interface SavedPlaylist extends Playlist {
+  saved_at: string;
+}
+
+/** An artist's automatic "All about" playlist the user saved. `id` is the artist's id. */
+export interface SavedArtistPlaylist {
+  id: number;
+  artist: Person;
+  song_count: number;
   saved_at: string;
 }
 
@@ -33,6 +42,7 @@ export interface LibraryOverview {
   playlists: LibrarySection<Playlist>;
   saved_albums: LibrarySection<SavedAlbum>;
   saved_playlists: LibrarySection<SavedPlaylist>;
+  saved_artist_playlists: LibrarySection<SavedArtistPlaylist>;
 }
 
 /** My library shows this many of each type at first; "Show more" loads this many more. */
@@ -83,4 +93,19 @@ export const libraryApi = {
   savePlaylist: (id: number) => api.post<SaveStatus>(`/library/playlists/${id}/`).then(notifyLibraryChanged),
 
   unsavePlaylist: (id: number) => api.delete<SaveStatus>(`/library/playlists/${id}/`).then(notifyLibraryChanged),
+
+  savedArtistPlaylists: (page = 1, pageSize = LIBRARY_PAGE_SIZE) =>
+    api.get<Page<SavedArtistPlaylist>>('/library/artist-playlists/', {
+      query: { page, page_size: pageSize },
+    }),
+
+  /** Whether the user saved this artist's "All about" playlist (false/false without songs). */
+  artistPlaylistSaved: (artistId: number) =>
+    api.get<SaveState>(`/library/artist-playlists/${artistId}/`),
+
+  saveArtistPlaylist: (artistId: number) =>
+    api.post<SaveStatus>(`/library/artist-playlists/${artistId}/`).then(notifyLibraryChanged),
+
+  unsaveArtistPlaylist: (artistId: number) =>
+    api.delete<SaveStatus>(`/library/artist-playlists/${artistId}/`).then(notifyLibraryChanged),
 };
