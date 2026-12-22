@@ -1,9 +1,11 @@
 // Contributor: A (Şevval). The player's queue, opened as a popup above the bar (WBS-8.2).
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Icon } from '../../components/Icon';
 import { usePlayer } from './PlayerContext';
+import { usePlayerBarPosition } from './usePlayerBarPosition';
 import type { PlayerTrack } from './types';
 
 interface QueueEntry {
@@ -17,13 +19,20 @@ export function PlayerQueue() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const position = usePlayerBarPosition(open);
 
   // Close on a click outside the popup or on Escape.
   useEffect(() => {
     if (!open) return;
 
+    // The popup is at the end of the page (see usePlayerBarPosition), so the keyboard
+    // is taken there; closing it goes back to the button.
+    popupRef.current?.focus();
+
     function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !popupRef.current?.contains(target)) {
         setOpen(false);
       }
     }
@@ -50,8 +59,8 @@ export function PlayerQueue() {
   }));
   const current = entries[queue.index];
   const upNext = entries.slice(queue.index + 1);
-  const earlier = entries.slice(0, Math.max(queue.index, 0));
-  const count = queue.tracks.length;
+  // Played songs stay in the queue (Previous goes back to them) but are not listed or counted.
+  const count = queue.tracks.length - Math.max(queue.index, 0);
 
   function row({ track, index }: QueueEntry) {
     const isCurrent = index === queue.index;
@@ -67,7 +76,7 @@ export function PlayerQueue() {
         </span>
 
         <span className="player-queue-text">
-          <strong>{track.title}</strong>
+          <strong title={track.title}>{track.title}</strong>
           <span>{track.artist.username}</span>
         </span>
 
@@ -101,11 +110,14 @@ export function PlayerQueue() {
         <Icon name="queue" />
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
+          ref={popupRef}
           className="player-popup player-queue-popup"
+          style={position}
           role="dialog"
           aria-label="Queue"
+          tabIndex={-1}
         >
           <header className="player-popup-header">
             <h2>Queue</h2>
@@ -137,21 +149,15 @@ export function PlayerQueue() {
                 <ol>{upNext.map(row)}</ol>
               ) : (
                 <p className="player-queue-empty">
-                  {player.repeat === 'all' && earlier.length
+                  {player.repeat === 'all' && queue.index > 0
                     ? 'The queue starts again from the top.'
                     : 'Nothing else queued. Add songs with the queue button.'}
                 </p>
               )}
             </section>
-
-            {earlier.length > 0 && (
-              <section>
-                <h3>Earlier in the queue</h3>
-                <ol>{earlier.map(row)}</ol>
-              </section>
-            )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

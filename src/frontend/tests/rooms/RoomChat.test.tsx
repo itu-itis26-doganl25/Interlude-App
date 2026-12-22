@@ -2,6 +2,7 @@
 // like the mobile room screen. Written before the code (test-first).
 // Protocol: src/backend/apps/rooms/README.md, "Chat (WBS-10.2)".
 
+import { readdirSync, readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -331,3 +332,14 @@ describe('Join requests in the chat (host)', () => {
 vi.mock('../../src/features/rooms/useRoomMedia', () => ({
   useRoomMedia: () => ({ status: 'idle', state: null, blocked: false, startAudio: () => {} }),
 }));
+
+describe('Styles', () => {
+  it('never use an --ink fill as a text colour', () => {
+    // --ink-1..3 are nearly transparent whites for backgrounds. The Reply button's icon was
+    // drawn in one, so nobody could see it.
+    const folder = 'src/features/rooms/';
+    for (const file of readdirSync(folder).filter((name) => name.endsWith('.css'))) {
+      expect(readFileSync(folder + file, 'utf8')).not.toMatch(/[;{\s]color:\s*var\(--ink-[1-3]/);
+    }
+  });
+});

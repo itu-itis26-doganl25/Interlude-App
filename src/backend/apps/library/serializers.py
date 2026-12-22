@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.catalogue.serializers import AlbumSerializer, SongSerializer
 from apps.playlists.serializers import PlaylistSerializer
-from apps.profiles.serializers import PersonCardSerializer
+from apps.profiles.serializers import PersonCardSerializer, PersonSerializer
 
 from . import services
 
@@ -28,6 +28,15 @@ class SavedPlaylistSerializer(PlaylistSerializer):
     class Meta(PlaylistSerializer.Meta):
         fields = PlaylistSerializer.Meta.fields + ["saved_at"]
         read_only_fields = fields
+
+
+class SavedArtistPlaylistSerializer(serializers.Serializer):
+    """An artist's "All about" playlist; `id` is the artist's id, as in its URLs."""
+
+    id = serializers.IntegerField(read_only=True)
+    artist = PersonSerializer(source="*", read_only=True)
+    song_count = serializers.IntegerField(read_only=True)
+    saved_at = serializers.DateTimeField(read_only=True)
 
 
 class SaveStatusSerializer(serializers.Serializer):
@@ -92,9 +101,15 @@ class LibrarySavedPlaylistSection(serializers.Serializer):
     results = SavedPlaylistSerializer(many=True)
 
 
+class LibrarySavedArtistPlaylistSection(serializers.Serializer):
+    count = serializers.IntegerField()
+    results = SavedArtistPlaylistSerializer(many=True)
+
+
 class LibraryOverviewSerializer(serializers.Serializer):
     liked_songs = LibrarySongSection()
     saved_albums = LibraryAlbumSection()
     followed_artists = LibraryArtistSection()
     playlists = LibraryPlaylistSection()
     saved_playlists = LibrarySavedPlaylistSection()
+    saved_artist_playlists = LibrarySavedArtistPlaylistSection()

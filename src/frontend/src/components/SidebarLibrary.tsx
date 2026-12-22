@@ -9,6 +9,7 @@ import { useSession } from '../auth/SessionContext';
 import { libraryApi } from '../features/library/api';
 import type { LibraryOverview } from '../features/library/api';
 import { onLibraryChanged } from '../features/library/libraryEvents';
+import { ALL_ABOUT_CREATOR, allAboutTitle } from '../features/profiles/allAbout';
 import { coverPlaceholderClass } from '../features/rooms/gradientCut';
 import { Icon } from './Icon';
 
@@ -32,7 +33,8 @@ function isOverview(value: unknown): value is LibraryOverview {
   const v = value as Partial<LibraryOverview> | null;
   return Boolean(
     v && Array.isArray(v.playlists?.results) && Array.isArray(v.saved_albums?.results)
-      && Array.isArray(v.saved_playlists?.results) && typeof v.liked_songs?.count === 'number',
+      && Array.isArray(v.saved_playlists?.results)
+      && Array.isArray(v.saved_artist_playlists?.results) && typeof v.liked_songs?.count === 'number',
   );
 }
 
@@ -52,6 +54,12 @@ function itemsOf(overview: LibraryOverview, username?: string): Item[] {
       key: `saved-${playlist.id}`, to: links.playlist(String(playlist.id)), name: playlist.name,
       meta: `Playlist · ${playlist.owner.username}`, cover: playlist.cover_url,
       seed: playlist.id, icon: 'music' as const, at: playlist.saved_at,
+    })),
+    ...overview.saved_artist_playlists.results.map((playlist) => ({
+      key: `all-about-${playlist.id}`, to: links.musicianSongs(String(playlist.id)),
+      name: allAboutTitle(playlist.artist), meta: `Playlist · ${ALL_ABOUT_CREATOR}`,
+      cover: playlist.artist.avatar_url, seed: playlist.id, icon: 'music' as const,
+      at: playlist.saved_at,
     })),
   ];
   return items.sort((a, b) => b.at.localeCompare(a.at));
@@ -91,7 +99,8 @@ export function SidebarLibrary({ onNavigate }: { onNavigate?: () => void }) {
   if (!signedIn) return null;
   const items = overview ? itemsOf(overview, username) : [];
   const total = overview
-    ? overview.playlists.count + overview.saved_albums.count + overview.saved_playlists.count
+    ? overview.playlists.count + overview.saved_albums.count
+      + overview.saved_playlists.count + overview.saved_artist_playlists.count
     : 0;
   const itemClass = ({ isActive }: { isActive: boolean }) =>
     `nav-item nav-library-item${isActive ? ' nav-item-active' : ''}`;

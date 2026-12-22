@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 
 import {
   afterEach,
@@ -90,9 +91,12 @@ const resolveStream = vi.fn<StreamResolver>(
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
-    <PlayerProvider resolveStream={resolveStream}>
-      {children}
-    </PlayerProvider>
+    // The bar's song and artist are links.
+    <MemoryRouter>
+      <PlayerProvider resolveStream={resolveStream}>
+        {children}
+      </PlayerProvider>
+    </MemoryRouter>
   );
 }
 
@@ -637,6 +641,157 @@ describe('PlayerControls UI', () => {
   });
 });
 
+describe('The bar links to the song and the artist', () => {
+  it('without stopping the music', async () => {
+    render(<Wrapper><TrackActions track={first} /><PlayerControls /></Wrapper>);
+    fireEvent.click(screen.getByRole('button', { name: 'Play First track' }));
+    await screen.findByRole('button', { name: 'Pause' });
+
+    const title = screen.getByRole('link', { name: 'First track' });
+    expect(title).toHaveAttribute('href', '/tracks/1');
+    expect(title).toHaveAttribute('title', 'First track');
+    expect(screen.getByRole('link', { name: 'artist' })).toHaveAttribute('href', '/musicians/10');
+
+    fireEvent.click(title);
+
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(MockAudio.instances).toHaveLength(1);
+    expect(MockAudio.instances[0].pause).not.toHaveBeenCalled();
+  });
+});
+
+describe('Queue popup', () => {
+  it('lists the playing song and what is next, not the songs already played', async () => {
+    const songs = [1, 2, 3, 4, 5, 6].map((id) => ({ ...first, id, title: `Song ${id}` }));
+    function Harness() {
+      const player = usePlayer();
+      return <button onClick={() => player.playTracks(songs, 4)}>Start</button>;
+    }
+    render(<Wrapper><Harness /><PlayerControls /></Wrapper>);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Queue (2)' }));
+
+    const popup = screen.getByRole('dialog', { name: 'Queue' });
+    // Outside the bar, whose own blur would switch the popup's off.
+    expect(popup.parentElement).toBe(document.body);
+    expect([...popup.querySelectorAll('strong')].map((node) => node.textContent))
+      .toEqual(['Song 5', 'Song 6']);
+    expect(screen.getByText('2 songs')).toBeInTheDocument();
+    expect(screen.queryByText('Earlier in the queue')).not.toBeInTheDocument();
+    // They are still there to go back to.
+    expect(screen.getByRole('button', { name: 'Previous track' })).toBeEnabled();
+
+    // A press inside does not count as "outside"; Escape closes it.
+    fireEvent.pointerDown(popup);
+    expect(screen.getByRole('dialog', { name: 'Queue' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Queue' })).not.toBeInTheDocument();
+  });
+});
+
+describe('"Added to queue" notice', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('shows once for about two seconds, and a new press starts the time over', () => {
+    vi.useFakeTimers();
+    render(<Wrapper><TrackActions track={first} /></Wrapper>);
+    const add = screen.getByRole('button', { name: 'Add First track to queue' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    fireEvent.click(add);
+    expect(screen.getByRole('status')).toHaveTextContent('Added to queue');
+
+    act(() => vi.advanceTimersByTime(1500));
+    fireEvent.click(add);
+    act(() => vi.advanceTimersByTime(1500));
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).not.toHaveClass('player-queue-notice-leaving');
+
+    act(() => vi.advanceTimersByTime(600));
+    expect(screen.getByRole('status')).toHaveClass('player-queue-notice-leaving');
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
+
+describe('Shuffle while playing', () => {
+  const songs = [1, 2, 3, 4, 5].map((id) => ({ ...first, id, title: `Song ${id}` }));
+  const ids = (tracks: readonly PlayerTrack[]) => tracks.map((track) => track.id);
+
+  it('shuffles only what is next and does not touch the playing song', async () => {
+    const { result } = await startPlayer(songs, 2);
+    act(() => result.current.setShuffle(true));
+
+    const { queue } = result.current;
+    expect(queue.index).toBe(2);
+    expect(ids(queue.tracks.slice(0, 3))).toEqual([1, 2, 3]);
+    expect(ids(queue.tracks.slice(3)).sort()).toEqual([4, 5]);
+    expect(MockAudio.instances).toHaveLength(1);
+    expect(MockAudio.instances[0].pause).not.toHaveBeenCalled();
+  });
+
+  it('adds one different song at the end on every step, and takes them out when turned off', async () => {
+    const { result } = await startPlayer(songs, 0);
+    act(() => result.current.setShuffle(true));
+    expect(result.current.queue.tracks).toHaveLength(5);
+
+    for (let step = 1; step <= 12; step += 1) {
+      act(() => result.current.next());
+      const { queue } = result.current;
+      const waiting = ids(queue.tracks.slice(queue.index + 1));
+      expect(queue.tracks).toHaveLength(5 + step);
+      expect(waiting).toHaveLength(4);
+      expect(new Set([...waiting, result.current.track!.id]).size).toBe(5); // all different
+    }
+
+    act(() => result.current.setShuffle(false));
+    const { queue } = result.current;
+    expect(queue.tracks).toHaveLength(queue.index + 1); // every original song was played
+  });
+
+  it('also adds a song when one ends by itself', async () => {
+    const { result } = await startPlayer(songs, 0);
+    act(() => result.current.setShuffle(true));
+    act(() => {
+      MockAudio.instances[0].dispatchEvent(new Event('ended'));
+    });
+    expect(result.current.queue.index).toBe(1);
+    expect(result.current.queue.tracks).toHaveLength(6);
+  });
+
+  it('does not bring back a song you removed', async () => {
+    const { result } = await startPlayer(songs, 0);
+    act(() => result.current.setShuffle(true));
+    const removed = result.current.queue.tracks[3].id;
+    act(() => result.current.remove(3));
+    for (let step = 0; step < 8; step += 1) act(() => result.current.next());
+
+    expect(ids(result.current.queue.tracks)).not.toContain(removed);
+  });
+
+  it('adds nothing when nothing is next', async () => {
+    const { result } = await startPlayer(songs, 4);
+    act(() => result.current.setShuffle(true));
+    expect(ids(result.current.queue.tracks)).toEqual([1, 2, 3, 4, 5]);
+    act(() => result.current.next());
+    expect(result.current.queue.index).toBe(4);
+    expect(result.current.queue.tracks).toHaveLength(5);
+  });
+
+  it('puts the whole list in "Next up" when it starts from the middle with shuffle on', async () => {
+    const { result } = await startPlayer(songs, 0);
+    act(() => result.current.setShuffle(true));
+    act(() => result.current.playTracks(songs, 3));
+
+    expect(result.current.queue.index).toBe(0);
+    expect(result.current.track?.id).toBe(4);
+    expect(ids(result.current.queue.tracks).sort()).toEqual([1, 2, 3, 4, 5]);
+
+    act(() => result.current.setShuffle(false));
+    expect(ids(result.current.queue.tracks)).toEqual([4, 5, 1, 2, 3]);
+  });
+});
+
 describe('Persistent playback state', () => {
   const userId = 'player-recovery-test';
 
@@ -826,12 +981,14 @@ describe('Resume playback UI', () => {
 
   function openResumePlayer() {
     render(
-      <PlayerProvider
-        userId={userId}
-        resolveStream={resolveStream}
-      >
-        <PlayerControls />
-      </PlayerProvider>,
+      <MemoryRouter>
+        <PlayerProvider
+          userId={userId}
+          resolveStream={resolveStream}
+        >
+          <PlayerControls />
+        </PlayerProvider>
+      </MemoryRouter>,
     );
   }
 

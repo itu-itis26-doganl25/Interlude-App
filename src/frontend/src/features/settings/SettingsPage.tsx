@@ -1,5 +1,5 @@
 // Owner: C (Sudenaz). Account settings page (WBS-4.6, FR-59, FR-63).
-//   /settings: privacy and playback switches, e-mail, password, account deletion.
+//   /settings: privacy switches, e-mail, password, account deletion.
 
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -37,7 +37,7 @@ export function SettingsPage() {
   return (
     <section className="page-container cat-page" aria-labelledby="settings-title">
       <h1 id="settings-title" className="page-heading">Settings</h1>
-      <p className="page-lede">Choose what others see and how playback behaves, and manage your account.</p>
+      <p className="page-lede">Choose what others see, and manage your account.</p>
       {/* Two columns on wide screens: preferences and account removal on the left,
           e-mail and password on the right. One column on narrow screens. */}
       <div className="settings-sections">
@@ -68,31 +68,19 @@ function Section({ id, title, danger = false, children }: {
   );
 }
 
-// ---------- Privacy and playback switches ----------
+// ---------- Privacy switches ----------
 
-type Group = 'Privacy' | 'Playback';
-
-/** `hide`: the switch shows the opposite of the stored "show_…" value. */
-const SWITCHES: { key: keyof Settings; group: Group; label: string; hint: string; hide?: boolean }[] = [
+/** Each switch hides something, so it shows the opposite of the stored "show_…" value. */
+const SWITCHES: { key: keyof Settings; label: string; hint: string }[] = [
   {
-    key: 'show_listening_now', group: 'Privacy', hide: true,
+    key: 'show_listening_now',
     label: "Hide what I'm listening to",
     hint: 'Friends no longer see the song you are playing or the room you are in.',
   },
   {
-    key: 'show_recently_played', group: 'Privacy', hide: true,
+    key: 'show_recently_played',
     label: 'Hide my recently played songs',
     hint: 'Others no longer see them on your profile. You still do.',
-  },
-  {
-    key: 'autoplay', group: 'Playback',
-    label: 'Autoplay',
-    hint: 'Keep playing similar songs when your queue ends.',
-  },
-  {
-    key: 'data_saver', group: 'Playback',
-    label: 'Data saver',
-    hint: 'Use less mobile data in the Interlude app.',
   },
 ];
 
@@ -101,7 +89,7 @@ function PreferenceSections() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<{ group: Group; text: string } | null>(null);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -111,17 +99,17 @@ function PreferenceSections() {
     return () => { cancelled = true; };
   }, [attempt]);
 
-  async function save(key: keyof Settings, value: boolean, group: Group) {
+  async function save(key: keyof Settings, value: boolean) {
     if (!settings) return;
     const before = settings;
     setSettings({ ...settings, [key]: value }); // show the change at once
-    setSaveError(null);
+    setSaveError('');
     setSaving(true);
     try {
       setSettings(await updateSettings({ [key]: value }));
     } catch {
       setSettings(before); // undo: the switch shows what is really saved
-      setSaveError({ group, text: 'Your change could not be saved. Please try again.' });
+      setSaveError('Your change could not be saved. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -129,7 +117,7 @@ function PreferenceSections() {
 
   if (loadFailed || !settings) {
     return (
-      <Section id="settings-preferences" title="Privacy and playback">
+      <Section id="settings-privacy" title="Privacy">
         {loadFailed
           ? <ErrorState message="Your settings could not be loaded."
               onRetry={() => { setLoadFailed(false); setAttempt((n) => n + 1); }} />
@@ -139,26 +127,20 @@ function PreferenceSections() {
   }
 
   return (
-    <>
-      {(['Privacy', 'Playback'] as const).map((group) => (
-        <Section key={group} id={`settings-${group.toLowerCase()}`} title={group}>
-          {SWITCHES.filter((item) => item.group === group).map((item) => (
-            <Switch
-              key={item.key}
-              id={`setting-${item.key}`}
-              label={item.label}
-              hint={item.hint}
-              checked={item.hide ? !settings[item.key] : settings[item.key]}
-              disabled={saving}
-              onChange={(checked) => void save(item.key, item.hide ? !checked : checked, group)}
-            />
-          ))}
-          {saveError?.group === group && (
-            <p className="auth-banner auth-banner-error" role="alert">{saveError.text}</p>
-          )}
-        </Section>
+    <Section id="settings-privacy" title="Privacy">
+      {SWITCHES.map((item) => (
+        <Switch
+          key={item.key}
+          id={`setting-${item.key}`}
+          label={item.label}
+          hint={item.hint}
+          checked={!settings[item.key]}
+          disabled={saving}
+          onChange={(checked) => void save(item.key, !checked)}
+        />
       ))}
-    </>
+      {saveError && <p className="auth-banner auth-banner-error" role="alert">{saveError}</p>}
+    </Section>
   );
 }
 

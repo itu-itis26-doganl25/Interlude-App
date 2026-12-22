@@ -22,6 +22,13 @@ def song(artist, title, genres=(), **kwargs):
     return created
 
 
+def album(artist, title, **kwargs):
+    """An album with one published song: albums without one are not listed."""
+    created = Album.objects.create(title=title, artist=artist, **kwargs)
+    song(artist, f"{title} track", album=created)
+    return created
+
+
 def titles(response):
     assert response.status_code == 200, response.content
     return [item["title"] for item in response.json()["results"]]
@@ -215,20 +222,20 @@ class TestOrderingAndPagination:
 # --------------------------------------------------------------------------
 class TestAlbumSearch:
     def test_search_albums_by_title_and_artist(self, api_client, musician, other_musician):
-        Album.objects.create(title="Live in Izmir", artist=musician)
-        Album.objects.create(title="Studio Days", artist=other_musician)
+        album(musician, "Live in Izmir")
+        album(other_musician, "Studio Days")
         assert titles(api_client.get(ALBUMS, {"search": "live"})) == ["Live in Izmir"]
         result = titles(api_client.get(ALBUMS, {"search": other_musician.username}))
         assert result == ["Studio Days"]
 
     def test_filter_albums_by_artist(self, api_client, musician, other_musician):
-        Album.objects.create(title="Mine", artist=musician)
-        Album.objects.create(title="Theirs", artist=other_musician)
+        album(musician, "Mine")
+        album(other_musician, "Theirs")
         assert titles(api_client.get(ALBUMS, {"artist": musician.id})) == ["Mine"]
 
     def test_order_albums_by_release_date(self, api_client, musician):
-        Album.objects.create(title="Old", artist=musician, release_date="2020-01-01")
-        Album.objects.create(title="New", artist=musician, release_date="2026-01-01")
+        album(musician, "Old", release_date="2020-01-01")
+        album(musician, "New", release_date="2026-01-01")
         result = titles(api_client.get(ALBUMS, {"ordering": "-release_date"}))
         assert result == ["New", "Old"]
 

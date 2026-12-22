@@ -144,6 +144,11 @@ button { cursor: pointer; }
 .cover-empty.cover-empty svg { color: var(--text); opacity: .85; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .35)); }
 .room-song-artwork-empty { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; }
 
+/* A song title kept to one line: "..." when it does not fit (its title attribute has it all). */
+.song-name { display: inline-block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* A cover that opens its song or album (CoverLink); it takes the cover's own size. */
+.cover-link { display: block; flex: none; }
+
 /* Shell ------------------------------------------------------------------ */
 /* Sidebar and top bar: development's design (only the colours of the page behind them come from glass). */
 .app-shell { min-height: 100vh; display: flex; }

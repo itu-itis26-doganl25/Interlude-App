@@ -12,8 +12,10 @@ screen, web library pages). Logged-in users only; each user sees only their own.
     GET    /api/library/playlists/<id>/       {"saved": bool, "can_save": bool}
     POST   /api/library/playlists/<id>/       save someone else's playlist
     DELETE /api/library/playlists/<id>/       unsave a playlist
+    GET    /api/library/artist-playlists/     saved "All about <artist>" playlists (paginated)
+    GET, POST, DELETE /api/library/artist-playlists/<artist id>/   the same three calls
 
-The three lists take `?ordering=recent` (newest like / save first, the default),
+The lists take `?ordering=recent` (newest like / save first, the default),
 `title` or `artist`. Own playlists (/api/playlists/) and followed artists
 (/api/profiles/<my id>/following/) have their own endpoints.
 """
@@ -35,11 +37,12 @@ from apps.playlists.serializers import PlaylistSerializer
 from apps.profiles.serializers import person_card
 
 from . import services
-from .models import SavedAlbum, SavedPlaylist
+from .models import SavedAlbum, SavedArtistPlaylist, SavedPlaylist
 from .serializers import (
     LibraryOverviewSerializer,
     OverviewQuerySerializer,
     SavedAlbumSerializer,
+    SavedArtistPlaylistSerializer,
     SavedPlaylistSerializer,
     SaveStateSerializer,
     SaveStatusSerializer,
@@ -92,6 +95,9 @@ class LibraryView(APIView):
             "saved_playlists": section(
                 services.saved_playlists(user), limit, many(SavedPlaylistSerializer)
             ),
+            "saved_artist_playlists": section(
+                services.saved_artist_playlists(user), limit, many(SavedArtistPlaylistSerializer)
+            ),
         })
 
 
@@ -99,8 +105,8 @@ class SaveToggleView(APIView):
     """GET tells whether it is saved, POST saves, DELETE unsaves; all idempotent."""
 
     permission_classes = [IsAuthenticated]
-    model = None  # SavedAlbum or SavedPlaylist
-    field = ""  # "album" or "playlist"
+    model = None  # SavedAlbum, SavedPlaylist or SavedArtistPlaylist
+    field = ""  # "album", "playlist" or "artist"
 
     def target(self, request, pk):
         raise NotImplementedError
@@ -186,6 +192,32 @@ class SavedPlaylistView(SaveToggleView):
         return get_object_or_404(services.savable_playlists(request.user), pk=pk)
 
 
+@extend_schema_view(
+    get=extend_schema(
+        summary="Is this artist's \"All about\" playlist in your library?",
+        responses=SaveStateSerializer,
+    ),
+    post=extend_schema(
+        summary="Save an artist's \"All about\" playlist to your library",
+        description="404 for an artist with no published song or a deactivated account.",
+        request=None,
+        responses={200: SaveStatusSerializer, 201: SaveStatusSerializer},
+    ),
+    delete=extend_schema(
+        summary="Remove an artist's \"All about\" playlist from your library",
+        request=None,
+        responses={200: SaveStatusSerializer},
+    ),
+)
+@extend_schema(tags=["library"])
+class SavedArtistPlaylistView(SaveToggleView):
+    model = SavedArtistPlaylist
+    field = "artist"
+
+    def target(self, request, pk):
+        return get_object_or_404(services.artist_playlists(), pk=pk)
+
+
 class SectionListView(generics.ListAPIView):
     """One library section, paginated, in the `?ordering=` asked for (400 if unknown)."""
 
@@ -240,3 +272,17 @@ class SavedPlaylistListView(SectionListView):
 
     def build(self, user, ordering):
         return services.saved_playlists(user, ordering)
+
+
+@extend_schema_view(
+    get=extend_schema(
+        summary="\"All about\" playlists of artists you saved", parameters=[ORDERING_PARAMETER]
+    )
+)
+@extend_schema(tags=["library"])
+class SavedArtistPlaylistListView(SectionListView):
+    serializer_class = SavedArtistPlaylistSerializer
+    empty = SavedArtistPlaylist.objects.none()
+
+    def build(self, user, ordering):
+        return services.saved_artist_playlists(user, ordering)

@@ -117,7 +117,7 @@ export function LikedSongsPage() {
             {songs.map((song) => (
               <li className="playlist-track" key={song.id}>
                 <div className="playlist-track-info">
-                  <Link to={links.track(String(song.id))}><strong>{song.title}</strong></Link>
+                  <Link to={links.track(String(song.id))}><strong title={song.title}>{song.title}</strong></Link>
                   <span>{song.artist.username}</span>
                 </div>
                 <span>{formatDuration(song.duration_seconds)}</span>

@@ -99,7 +99,8 @@
   border-bottom-color: var(--line-strong);
 }
 .track-table th:nth-child(1), .track-table td:nth-child(1) { width: 40px; color: var(--muted); text-align: left; }
-.track-table th:nth-child(2) { text-align: left; overflow-wrap: anywhere; }
+/* Takes the space the numbers leave, and no more: a long title ends with "...". */
+.track-table th:nth-child(2) { width: 100%; max-width: 0; text-align: left; }
 .track-table tbody th { font-weight: 500; }
 .track-table tbody th a:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .track-table tbody tr:hover { background: var(--ink-2); }

@@ -10,7 +10,7 @@ from django.db.models import BooleanField, Count, Exists, F, OuterRef, QuerySet,
 from apps.accounts.models import Role
 from apps.analytics.discovery import recently_played
 from apps.analytics.services import counted_play
-from apps.catalogue.models import Album, Song
+from apps.catalogue.models import Album, Song, SongLike
 
 from .models import Follow
 
@@ -84,21 +84,33 @@ def followed_artists(user, viewer) -> list:
     return [(row.followee, row.is_following) for row in rows[:FOLLOWED_ARTISTS_LIMIT]]
 
 
-def popular_songs(musician, limit: int = POPULAR_SONGS_LIMIT) -> list[Song]:
-    """The musician's most played published songs, all time, under the FR-36 play rule."""
+def popular_songs(musician, viewer, limit: int = POPULAR_SONGS_LIMIT) -> list[Song]:
+    """
+    The musician's most played published songs, all time, under the FR-36 play rule.
+    `is_liked` says whether `viewer` likes the song (the heart on each row).
+    """
+    liked = (
+        Exists(SongLike.objects.filter(user=viewer, song=OuterRef("pk")))
+        if viewer.is_authenticated
+        else Value(False, output_field=BooleanField())
+    )
     return list(
         Song.objects.filter(artist=musician, is_published=True)
         .select_related("artist", "album")
         .annotate(
-            play_count=Count("listening_events", filter=counted_play("listening_events__"))
+            play_count=Count("listening_events", filter=counted_play("listening_events__")),
+            is_liked=liked,
         )
         .order_by("-play_count", "-created_at")[:limit]
     )
 
 
-def albums(musician) -> QuerySet[Album]:
-    """Newest release first; albums without a release date last."""
-    return Album.objects.filter(artist=musician).order_by(
+def albums(musician, viewer) -> QuerySet[Album]:
+    """
+    The albums `viewer` may see (at least one visible song, as in the catalogue), newest
+    release first; albums without a release date last.
+    """
+    return Album.objects.visible_to(viewer).filter(artist=musician).order_by(
         F("release_date").desc(nulls_last=True), "-created_at"
     )
 

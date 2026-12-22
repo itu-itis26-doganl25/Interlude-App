@@ -178,7 +178,7 @@ function PlaylistDetails({ id }: { id: number }) {
       <Link to={paths.playlists}>Back to my library</Link>
 
       <header className="playlist-header playlist-header-with-cover">
-        <PlaylistCover src={playlist.cover_url} className="playlist-header-cover" />
+        <PlaylistCover src={playlist.cover_url} seed={playlist.id} className="playlist-header-cover" />
         <div className="playlist-header-text">
         <h1>{playlist.name}</h1>
         {playlist.description && (
@@ -298,6 +298,7 @@ function PlaylistDetails({ id }: { id: number }) {
           initialName={playlist.name}
           initialDescription={playlist.description}
           initialCoverUrl={playlist.cover_url}
+          coverSeed={playlist.id}
           onSubmit={saveDetails}
           onClose={closeDialog}
         />
@@ -338,7 +339,7 @@ function PlaylistDetails({ id }: { id: number }) {
             {orderedItems.map((item) => (
               <li className="playlist-track" key={item.id}>
                 <div className="playlist-track-info">
-                  <strong>
+                  <strong title={item.is_playable ? item.song?.title : undefined}>
                     {item.is_playable && item.song
                       ? (
                         <Link className="playlist-link" to={links.track(String(item.song.id))}>

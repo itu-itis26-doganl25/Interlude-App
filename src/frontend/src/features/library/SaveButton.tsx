@@ -107,3 +107,17 @@ export function SaveAlbumButton({ albumId }: { albumId: number }) {
     />
   );
 }
+
+/** Save / unsave button for an artist's automatic "All about" playlist. */
+export function SaveArtistPlaylistButton({ artistId }: { artistId: number }) {
+  return (
+    <SaveButton
+      itemKey={`artist-playlist-${artistId}`}
+      load={() => libraryApi.artistPlaylistSaved(artistId)}
+      save={() => libraryApi.saveArtistPlaylist(artistId)}
+      unsave={() => libraryApi.unsaveArtistPlaylist(artistId)}
+      className="round-button"
+      iconOnly
+    />
+  );
+}

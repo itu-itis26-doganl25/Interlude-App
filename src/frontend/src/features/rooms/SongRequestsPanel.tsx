@@ -265,7 +265,7 @@ export function SongRequestsPanel({
                 <ul className="room-participants song-picker-results">
                   {songs.map((song) => (
                     <li key={song.id}>
-                      <span>{song.title}</span>
+                      <span className="song-name" title={song.title}>{song.title}</span>
                       <button
                         type="button"
                         className="playlist-button"

@@ -145,8 +145,12 @@ function FriendRow({ friend }: { friend: Listening }) {
         </Link>
         <p className="friends-row-song">
           <Icon name="headphones" aria-hidden="true" />
-          <span>{song.title}</span>
-          <span className="friends-row-artist">{song.artist.display_name || song.artist.username}</span>
+          <Link className="friends-row-link" to={links.track(String(song.id))} title={song.title}>
+            {song.title}
+          </Link>
+          <Link className="friends-row-link friends-row-artist" to={links.musician(String(song.artist.id))}>
+            {song.artist.display_name || song.artist.username}
+          </Link>
         </p>
         <p className="friends-row-room">
           {room === null

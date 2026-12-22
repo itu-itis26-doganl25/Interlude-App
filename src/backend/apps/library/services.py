@@ -6,13 +6,13 @@ drops out (its save is kept and it returns if it becomes visible again).
 from django.db.models import Count, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import Lower
 
-from apps.accounts.models import Role
+from apps.accounts.models import Role, User
 from apps.catalogue.models import Album, Song, SongLike
 from apps.catalogue.search import visible_albums
 from apps.playlists.models import Playlist
 from apps.profiles.services import following_of
 
-from .models import SavedAlbum, SavedPlaylist
+from .models import SavedAlbum, SavedArtistPlaylist, SavedPlaylist
 
 # ?ordering= of the section lists. "recent" is when the user liked / saved the item;
 # "artist" is the song's or album's artist, and a playlist's owner. Ties: title, id.
@@ -73,6 +73,25 @@ def saved_playlists(user, ordering: str = "recent") -> QuerySet[Playlist]:
         .filter(saved_at__isnull=False)
     )
     return _ordered(playlists, ordering, "saved_at", "name", "owner__username")
+
+
+def artist_playlists() -> QuerySet[User]:
+    """Musicians with an "All about" playlist: active, with at least one published song."""
+    return (
+        User.objects.musicians()
+        .filter(is_active=True)
+        .annotate(song_count=Count("songs", filter=Q(songs__is_published=True)))
+        .filter(song_count__gt=0)
+    )
+
+
+def saved_artist_playlists(user, ordering: str = "recent") -> QuerySet[User]:
+    artists = (
+        artist_playlists()
+        .annotate(saved_at=_saved_at(SavedArtistPlaylist, "artist", user))
+        .filter(saved_at__isnull=False)
+    )
+    return _ordered(artists, ordering, "saved_at", "display_name", "username")
 
 
 def own_playlists(user) -> QuerySet[Playlist]:

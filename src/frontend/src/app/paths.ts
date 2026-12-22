@@ -24,6 +24,7 @@ export const paths = {
   userFollowing: '/users/:userId/following',
   user: '/users/:userId',
   musician: '/musicians/:musicianId',
+  musicianSongs: '/musicians/:musicianId/songs',
   reportMusician: '/musicians/:musicianId/report',
   stats: '/stats',
   dashboard: '/dashboard',
@@ -42,6 +43,8 @@ export const links = {
   musician: (id: string) => `/musicians/${encodeURIComponent(id)}`,
   userFollowers: (id: string) => `/users/${encodeURIComponent(id)}/followers`,
   userFollowing: (id: string) => `/users/${encodeURIComponent(id)}/following`,
+  /** "All about <artist>": every published song of a musician. */
+  musicianSongs: (id: string) => `/musicians/${encodeURIComponent(id)}/songs`,
   reportMusician: (id: string) => `/musicians/${encodeURIComponent(id)}/report`,
   search: (query: string) => `/search?q=${encodeURIComponent(query)}`,
   /** The catalogue's song list filtered by one genre. */

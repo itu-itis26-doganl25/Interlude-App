@@ -62,6 +62,60 @@ async function openCreation() {
   }));
 }
 
+describe('The pop-up', () => {
+  const lists = Array.from({ length: 130 }, (_, i) => ({ id: i + 1, name: `List ${i + 1}` }));
+
+  function mockPages() {
+    listMock.mockImplementation(async (page = 1, size = 20) => ({
+      count: lists.length,
+      next: page * size < lists.length ? 'next' : null,
+      previous: page > 1 ? 'previous' : null,
+      results: lists.slice((page - 1) * size, page * size),
+    }) as Awaited<ReturnType<typeof playlistApi.list>>);
+  }
+
+  it('lists every playlist without page buttons', async () => {
+    mockPages();
+    render(<AddToPlaylist songId={12} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to playlist' }));
+
+    expect(await screen.findAllByRole('radio')).toHaveLength(130);
+    expect(screen.queryByRole('button', { name: /Previous|Next/ })).not.toBeInTheDocument();
+  });
+
+  it('is outside the row it was opened from and closes with Esc, × and a click outside', async () => {
+    const { container } = render(<AddAlbumToPlaylist albumId={4} />);
+    const closers = [
+      () => fireEvent.keyDown(document, { key: 'Escape' }),
+      () => fireEvent.click(screen.getByRole('button', { name: 'Close' })),
+      () => fireEvent.mouseDown(screen.getByRole('dialog').parentElement!),
+    ];
+    for (const close of closers) {
+      const button = screen.getByRole('button', { name: 'Add album to playlist' });
+      fireEvent.click(button);
+      const dialog = screen.getByRole('dialog', { name: 'Add album to playlist' });
+      expect(container).not.toContainElement(dialog);
+      await screen.findByText('Create a playlist first.');
+      close();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(button).toHaveFocus();
+    }
+  });
+
+  it('says when the song is already there, and keeps the list', async () => {
+    mockPages();
+    addSongMock.mockRejectedValueOnce(new Error('This song is already in the playlist.'));
+    render(<AddToPlaylist songId={12} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to playlist' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'List 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add song' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This song is already in the playlist.');
+    expect(addSongMock).toHaveBeenCalledWith(3, 12);
+    expect(screen.getByRole('radio', { name: 'List 3' })).toBeChecked();
+  });
+});
+
 describe('Inline playlist creation', () => {
   it('creates a playlist and adds the selected song', async () => {
     render(<AddToPlaylist songId={12} />);
@@ -131,8 +185,7 @@ describe('Inline playlist creation', () => {
     expect(await screen.findByRole('alert'))
       .toHaveTextContent('Playlist created, but adding failed.');
 
-    expect(screen.getByLabelText('Choose a playlist'))
-      .toHaveValue('7');
+    expect(screen.getByRole('radio', { name: 'Road Trip' })).toBeChecked();
 
     fireEvent.click(screen.getByRole('button', {
       name: 'Add song',

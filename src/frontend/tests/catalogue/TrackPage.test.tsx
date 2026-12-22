@@ -71,6 +71,8 @@ describe('Track page (WBS-7.2)', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading track');
     expect(await screen.findByRole('heading', { name: 'Reckoner', level: 1 })).toBeInTheDocument();
+    // A long name is cut to one line; the full one shows on hover.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('title', 'Reckoner');
     expect(screen.getByRole('link', { name: 'radiohead' })).toHaveAttribute('href', '/musicians/5');
     expect(screen.getByRole('link', { name: 'In Rainbows' })).toHaveAttribute('href', '/albums/2');
     expect(screen.queryByText(/track 2/)).not.toBeInTheDocument(); // the track number is not shown
@@ -282,4 +284,4 @@ describe('Track detail playback integration (WBS-8.2)', () => {
     expect(screen.getByTestId('queue-ids'))
       .toBeEmptyDOMElement();
   });
-});
+});

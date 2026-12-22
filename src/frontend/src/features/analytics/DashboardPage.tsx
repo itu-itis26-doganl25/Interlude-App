@@ -120,7 +120,11 @@ function TrackTable({ tracks }: { tracks: TrackStats[] }) {
             <tr key={track.song_id}>
               {/* Tracks without plays come last and are not ranked. */}
               <td>{track.plays > 0 ? i + 1 : '–'}</td>
-              <th scope="row"><Link to={links.track(String(track.song_id))}>{track.title}</Link></th>
+              <th scope="row">
+                <Link className="song-name" to={links.track(String(track.song_id))} title={track.title}>
+                  {track.title}
+                </Link>
+              </th>
               <td>{formatCount(track.plays)}</td>
               <td>{formatCount(track.likes)}</td>
               <td>{formatCount(track.skips)}</td>

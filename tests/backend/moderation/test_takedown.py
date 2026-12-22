@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
-from apps.catalogue.models import Song
+from apps.catalogue.models import Album, Song
 from apps.moderation.models import CopyrightReport
 from apps.rooms.models import Room
 
@@ -127,3 +127,27 @@ def test_only_admins_can_remove(api_client, listener, reported):
     assert api_client.post(remove_url(reported)).status_code == status.HTTP_403_FORBIDDEN
     reported.song.refresh_from_db()
     assert reported.song.is_published
+
+
+def test_albums_of_a_banned_musician_disappear_everywhere(
+    api_client, listener, musician, make_song, make_report, take_down
+):
+    album = Album.objects.create(title="Stolen Album", artist=musician)
+    song = make_song(musician, title="Stolen Tune")
+    song.album = album
+    song.save()
+    album_url = f"/api/catalogue/albums/{album.id}/"
+    api_client.force_authenticate(listener)
+    assert api_client.get(album_url).status_code == 200
+    assert api_client.post(f"/api/library/albums/{album.id}/").status_code == 201
+
+    take_down(make_report(listener, song))
+
+    api_client.force_authenticate(listener)
+    assert api_client.get(album_url).status_code == 404
+    assert api_client.get("/api/catalogue/albums/").data["count"] == 0
+    assert api_client.get("/api/catalogue/albums/", {"artist": musician.id}).data["count"] == 0
+    assert api_client.get("/api/search/", {"q": "stolen"}).data["albums"]["count"] == 0
+    assert api_client.get("/api/library/").data["saved_albums"]["count"] == 0
+    assert api_client.get("/api/analytics/browse/").data["new_albums"] == []
+    assert api_client.get(f"/api/profiles/{musician.id}/").status_code == 404

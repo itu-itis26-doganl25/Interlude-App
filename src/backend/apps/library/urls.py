@@ -11,4 +11,11 @@ urlpatterns = [
     path("albums/<int:pk>/", views.SavedAlbumView.as_view(), name="album"),
     path("playlists/", views.SavedPlaylistListView.as_view(), name="playlists"),
     path("playlists/<int:pk>/", views.SavedPlaylistView.as_view(), name="playlist"),
+    path(
+        "artist-playlists/", views.SavedArtistPlaylistListView.as_view(), name="artist-playlists"
+    ),
+    path(
+        "artist-playlists/<int:pk>/", views.SavedArtistPlaylistView.as_view(),
+        name="artist-playlist",
+    ),
 ]

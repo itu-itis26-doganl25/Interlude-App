@@ -178,7 +178,7 @@ export function SongRequestLibrary({
           <ul className="room-participants song-picker-results">
             {result.songs.map((song) => (
               <li key={song.id}>
-                <span>{song.title}</span>
+                <span className="song-name" title={song.title}>{song.title}</span>
                 <button
                   type="button"
                   className="playlist-button"

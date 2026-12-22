@@ -1,10 +1,17 @@
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from apps.catalogue.models import Song
 
 from .models import Playlist, PlaylistItem
+
+
+class SongAlreadyInPlaylist(APIException):
+    status_code = 409
+    default_detail = "This song is already in the playlist."
+    default_code = "song_already_in_playlist"
 
 
 def append_new_songs(playlist: Playlist, songs: list[Song]) -> tuple[list[PlaylistItem], int]:
@@ -29,10 +36,15 @@ def append_new_songs(playlist: Playlist, songs: list[Song]) -> tuple[list[Playli
 
 
 def append_song(playlist: Playlist, song: Song) -> PlaylistItem:
-    """Add a song at the end. The playlist row is locked so that two concurrent adds
-    cannot take the same position (the unique constraint is the last line of defence)."""
+    """
+    Add a song at the end. The playlist row is locked first, so of two concurrent adds
+    of the same song the second one sees the first and is refused, and two different
+    songs cannot take the same position. Raises SongAlreadyInPlaylist.
+    """
     with transaction.atomic():
         Playlist.objects.select_for_update().filter(pk=playlist.pk).first()
+        if playlist.items.filter(song=song).exists():
+            raise SongAlreadyInPlaylist
         last = playlist.items.aggregate(last=Max("position"))["last"]
         item = PlaylistItem.objects.create(
             playlist=playlist, song=song, position=0 if last is None else last + 1

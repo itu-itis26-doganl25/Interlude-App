@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
-import { ArtistLink, Cover, EmptyState, ErrorState, LoadingState } from '../catalogue/shared';
+import { ArtistLink, Cover, CoverLink, EmptyState, ErrorState, LoadingState } from '../catalogue/shared';
 import { useLoad } from '../catalogue/useLoad';
 import '../catalogue/catalogue.css';
 import { analyticsApi } from './api';
@@ -64,8 +64,8 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
         <div className="top-lists">
           <TopList title="Top songs" empty="No songs in this period.">
             {stats.top_songs.map(({ song, plays }) => (
-              <TopRow key={song.id} plays={plays} cover={<Cover src={song.cover} seed={song.id} size="sm" />}>
-                <Link className="cat-song-title" to={links.track(String(song.id))}>{song.title}</Link>
+              <TopRow key={song.id} plays={plays} cover={<CoverLink to={links.track(String(song.id))}><Cover src={song.cover} seed={song.id} size="sm" /></CoverLink>}>
+                <Link className="cat-song-title" to={links.track(String(song.id))} title={song.title}>{song.title}</Link>
                 <ArtistLink artist={song.artist} />
               </TopRow>
             ))}
@@ -81,7 +81,7 @@ function StatsContent({ stats }: { stats: ListenerStats }) {
           </TopList>
           <TopList title="Top albums" empty="None of these plays are from an album.">
             {stats.top_albums.map(({ album, plays }) => (
-              <TopRow key={album.id} plays={plays} cover={<Cover src={album.cover} seed={album.id} icon="disc" size="sm" />}>
+              <TopRow key={album.id} plays={plays} cover={<CoverLink to={links.album(String(album.id))}><Cover src={album.cover} seed={album.id} icon="disc" size="sm" /></CoverLink>}>
                 <Link className="cat-song-title" to={links.album(String(album.id))}>{album.title}</Link>
                 <ArtistLink artist={album.artist} />
               </TopRow>

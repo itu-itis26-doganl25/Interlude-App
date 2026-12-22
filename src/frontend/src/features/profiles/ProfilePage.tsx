@@ -5,15 +5,16 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
 import { releaseYear } from '../catalogue/format';
 import {
-  Cover, EmptyState, ErrorState, LoadingState, SongList, SongRow,
+  Cover, CoverLink, EmptyState, ErrorState, LoadingState, SongList, SongRow,
 } from '../catalogue/shared';
 import type { SongRowData } from '../catalogue/shared';
 import { PublicPlaylists } from '../playlists/PublicPlaylists';
 import { getMyProfile, getProfile, isMusicianProfile } from './api';
 import type { AlbumCard, ListenerProfile, MusicianProfile, Profile, SongCard } from './api';
+import { AllAboutCard } from './AllAboutArtist';
 import { Avatar } from './Avatar';
 import { FollowButton } from './FollowButton';
-import { PersonRow } from './PersonRow';
+import { FollowedArtists } from './FollowedArtists';
 import { OnRepeat } from './OnRepeat';
 
 type LoadState =
@@ -22,13 +23,16 @@ type LoadState =
   | { status: 'not-found' }
   | { status: 'error' };
 
+/** How many songs "Recently played" shows. */
+const RECENT_SHOWN = 5;
+
 const ROLE_LABELS = { listener: 'LISTENER', musician: 'MUSICIAN', admin: 'ADMIN' } as const;
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
-function toSongRow(song: SongCard): SongRowData {
+function toSongRow(song: SongCard & { is_liked?: boolean }): SongRowData {
   return {
     id: song.id,
     title: song.title,
@@ -38,6 +42,7 @@ function toSongRow(song: SongCard): SongRowData {
     genres: [],
     cover: song.cover,
     duration_seconds: song.duration_seconds,
+    is_liked: song.is_liked, // the row shows a heart when it is known
   };
 }
 
@@ -122,9 +127,7 @@ function LoadedProfile({ profile, saved }: { profile: Profile; saved: boolean })
               if (count === undefined) setFollowing((current) => current + (isFollowing ? 1 : -1));
             }} />
         )}
-       <div className="profile-section">
-        <PublicPlaylists userId={profile.user.id} />
-      </div>
+      <PublicPlaylists userId={profile.user.id} isMe={profile.is_me} />
     </section>
   );
 }
@@ -191,26 +194,19 @@ function ListenerSections({ profile, onArtistFollowChange }: {
 }) {
   return (
     <>
-      <section className="profile-section" aria-labelledby="recent-title">
-        <h2 id="recent-title">Recently played</h2>
-        {profile.recently_played.length > 0
-          ? <ProfileSongs songs={profile.recently_played} label="Recently played" />
-          : <EmptyState>Nothing played yet.</EmptyState>}
-      </section>
-      {profile.followed_artists.length > 0 && (
-        <section className="profile-section" aria-labelledby="artists-title">
-          <h2 id="artists-title">Followed artists</h2>
-          <ul className="person-list">
-            {profile.followed_artists.map((artist) => (
-              // Buttons only on my own page: elsewhere one of these artists could be me.
-              <PersonRow key={artist.id} person={artist} action={profile.is_me && (
-                <FollowButton userId={artist.id} name={artist.display_name || artist.username}
-                  following={artist.is_following} onChange={onArtistFollowChange} />
-              )} />
-            ))}
-          </ul>
+      {/* Empty on someone else's profile (or hidden by them): no section at all. */}
+      {(profile.is_me || profile.recently_played.length > 0) && (
+        <section className="profile-section" aria-labelledby="recent-title">
+          <h2 id="recent-title">Recently played</h2>
+          {profile.recently_played.length > 0
+            ? <ProfileSongs songs={profile.recently_played.slice(0, RECENT_SHOWN)} label="Recently played" />
+            : <EmptyState>Nothing played yet.</EmptyState>}
         </section>
       )}
+      <FollowedArtists userId={profile.user.id} isMe={profile.is_me}
+        artists={profile.followed_artists}
+        // The buttons change who I follow, so only my own page's count moves.
+        onFollowChange={profile.is_me ? onArtistFollowChange : () => {}} />
     </>
   );
 }
@@ -231,6 +227,7 @@ function MusicianSections({ profile }: { profile: MusicianProfile }) {
           <ProfileSongs songs={profile.popular_songs} label="Popular songs" />
         </section>
       )}
+      <AllAboutCard artist={profile.user} />
       {profile.albums.length > 0 && (
         <section className="profile-section" aria-labelledby="albums-title">
           <h2 id="albums-title">Albums</h2>
@@ -254,7 +251,9 @@ function AlbumGrid({ albums }: { albums: AlbumCard[] }) {
     <div className="cat-album-grid">
       {albums.map((album) => (
         <article key={album.id} className="cat-album-card">
-          <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+          <CoverLink to={links.album(String(album.id))}>
+            <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+          </CoverLink>
           <Link className="cat-album-title" to={links.album(String(album.id))}>{album.title}</Link>
           {album.release_date && <span className="cat-muted">{releaseYear(album.release_date)}</span>}
         </article>

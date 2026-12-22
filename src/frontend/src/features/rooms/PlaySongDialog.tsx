@@ -91,7 +91,7 @@ export function PlaySongDialog({ connected, onPlay, onClose }: {
           {results.map((song) => (
             <li className="playlist-track" key={song.id}>
               <div className="playlist-track-info">
-                <strong>{song.title}</strong>
+                <strong title={song.title}>{song.title}</strong>
                 <span>{song.artist.username}</span>
               </div>
               <span>{formatDuration(song.duration_seconds)}</span>

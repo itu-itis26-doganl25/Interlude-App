@@ -9,6 +9,8 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
+from apps.catalogue.models import SongLike
+
 pytestmark = pytest.mark.django_db
 
 
@@ -64,19 +66,49 @@ def test_musician_profile_shows_popular_songs_and_albums(
     for _ in range(3):
         play(hit, listener)
     play(quiet, listener)
-    make_album(musician, "Undated")
-    make_album(musician, "Older", release_date=date(2024, 1, 1))
-    make_album(musician, "Newer", release_date=date(2026, 1, 1))
+    # Only albums with a published song are shown to others.
+    for title, released, published in (
+        ("Undated", None, True),
+        ("Older", date(2024, 1, 1), True),
+        ("Newer", date(2026, 1, 1), True),
+        ("Drafts", date(2026, 2, 1), False),
+    ):
+        make_song(musician, f"{title} track", published=published,
+                  album=make_album(musician, title, release_date=released))
+    make_album(musician, "Empty")
     api_client.force_authenticate(listener)
 
     data = api_client.get(profile_url(musician)).data
 
-    assert [(s["title"], s["play_count"]) for s in data["popular_songs"]] == [
+    assert [(s["title"], s["play_count"]) for s in data["popular_songs"][:2]] == [
         ("Hit", 3),
         ("Quiet", 1),
-    ]  # the draft is never shown
+    ]
+    assert "Draft" not in [s["title"] for s in data["popular_songs"]]  # the draft is never shown
     assert [a["title"] for a in data["albums"]] == ["Newer", "Older", "Undated"]
     assert "recently_played" not in data
+
+
+def test_popular_songs_say_which_ones_the_viewer_likes(
+    api_client, listener, other_listener, musician, make_song
+):
+    mine, theirs = make_song(musician, "Mine"), make_song(musician, "Theirs")
+    SongLike.objects.create(user=listener, song=mine)
+    SongLike.objects.create(user=other_listener, song=theirs)
+    api_client.force_authenticate(listener)
+
+    songs = api_client.get(profile_url(musician)).data["popular_songs"]
+
+    assert {s["title"]: s["is_liked"] for s in songs} == {"Mine": True, "Theirs": False}
+
+
+def test_musician_sees_own_draft_albums_on_the_profile(
+    api_client, musician, make_song, make_album
+):
+    make_song(musician, published=False, album=make_album(musician, "Drafts"))
+    api_client.force_authenticate(musician)
+
+    assert [a["title"] for a in api_client.get(reverse(ME)).data["albums"]] == ["Drafts"]
 
 
 def test_deactivated_or_unknown_user_is_not_found(api_client, listener, musician):

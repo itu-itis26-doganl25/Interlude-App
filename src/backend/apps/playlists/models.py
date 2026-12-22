@@ -62,7 +62,11 @@ class Playlist(models.Model):
 
 
 class PlaylistItem(models.Model):
-    """A song at a position in a playlist. The same song may appear more than once."""
+    """
+    A song at a position in a playlist. A song is added only once (services.py checks
+    under a lock); playlists from before that rule may still hold it twice, which is
+    why there is no unique constraint on (playlist, song).
+    """
 
     playlist = models.ForeignKey(Playlist, on_delete=models.CASCADE, related_name="items")
     song = models.ForeignKey("catalogue.Song", on_delete=models.CASCADE, related_name="+")

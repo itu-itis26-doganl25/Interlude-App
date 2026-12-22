@@ -3,7 +3,11 @@ Playlist API tests (WBS-8.3): FR-47 create/add/remove/rename/delete/play order,
 FR-48 display on profile, UC-18 flows. Each section names what it checks.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 import pytest
+from django.db import connection
 from django.urls import reverse
 
 from apps.playlists import services
@@ -94,12 +98,64 @@ def test_added_songs_keep_their_order(client_for, owner, playlist, make_song):
     assert data["item_count"] == 3
 
 
-def test_same_song_can_be_added_twice(client_for, owner, playlist, make_song):
+def test_same_song_is_not_added_twice(client_for, owner, playlist, make_song):
+    song, other = make_song(), make_song("Other")
+    client = client_for(owner)
+    assert client.post(items(playlist.id), {"song": song.id}, format="json").status_code == 201
+
+    again = client.post(items(playlist.id), {"song": song.id}, format="json")
+
+    assert again.status_code == 409
+    assert again.json()["error"] == {
+        "code": "song_already_in_playlist",
+        "message": "This song is already in the playlist.",
+    }
+    assert playlist.items.count() == 1
+    # Another song still goes in, and so does the same song in another playlist.
+    assert client.post(items(playlist.id), {"song": other.id}, format="json").status_code == 201
+    second = Playlist.objects.create(owner=owner, name="Second")
+    assert client.post(items(second.id), {"song": song.id}, format="json").status_code == 201
+
+
+def test_removed_song_can_be_added_again(client_for, owner, playlist, make_song):
     song = make_song()
     client = client_for(owner)
-    for _ in range(2):
-        client.post(items(playlist.id), {"song": song.id}, format="json")
-    assert playlist.items.count() == 2
+    added = client.post(items(playlist.id), {"song": song.id}, format="json").data
+    assert client.delete(item(playlist.id, added["id"])).status_code == 204
+    assert client.post(items(playlist.id), {"song": song.id}, format="json").status_code == 201
+
+
+def test_duplicates_from_before_the_rule_are_kept(client_for, owner, playlist, make_song):
+    old, new = make_song("Old"), make_song("New")
+    for position in range(2):
+        PlaylistItem.objects.create(playlist=playlist, song=old, position=position)
+    client = client_for(owner)
+    assert client.post(items(playlist.id), {"song": new.id}, format="json").status_code == 201
+    data = client.get(detail(playlist.id)).data
+    assert [i["song"]["title"] for i in data["items"]] == ["Old", "Old", "New"]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.skipif(
+    connection.vendor == "sqlite", reason="SQLite has no row locks; run on PostgreSQL"
+)
+def test_concurrent_adds_of_one_song_make_one_item(client_for, owner, playlist, make_song):
+    song = make_song()
+    start = Barrier(6)
+
+    def add(_):
+        try:
+            start.wait()
+            url = items(playlist.id)
+            return client_for(owner).post(url, {"song": song.id}, format="json").status_code
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(6) as pool:
+        codes = sorted(pool.map(add, range(6)))
+
+    assert codes == [201] + [409] * 5
+    assert playlist.items.count() == 1
 
 
 @pytest.mark.parametrize("song_id", [999_999, None])

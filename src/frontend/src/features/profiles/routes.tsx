@@ -1,4 +1,5 @@
 import { ProfilePage } from './ProfilePage';
+import { AllAboutPage } from './AllAboutArtist';
 import { EditProfilePage } from './EditProfilePage';
 import { FollowListPage } from './FollowListPage';
 import { FriendsPage } from './FriendsPage';
@@ -20,5 +21,6 @@ export const profileRoutes = [
   <Route key="friends" path={paths.friends} element={<FriendsPage />} />,
   <Route key="user" path={paths.user} element={<ProfilePage />} />,
   <Route key="musician" path={paths.musician} element={<ProfilePage />} />,
+  <Route key="musician-songs" path={paths.musicianSongs} element={<AllAboutPage />} />,
   <Route key="report-musician" path={paths.reportMusician} element={<ReportPage />} />,
 ];

@@ -129,6 +129,32 @@ describe('Homepage discovery (WBS-7.5)', () => {
     expect(screen.queryByText('Loading discovery...')).not.toBeInTheDocument();
   });
 
+  it('covers open the song or album page, and Play is a button of its own', async () => {
+    const onAlbum = { ...song(4, 'On an album', 'sunny'), album: 5, album_title: 'Morning' };
+    routeFetch({
+      browse: () => json({ ...feed, new_songs: [...feed.new_songs, onAlbum] }),
+      recent: () => json([]),
+    });
+    openHome();
+    await screen.findByText('Sunrise');
+
+    const coverOf = (title: string) => screen.getByRole('link', { name: title })
+      .closest('li')!.querySelector('.cover-link');
+    expect(coverOf('Blue Hour')).toHaveAttribute('href', '/tracks/1');
+    expect(coverOf('Sunrise')).toHaveAttribute('href', '/tracks/3');
+    expect(coverOf('Solo EP')).toHaveAttribute('href', '/albums/6');
+    const play = screen.getByRole('button', { name: 'Play Sunrise' });
+    expect(play.closest('a')).toBeNull();
+    expect(play.querySelector('.disc-cover')).toBeNull();
+
+    // A single keeps the empty album column, so both rows end with the length.
+    const single = screen.getByRole('link', { name: 'Sunrise' }).closest('li')!;
+    const withAlbum = screen.getByRole('link', { name: 'On an album' }).closest('li')!;
+    expect(single.children).toHaveLength(withAlbum.children.length);
+    expect(single.lastElementChild).toHaveTextContent('3:20');
+    expect(screen.getByRole('link', { name: 'Sunrise' })).toHaveAttribute('title', 'Sunrise');
+  });
+
   it('asks for the browse feed and the recently played list once each', async () => {
     routeFetch({ browse: () => json(feed), recent: () => json(recent) });
 

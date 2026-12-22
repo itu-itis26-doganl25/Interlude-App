@@ -83,7 +83,7 @@ export function RoomTile({ room, showDescription = false }: { room: Room; showDe
             </span>
             <span className="room-tile-song-text">
               <span className="room-tile-song-label">{playing?.is_playing === false ? 'Paused' : 'Now playing'}</span>
-              <span className="room-tile-song-title">{song.title}</span>
+              <span className="room-tile-song-title" title={song.title}>{song.title}</span>
               {playing && <span className="room-tile-song-artist">{playing.artist}</span>}
             </span>
           </div>

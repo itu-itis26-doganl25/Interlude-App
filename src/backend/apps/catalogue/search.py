@@ -234,15 +234,8 @@ def search_songs(query, user):
 
 
 def visible_albums(user):
-    """
-    Albums with at least one song this user may see (same rule as
-    Song.objects.visible_to), so an album of drafts is not public.
-    """
-    albums = Album.objects.all()
-    if user.is_authenticated and user.is_platform_admin:
-        return albums
-    visible_songs = Song.objects.visible_to(user).filter(album=OuterRef("pk"))
-    return albums.filter(Exists(visible_songs))
+    """Albums with at least one song this user may see (AlbumQuerySet.visible_to)."""
+    return Album.objects.visible_to(user)
 
 
 def search_albums(query, user):

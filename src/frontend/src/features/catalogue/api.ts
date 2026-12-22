@@ -63,6 +63,8 @@ export interface SongQuery {
   search?: string;
   genre?: string;
   artist?: number;
+  /** true leaves out drafts (a musician otherwise gets their own too). */
+  published?: boolean;
   ordering?: SongOrdering;
   seed?: number;
 }
@@ -151,10 +153,11 @@ export const PAGE_SIZE = 20;
 const blank = (value?: string) => value?.trim() || undefined;
 
 export const catalogueApi = {
-  songs: ({ page = 1, pageSize = PAGE_SIZE, search, genre, artist, ordering, seed }: SongQuery = {}) =>
+  songs: ({ page = 1, pageSize = PAGE_SIZE, search, genre, artist, published, ordering, seed }: SongQuery = {}) =>
     api.get<Page<Song>>('catalogue/songs/', {
       query: {
         page, page_size: pageSize, search: blank(search), genre: blank(genre), artist, ordering,
+        is_published: published,
         seed: ordering === 'shuffle' ? seed : undefined,
       },
     }),

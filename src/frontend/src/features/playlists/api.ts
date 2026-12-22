@@ -115,9 +115,9 @@ export const playlistApi = {
   removeSong: (id: number, itemId: number) =>
     api.delete<void>(`/playlists/${id}/items/${itemId}/`),
 
-  forUser: (userId: number, page = 1) =>
+  forUser: (userId: number, page = 1, pageSize?: number) =>
     api.get<PlaylistPage>(`/playlists/users/${userId}/`, {
-      query: { page },
+      query: pageSize ? { page, page_size: pageSize } : { page },
     }),
 };
 
@@ -141,6 +141,7 @@ export function playlistErrorMessage(error: unknown): string {
     if (error.status === 401) return 'Please sign in to continue.';
     if (error.status === 403) return 'Permission denied.';
     if (error.status === 404) return 'Playlist not found.';
+    if (error.status === 409) return 'This song is already in the playlist.';
     if (error.status === 400) {
       const fields = Object.keys(getFieldErrors(error) ?? {});
       if (fields.includes('cover')) {

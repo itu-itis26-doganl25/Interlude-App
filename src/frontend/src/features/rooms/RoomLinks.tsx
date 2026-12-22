@@ -30,7 +30,13 @@ export function RoomUserLink({ user, userId, children, className }: {
 
 export function RoomSongLink({ song, children }: { song: RoomSong; children?: ReactNode }) {
   return (
-    <Link className="room-link" to={links.track(String(song.id))} target="_blank" rel="noopener">
+    <Link
+      className="room-link song-name"
+      to={links.track(String(song.id))}
+      title={song.title}
+      target="_blank"
+      rel="noopener"
+    >
       {children ?? song.title}
     </Link>
   );

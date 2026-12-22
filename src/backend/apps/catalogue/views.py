@@ -199,7 +199,7 @@ class GenreViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 @extend_schema_view(
-    list=extend_schema(summary="List and search albums"),
+    list=extend_schema(summary="List and search albums (with a song you may see)"),
     retrieve=extend_schema(summary="Get an album with its songs"),
     create=extend_schema(summary="Create an album (musicians only)"),
     partial_update=extend_schema(summary="Edit an album"),
@@ -216,14 +216,22 @@ class AlbumViewSet(OwnedMediaViewSet):
     ordering_fields = ["created_at", "title", "release_date"]
 
     def get_queryset(self):
+        user = self.request.user
+        # Reading: only albums with a song this user may see; a musician can also open
+        # their own empty ones. Studio's list (`mine`) and editing are limited to the
+        # owner elsewhere, so they work on every album, drafts and empty ones included.
+        albums = Album.objects.all()
+        if self.action == "list":
+            albums = albums.visible_to(user)
+        elif self.action == "retrieve":
+            albums = albums.visible_or_own(user)
         queryset = (
-            Album.objects.select_related("artist")
+            albums.select_related("artist")
             .annotate(song_count=Count("songs", filter=Q(songs__is_published=True)))
             # Meta.ordering is ignored in aggregate queries, so order explicitly
             .order_by("-created_at", "-id")
         )
         if self.action == "retrieve":
-            user = self.request.user
             visible_songs = (
                 Song.objects.visible_to(user)
                 .with_like_info(user)
