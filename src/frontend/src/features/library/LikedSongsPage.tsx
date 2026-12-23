@@ -79,7 +79,6 @@ export function LikedSongsPage() {
           disabled={playable.length === 0}
           onClick={() => player.playTracks(playable)}
           aria-label="Play all"
-          data-tooltip="Play all"
         >
           <Icon name="play" className="icon-filled" />
         </button>

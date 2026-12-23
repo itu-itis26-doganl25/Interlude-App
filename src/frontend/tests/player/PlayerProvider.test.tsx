@@ -30,6 +30,8 @@ import {
 import { PlayerControls } from '../../src/features/player/PlayerControls';
 import { PlayerBar } from '../../src/components/PlayerBar';
 import { TrackActions } from '../../src/features/player/TrackActions';
+import { catalogueApi } from '../../src/features/catalogue/api';
+import { roomPlayback } from '../../src/features/rooms/roomPlayback';
 
 import type {
   EventQueue,
@@ -1001,7 +1003,17 @@ describe('Mobile full-screen player', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open full-screen player' }));
     expect(screen.getByRole('dialog', { name: 'Full-screen music player' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Minimize player' })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    const pause = screen.getByRole('button', { name: 'Pause' });
+    expect(pause).toBeInTheDocument();
+    expect(pause).not.toHaveAttribute('data-tooltip');
+    const transport = pause.closest('.player-transport-buttons')!;
+    expect(Array.from(transport.querySelectorAll('button')).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Shuffle', 'Previous track', 'Pause', 'Next track', 'Repeat queue',
+    ]);
+    fireEvent.click(pause);
+    const playButton = screen.getByRole('button', { name: 'Play' });
+    expect(playButton).not.toHaveAttribute('data-tooltip');
+    fireEvent.click(playButton);
     fireEvent.change(screen.getByRole('slider', { name: 'Playback position' }), { target: { value: '45' } });
     expect(audio.currentTime).toBe(45);
 
@@ -1018,7 +1030,7 @@ describe('Mobile full-screen player', () => {
     expect(MockAudio.instances).toHaveLength(1);
     expect(audio.currentTime).toBe(45);
     expect(resolveStream.mock.calls).toHaveLength(previousLoads);
-    expect(audio.pause).not.toHaveBeenCalled();
+    expect(audio.pause).toHaveBeenCalledTimes(1);
   });
 
   it('closes on a desktop resize and keeps the existing desktop player links', async () => {
@@ -1034,6 +1046,132 @@ describe('Mobile full-screen player', () => {
     expect(screen.queryByRole('button', { name: 'Open full-screen player' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'First track' })).toHaveAttribute('href', '/tracks/1');
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  });
+});
+
+describe('System media session', () => {
+  const handlers = new Map<MediaSessionAction, MediaSessionActionHandler>();
+  const session = {
+    metadata: null as MediaMetadataInit | null,
+    playbackState: 'none' as MediaSessionPlaybackState,
+    setPositionState: vi.fn(),
+    setActionHandler: vi.fn((action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      if (handler) handlers.set(action, handler);
+      else handlers.delete(action);
+    }),
+  };
+  let original: PropertyDescriptor | undefined;
+
+  beforeEach(() => {
+    original = Object.getOwnPropertyDescriptor(navigator, 'mediaSession');
+    Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: session });
+    vi.stubGlobal('MediaMetadata', class {
+      constructor(metadata: MediaMetadataInit) { Object.assign(this, metadata); }
+    });
+    session.metadata = null;
+    session.playbackState = 'none';
+    session.setPositionState.mockClear();
+    session.setActionHandler.mockClear();
+    handlers.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    roomPlayback.stopListening();
+    roomPlayback.set(null);
+    if (original) Object.defineProperty(navigator, 'mediaSession', original);
+    else Reflect.deleteProperty(navigator, 'mediaSession');
+    vi.restoreAllMocks();
+  });
+
+  it('publishes actual metadata, updates on track changes and clears on unmount', async () => {
+    const { result, unmount } = await startPlayer([
+      { ...first, cover: '/cover.jpg' }, second,
+    ]);
+    expect(session.metadata).toMatchObject({
+      title: first.title, artist: first.artist.username,
+      artwork: [{ src: new URL('/cover.jpg', window.location.href).href }],
+    });
+    expect(session.playbackState).toBe('playing');
+
+    const metadata = session.metadata;
+    act(() => result.current.seek(40));
+    expect(session.metadata).toBe(metadata);
+    expect(session.setPositionState).toHaveBeenLastCalledWith({
+      duration: 180, position: 40, playbackRate: 1,
+    });
+
+    act(() => handlers.get('nexttrack')!({ action: 'nexttrack' }));
+    await waitFor(() => expect(result.current.status).toBe('playing'));
+    expect(session.metadata).toMatchObject({ title: second.title, artwork: [] });
+    expect(handlers.has('nexttrack')).toBe(false);
+    expect(handlers.has('previoustrack')).toBe(true);
+    act(() => handlers.get('previoustrack')!({ action: 'previoustrack' }));
+    await waitFor(() => expect(result.current.status).toBe('playing'));
+    expect(session.metadata?.title).toBe(first.title);
+
+    unmount();
+    expect(session.metadata).toBeNull();
+    expect(session.playbackState).toBe('none');
+    expect(session.setPositionState).toHaveBeenLastCalledWith();
+    expect(handlers.size).toBe(0);
+  });
+
+  it('routes system play, pause and seek actions to the current audio', async () => {
+    const { result } = await startPlayer();
+    const audio = MockAudio.instances[0];
+    act(() => handlers.get('pause')!({ action: 'pause' }));
+    expect(result.current.status).toBe('paused');
+    expect(session.playbackState).toBe('paused');
+    act(() => handlers.get('play')!({ action: 'play' }));
+    expect(result.current.status).toBe('playing');
+    act(() => handlers.get('seekto')!({ action: 'seekto', seekTime: 55 }));
+    expect(audio.currentTime).toBe(55);
+    act(() => handlers.get('seekforward')!({ action: 'seekforward', seekOffset: 10 }));
+    expect(audio.currentTime).toBe(65);
+    act(() => handlers.get('seekbackward')!({ action: 'seekbackward', seekOffset: 90 }));
+    expect(audio.currentTime).toBe(0);
+  });
+
+  it('follows room songs without giving listeners control of the personal queue', async () => {
+    const roomSong = { id: 13, title: 'Room track' };
+    const details = vi.spyOn(catalogueApi, 'song').mockResolvedValue({
+      ...first, ...roomSong, artist: { id: 44, username: 'Room artist' },
+      cover: '/room-cover.png', album: null,
+    } as Awaited<ReturnType<typeof catalogueApi.song>>);
+    const { result } = await startPlayer();
+    const previousNext = handlers.get('nexttrack')!;
+    act(() => {
+      roomPlayback.listen({ roomId: '5', roomName: 'Listening room', song: roomSong });
+      roomPlayback.set({
+        roomId: '5', roomName: 'Listening room', song: roomSong,
+        playing: true, position: 20, duration: 180, status: 'connected', state: null,
+      });
+      // A queued hardware action must not restart personal playback in the room.
+      previousNext({ action: 'nexttrack' });
+    });
+    expect(session.metadata?.title).toBe(roomSong.title);
+    await waitFor(() => expect(session.metadata).toMatchObject({
+      title: roomSong.title, artist: 'Room artist',
+      artwork: [{ src: new URL('/room-cover.png', window.location.href).href }],
+    }));
+    expect(details).toHaveBeenCalledWith(13);
+    expect(handlers.size).toBe(0);
+    expect(result.current.track?.id).toBe(first.id);
+    expect(session.setPositionState).toHaveBeenLastCalledWith();
+
+    act(() => { roomPlayback.stopListening(); });
+    expect(session.metadata?.title).toBe(first.title);
+    expect(handlers.has('nexttrack')).toBe(true);
+  });
+
+  it('keeps in-app playback working when individual media actions are unsupported', async () => {
+    session.setActionHandler.mockImplementationOnce(() => { throw new Error('Unsupported action'); });
+    session.setPositionState.mockImplementationOnce(() => { throw new Error('Unsupported position'); });
+    const { result } = await startPlayer();
+    expect(result.current.status).toBe('playing');
+    expect(session.metadata?.title).toBe(first.title);
+    expect(handlers.has('pause')).toBe(true);
   });
 });
 

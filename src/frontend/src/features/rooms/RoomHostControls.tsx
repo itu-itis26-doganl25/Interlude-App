@@ -101,7 +101,6 @@ export function RoomHostControls({
           type="button"
           className="round-button round-button-play"
           aria-label={playing ? 'Pause' : 'Play'}
-          data-tooltip={playing ? 'Pause' : 'Play'}
           disabled={!connected || !hasSong}
           onClick={() => command(playing ? 'playback.pause' : 'playback.play')}
         >

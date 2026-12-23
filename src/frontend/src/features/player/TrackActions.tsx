@@ -34,7 +34,7 @@ export function TrackActions({
         disabled={disabled || loading}
         aria-busy={loading || undefined}
         aria-label={`${playLabel} ${track.title}`}
-        data-tooltip={disabled ? draftNote : loading ? 'Loading…' : playLabel}
+        data-tooltip={disabled ? draftNote : loading ? 'Loading…' : undefined}
         onClick={() => {
           if (playing) player.pause();
           else if (current) player.play();

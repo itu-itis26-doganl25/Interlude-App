@@ -23,7 +23,7 @@ const CORNERS = ['85% 10%', '15% 100%', '100% 100%', '0% 0%'];
 
 function tileStyle(start: number, index: number): CSSProperties {
   return {
-    '--hue': `${Math.round((start + index * GOLDEN_ANGLE) % 360)}`,
+    '--hue': `${Math.round((start + index * GOLDEN_ANGLE) % 360) % 360}`,
     '--corner': CORNERS[index % CORNERS.length],
   } as CSSProperties;
 }

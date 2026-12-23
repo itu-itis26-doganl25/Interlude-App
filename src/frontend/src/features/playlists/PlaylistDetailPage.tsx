@@ -208,7 +208,6 @@ function PlaylistDetails({ id }: { id: number }) {
           disabled={playableTracks.length === 0}
           onClick={() => player.playTracks(playableTracks)}
           aria-label="Play playlist"
-          data-tooltip="Play"
         >
           <Icon name="play" className="icon-filled" />
         </button>

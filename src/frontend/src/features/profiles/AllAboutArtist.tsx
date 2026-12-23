@@ -58,7 +58,6 @@ function ListActions({ artist }: { artist: Person }) {
         className="round-button round-button-play"
         disabled={busy}
         aria-label={`Play ${title}`}
-        data-tooltip="Play"
         onClick={() => void withAllSongs((songs) => player.playTracks(songs))}
       >
         <Icon name="play" className="icon-filled" />

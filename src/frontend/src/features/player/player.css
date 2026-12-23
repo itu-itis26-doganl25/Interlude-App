@@ -720,7 +720,7 @@
   position: fixed; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-/* A session to resume: a small glass pill at the bottom right instead of the full bar. */
+/* A session to resume: keep the mobile pill, but align with the normal desktop bar. */
 .workspace > .player-bar:has(.player-idle .player-resume) {
   position: sticky; height: auto; margin-top: 0; margin-right: 12px; overflow: visible; clip: auto; white-space: normal;
   border: 1px solid var(--glass-border);
@@ -734,6 +734,20 @@
 .player-idle .player-resume > span { color: var(--muted); font-size: 13px; }
 .player-idle .player-resume-actions { flex-wrap: nowrap; gap: 6px; }
 .player-idle .player-resume [role="alert"] { color: var(--danger); }
+@media (min-width: 621px) {
+  .workspace > .player-bar:has(.player-idle .player-resume) {
+    width: auto;
+    max-width: none;
+    margin: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    min-height: 76px;
+    padding: 12px 20px;
+    border-radius: var(--radius-lg);
+  }
+  .player-idle .player-resume { flex: 1; min-width: 0; flex-wrap: wrap; }
+  .player-idle .player-resume > span { flex: 1 1 180px; }
+  .player-idle .player-resume-actions { margin-left: auto; }
+  .player-idle .player-resume [role="alert"] { flex-basis: 100%; }
+}
 @media (max-width: 620px) {
   .workspace > .player-bar:has(.player-idle .player-resume) { border-radius: var(--radius-lg); padding: 12px 14px; }
   .player-idle .player-resume { flex-wrap: wrap; gap: 8px 12px; }
@@ -836,6 +850,11 @@
   }
   .player-bar-expanded .player-transport { gap: 14px; }
   .player-bar-expanded .player-transport-buttons { gap: 4px; }
+  .player-bar-expanded .player-controls:not(.player-room-mode) .player-transport-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto repeat(2, minmax(0, 1fr));
+    justify-items: center;
+  }
   .player-bar-expanded .player-icon-button { width: 42px; height: 42px; }
   .player-bar-expanded .player-controls .player-play-button {
     width: 58px;

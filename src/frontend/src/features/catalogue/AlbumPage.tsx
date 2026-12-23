@@ -98,7 +98,7 @@ function Album({ album }: { album: AlbumDetail }) {
                 else player.playTracks(playableSongs);
               }}
               aria-label={`${playLabel} album`}
-              data-tooltip={loading ? 'Loading…' : playLabel}
+              data-tooltip={loading ? 'Loading…' : undefined}
             >
               <Icon name={playing ? 'pause' : 'play'} className={`icon-filled${playing ? ' track-action-pause' : ''}`} />
             </button>
