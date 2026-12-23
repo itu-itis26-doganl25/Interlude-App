@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '../app/paths';
 import { useSession } from '../auth/SessionContext';
 import { Icon } from './Icon';
+import { SidebarAvatar } from './SidebarAvatar';
 
 export function SidebarAccount() {
   const { session, logout } = useSession();
@@ -27,9 +28,7 @@ export function SidebarAccount() {
     <div className="sidebar-bottom">
       {signedIn ? (
         <div className="sidebar-account">
-          <span className="sidebar-account-avatar" aria-hidden="true">
-            {name ? name.charAt(0).toUpperCase() : <Icon name="user" />}
-          </span>
+          <SidebarAvatar userId={session.userId} name={name} />
           <span className="sidebar-account-text">
             <span className="sidebar-account-label">Signed in as</span>
             <strong>{name ?? 'you'}</strong>

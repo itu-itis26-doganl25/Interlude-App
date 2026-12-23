@@ -254,6 +254,7 @@ button { cursor: pointer; }
   display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%;
   background: linear-gradient(150deg, #d1bbff, #836cf1); color: #201039; font-size: 14px; font-weight: 800;
 }
+img.sidebar-account-avatar { object-fit: cover; }
 .sidebar-account-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .sidebar-account-label { color: #888397; font-size: 10px; white-space: nowrap; }
 .sidebar-account-text strong { color: #f1ebff; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
