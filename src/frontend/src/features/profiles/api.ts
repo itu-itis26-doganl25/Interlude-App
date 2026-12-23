@@ -73,6 +73,19 @@ export type ProfileUpdate = {
 /** The signed-in account, as PATCH /profiles/me/ returns it. */
 export type Account = Person & { email: string; created_at: string };
 
+const MY_PROFILE_CHANGED = 'interlude:my-profile-changed';
+
+/** Tells listeners (the sidebar's account card) that the signed-in user's profile was saved. */
+export function notifyMyProfileChanged(): void {
+  window.dispatchEvent(new Event(MY_PROFILE_CHANGED));
+}
+
+/** Calls `listener` whenever the signed-in user's profile is saved; returns the unsubscribe. */
+export function onMyProfileChanged(listener: () => void): () => void {
+  window.addEventListener(MY_PROFILE_CHANGED, listener);
+  return () => window.removeEventListener(MY_PROFILE_CHANGED, listener);
+}
+
 export function getMyProfile(): Promise<Profile> {
   return api.get<Profile>('profiles/me/');
 }
@@ -88,7 +101,13 @@ export async function getProfile(id: string | number): Promise<Profile | null> {
 }
 
 /** JSON normally; a multipart form when a new picture is attached. */
-export function updateMyProfile(changes: ProfileUpdate): Promise<Account> {
+export async function updateMyProfile(changes: ProfileUpdate): Promise<Account> {
+  const account = await sendProfileUpdate(changes);
+  notifyMyProfileChanged();
+  return account;
+}
+
+function sendProfileUpdate(changes: ProfileUpdate): Promise<Account> {
   if (!changes.avatar) return api.patch<Account>('profiles/me/', changes);
 
   const form = new FormData();

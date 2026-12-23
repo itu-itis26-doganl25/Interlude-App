@@ -6,6 +6,9 @@ import { afterEach, vi } from 'vitest';
 // fetch answers in order, so it is left out of them by default; its own test
 // (tests/library/SidebarLibrary.test.tsx) turns it back on with vi.unmock.
 vi.mock('../src/components/SidebarLibrary', () => ({ SidebarLibrary: () => null }));
+// Same for the account card's picture, which loads the signed-in user's profile;
+// tests/components/SidebarAccount.test.tsx turns it back on.
+vi.mock('../src/components/SidebarAvatar', () => ({ SidebarAvatar: () => null }));
 
 afterEach(() => {
   cleanup();
