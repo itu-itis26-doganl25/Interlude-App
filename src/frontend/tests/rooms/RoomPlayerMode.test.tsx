@@ -361,6 +361,29 @@ describe('Player bar in room mode', () => {
     expect(screen.getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
   });
 
+  it('restores the room volume after volume zero and unmutes when volume is raised', () => {
+    showRoom();
+    renderBar();
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.3' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0' } });
+    expect(roomPlayback.getVolume()).toEqual({ volume: 0, muted: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+    expect(roomPlayback.getVolume()).toEqual({ volume: 0.3, muted: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.6' } });
+    expect(roomPlayback.getVolume()).toEqual({ volume: 0.6, muted: false });
+  });
+
+  it('shows the device volume fallback when the browser cannot set media volume', () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'volume', 'get').mockReturnValue(1);
+    showRoom();
+    renderBar();
+    expect(screen.queryByRole('slider', { name: 'Volume' })).not.toBeInTheDocument();
+    expect(screen.getByText('Use device volume buttons')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect(roomPlayback.getVolume().muted).toBe(true);
+  });
+
   it('lets you leave the room from another page', async () => {
     const leave = vi.spyOn(roomsApi, 'leave').mockResolvedValue(undefined);
     roomPlayback.listen({ roomId: '3', roomName: 'Friday Night', song: null });

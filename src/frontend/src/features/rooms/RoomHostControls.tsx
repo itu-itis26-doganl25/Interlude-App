@@ -3,6 +3,7 @@
 // them; Django checks the sender, this only hides them from everyone else.
 
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 
 import { Icon } from '../../components/Icon';
 
@@ -79,6 +80,7 @@ export function RoomHostControls({
           <span>{formatPlaybackTime(position)}</span>
           <input
             type="range"
+            style={{ '--fill': `${Math.min(100, Math.max(0, position / duration * 100))}%` } as CSSProperties}
             min={0}
             max={Math.floor(duration)}
             step={1}

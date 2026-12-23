@@ -1957,3 +1957,39 @@ body:has(.song-requests-popup) {
 .room-chat-quote strong { color: var(--text); }
 .room-chat-own .room-chat-bubble-body .room-chat-quote strong { color: rgba(11, 11, 16, .8); }
 .room-chat-quote strong, .room-chat-quote span { padding: 0; margin: 0; }
+
+/* Mobile room controls use the same small artwork and rounded transport as the
+   compact player. A long title cannot push seek, mute or host controls aside. */
+@media (max-width: 620px) {
+  .playlist-dialog-compact .room-dialog-art { display: none; }
+  .playlist-dialog-compact .room-dialog-description textarea { min-height: 66px; }
+  .room-detail-page .room-toolbar { margin-bottom: 4px; }
+  .room-detail-page .room-header { gap: 8px; }
+  .room-detail-page .room-heading-group { gap: 4px; }
+  .room-detail-page .room-panel { padding: 12px; }
+  .room-detail-page .room-now-playing[aria-labelledby="now-playing-title"],
+  .room-detail-page .room-now-playing[aria-labelledby="now-playing-title"]:has(.room-host-controls) {
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 7px 9px;
+    padding: 10px 12px;
+  }
+  .room-detail-page .room-now-playing > .feature-icon { grid-row: 1; width: 36px; height: 36px; border-radius: var(--radius-sm); }
+  .room-detail-page .room-now-playing > .room-now-playing-title { grid-row: 1; min-width: 0; flex-wrap: nowrap; gap: 6px; }
+  .room-detail-page .room-now-playing-title > .song-name { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--text); }
+  .room-detail-page .room-now-playing-title > .room-label { flex: none; font-size: 10px; }
+  .room-detail-page .room-now-playing .room-mute-button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; margin-left: auto; }
+  .room-detail-page .room-host-controls > .room-host-buttons { grid-column: 1 / -1; grid-row: 2; justify-content: center; gap: 8px; }
+  .room-detail-page .room-host-buttons > .round-button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+  .room-detail-page .room-host-buttons > [aria-haspopup="dialog"] { order: -1; }
+  .room-detail-page .room-host-buttons > .round-button-play { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
+  .room-detail-page .room-host-controls > .room-now-playing-progress { grid-row: 3; margin: 0; }
+  .room-now-playing > .room-now-playing-progress { margin: 0; }
+  .room-now-playing-progress { gap: 8px; font-size: 11px; }
+  .room-host-controls input[type="range"] { appearance: none; -webkit-appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; }
+  .room-host-controls input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: var(--radius-pill); background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, var(--line); }
+  .room-host-controls input[type="range"]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; border: 0; background: var(--text); margin-top: -4px; }
+  .room-host-controls input[type="range"]::-moz-range-track { height: 4px; border-radius: var(--radius-pill); background: var(--line); }
+  .room-host-controls input[type="range"]::-moz-range-progress { height: 4px; border-radius: var(--radius-pill); background: var(--text); }
+  .room-host-controls input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; border: 0; background: var(--text); }
+}

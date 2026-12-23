@@ -46,6 +46,7 @@ let playback: RoomPlayback | null = null;
 let session: RoomSession | null = null;
 let pageRoomId: string | null = null;
 let volume: RoomVolume = { volume: 1, muted: false };
+let lastAudibleVolume = 1;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -114,12 +115,17 @@ export const roomPlayback = {
   getVolume: () => volume,
 
   setVolume(level: number) {
-    volume = { volume: Math.min(1, Math.max(0, level)), muted: false };
+    if (!Number.isFinite(level)) return;
+    const next = Math.min(1, Math.max(0, level));
+    if (next > 0) lastAudibleVolume = next;
+    volume = { volume: next, muted: next === 0 };
     emit();
   },
 
   toggleMute() {
-    volume = { ...volume, muted: !volume.muted };
+    volume = volume.muted && volume.volume === 0
+      ? { volume: lastAudibleVolume, muted: false }
+      : { ...volume, muted: !volume.muted };
     emit();
   },
 };

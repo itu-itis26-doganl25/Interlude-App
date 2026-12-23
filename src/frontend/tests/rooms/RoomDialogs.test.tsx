@@ -96,6 +96,17 @@ describe('Create-room pop-up', () => {
     expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled();
   });
 
+  it('does not summon the phone keyboard automatically and escapes page clipping', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const dialog = await openDialog();
+    expect(dialog).toHaveClass('playlist-dialog-compact');
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus();
+    expect(within(dialog).getByRole('textbox', { name: 'Room name' })).not.toHaveFocus();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Room name' }), { target: { value: 'Mobile room' } });
+    expect(within(dialog).getByRole('button', { name: 'Create' })).toBeEnabled();
+  });
+
   it('shows the approval option only for private rooms', async () => {
     const dialog = await openDialog();
     expect(within(dialog).queryByRole('checkbox', { name: 'Auto-approve join requests' }))

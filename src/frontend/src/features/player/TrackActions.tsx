@@ -27,9 +27,8 @@ export function TrackActions({
   const button = `round-button${size === 'sm' ? ' round-button-sm' : ''}`;
   const draftNote = 'Drafts can’t be played until published';
 
-  return (
-    <div className="track-actions">
-      <button
+  const playButton = (
+    <button
         type="button"
         className={`${button} round-button-play`}
         disabled={disabled || loading}
@@ -44,8 +43,9 @@ export function TrackActions({
       >
         <Icon name={playing ? "pause" : "play"} className={`icon-filled${playing ? " track-action-pause" : ""}`} />
       </button>
-
-      <button
+  );
+  const queueButton = (
+    <button
         type="button"
         className={button}
         disabled={disabled}
@@ -55,6 +55,12 @@ export function TrackActions({
       >
         <Icon name="queue" />
       </button>
+  );
+
+  return (
+    <div className={`track-actions${size === 'md' ? ' track-actions-centered' : ''}`}>
+      {size === 'md' ? queueButton : playButton}
+      {size === 'md' ? playButton : queueButton}
 
       <AddToPlaylist
         songId={track.id}

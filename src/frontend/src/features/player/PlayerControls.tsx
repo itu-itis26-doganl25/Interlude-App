@@ -12,6 +12,7 @@ import { usePlayer } from './PlayerContext';
 import { PlayerLike } from './PlayerLike';
 import { PlayerQueue } from './PlayerQueue';
 import { ResumePlayback } from './ResumePlayback';
+import { VolumeControl } from './VolumeControl';
 import type { RepeatMode } from '../../lib/analytics/playbackRecovery';
 import './player.css';
 import { coverPlaceholderClass } from '../rooms/gradientCut';
@@ -241,28 +242,7 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
           tooltip="Add to playlist"
         />
 
-        <button
-          type="button"
-          className="player-icon-button"
-          onClick={player.toggleMute}
-          aria-label={muted ? 'Unmute' : 'Mute'}
-          data-tooltip={muted ? 'Unmute' : 'Mute'}
-        >
-          <Icon name={muted || volume === 0 ? 'volume-off' : 'volume'} />
-        </button>
-
-        <input
-          type="range"
-          aria-label="Volume"
-          min={0}
-          max={1}
-          step={0.01}
-          value={volume}
-          style={fill(muted ? 0 : volume, 1)}
-          onChange={(event) =>
-            player.setVolume(Number(event.target.value))
-          }
-        />
+        <VolumeControl volume={volume} muted={muted} onVolume={player.setVolume} onMute={player.toggleMute} />
       </div>
 
       {error && (

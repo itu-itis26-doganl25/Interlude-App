@@ -21,7 +21,7 @@ export function RoomListPage() {
 
   const closeDialog = useCallback(() => {
     setCreating(false);
-    openerRef.current?.focus(); // back to "New room"
+    openerRef.current?.focus({ preventScroll: true }); // back to "New room"
   }, []);
 
   useEffect(() => {

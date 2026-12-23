@@ -277,3 +277,11 @@
 /* "Shuffle again" sits on the filter row, as tall as the selects. */
 .cat-reshuffle { height: 44px; display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; }
 .cat-reshuffle svg { width: 16px; height: 16px; }
+
+/* The song detail's main action sits between the equally sized queue and
+   playlist actions. List rows keep their existing layout. */
+.cat-track-page .cat-hero-actions { width: 100%; justify-content: center; }
+.track-actions-centered { display: grid; grid-template-columns: 42px 48px 42px; align-items: center; justify-items: center; gap: 12px; }
+@media (max-width: 760px) {
+  .cat-track-page .cat-hero-main { width: 100%; }
+}

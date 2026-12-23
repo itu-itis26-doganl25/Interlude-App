@@ -560,3 +560,19 @@ button { cursor: pointer; }
   :root { --glass: rgba(28, 28, 36, .92); --ink-1: rgba(28, 28, 36, .92); --glass-strong: rgba(22, 22, 30, .97); }
 }
 select option { background: #16161e; color: var(--text); }
+
+/* Mobile browser layout: only the content scrolls, not the browser's entire
+   document. Navigation and the player keep their own space instead of obscuring
+   headings, chat and form controls. Dynamic viewport units follow Safari's bars. */
+@media (max-width: 620px) {
+  .app-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: clip; }
+  .workspace { min-height: 0; }
+  .workspace > .topbar { position: relative; top: auto; flex: none; min-height: 64px; padding: 10px 16px; }
+  .workspace > .main-content { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; }
+  .workspace > .player-bar:not(.player-bar-expanded) { position: relative; bottom: auto; margin-top: 4px; flex: none; }
+  .search-form { min-width: 0; }
+  /* iOS zooms the entire page when focused text controls are smaller than 16px.
+     Keep text fields legible; do not disable user pinch zoom. */
+  :is(.app-shell, .playlist-dialog-backdrop) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  :is(.app-shell, .playlist-dialog-backdrop) :is(textarea, select) { font-size: 16px !important; }
+}

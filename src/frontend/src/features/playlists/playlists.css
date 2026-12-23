@@ -1231,3 +1231,23 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+@media (max-width: 620px) {
+  .playlist-dialog-backdrop {
+    top: var(--dialog-viewport-top, 0px);
+    bottom: auto;
+    height: 100vh;
+    height: var(--dialog-viewport-height, 100dvh);
+    padding: 12px;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .playlist-dialog { min-width: 0; min-height: 0; max-height: 100%; overscroll-behavior: contain; }
+  .playlist-dialog-compact { padding: 16px; width: min(420px, 100%); border-radius: var(--radius); }
+  .playlist-dialog-compact .playlist-dialog-header { margin: 0 0 12px; }
+  .playlist-dialog-compact .playlist-dialog-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .playlist-dialog-compact .playlist-dialog-fields { gap: 10px; min-width: 0; }
+  .playlist-dialog-compact .playlist-dialog-actions { margin-top: 0; gap: 8px; }
+  .playlist-dialog-compact .playlist-dialog-actions > button { flex: 1; min-width: 0; }
+  .playlist-dialog-compact p { font-size: 13px; line-height: 1.45; }
+}

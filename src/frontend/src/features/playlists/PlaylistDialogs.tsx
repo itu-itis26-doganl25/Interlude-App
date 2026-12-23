@@ -1,19 +1,22 @@
 // Pop-ups of the playlist pages: create, edit details and delete share one look.
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
 import { coverPlaceholderClass } from '../rooms/gradientCut';
 import { playlistErrorMessage } from './api';
 import './playlists.css';
 
 /** Backdrop + panel. Esc, the × button or a click outside call `onClose`. */
-export function DialogShell({ title, titleId, onClose, children, wide = false }: {
+export function DialogShell({ title, titleId, onClose, children, wide = false, compact = false }: {
   title: string;
   titleId: string;
   onClose: () => void;
   children: ReactNode;
   /** A wider panel, for lists (Add songs). */
   wide?: boolean;
+  /** Compact room form on narrow browsers. */
+  compact?: boolean;
 }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -23,15 +26,37 @@ export function DialogShell({ title, titleId, onClose, children, wide = false }:
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  const backdropRef = useRef<HTMLDivElement>(null);
+  // A phone keyboard can reduce the visual viewport without changing 100dvh.
+  // Keep the dialog fully within the visible area; all form fields remain scrollable.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      const backdrop = backdropRef.current;
+      if (!backdrop) return;
+      backdrop.style.setProperty('--dialog-viewport-height', `${viewport.height}px`);
+      backdrop.style.setProperty('--dialog-viewport-top', `${viewport.offsetTop}px`);
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, []);
+
+  return createPortal(
     <div
-      className="playlist-dialog-backdrop"
+      ref={backdropRef}
+      className={`playlist-dialog-backdrop${compact ? ' playlist-dialog-backdrop-compact' : ''}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
-        className={`playlist-dialog${wide ? ' playlist-dialog-wide' : ''}`}
+        className={`playlist-dialog${wide ? ' playlist-dialog-wide' : ''}${compact ? ' playlist-dialog-compact' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -44,7 +69,7 @@ export function DialogShell({ title, titleId, onClose, children, wide = false }:
         </div>
         {children}
       </div>
-    </div>
+    </div>, document.body,
   );
 }
 
