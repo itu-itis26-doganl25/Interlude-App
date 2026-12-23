@@ -155,7 +155,8 @@ function SongCards({ songs, labelId, ranked = false, layout = 'grid' }: {
  * Horizontal scroller with snap points. The arrows sit on its edges, over the covers,
  * for people without a trackpad; each one fades out when there is nothing more that way.
  */
-function Carousel({ label, children }: { label: string; children: ReactNode }) {
+/** `twoRows`: the track is a two-row grid, so the arrows sit between the rows, not on the first row. */
+function Carousel({ label, twoRows = false, children }: { label: string; twoRows?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState({ start: true, end: false });
   const update = useCallback(() => {
@@ -180,7 +181,7 @@ function Carousel({ label, children }: { label: string; children: ReactNode }) {
     node.scrollBy({ left: direction * node.clientWidth * 0.8, behavior: 'smooth' });
   };
   return (
-    <div className="disc-carousel">
+    <div className={`disc-carousel${twoRows ? ' disc-carousel-two-rows' : ''}`}>
       <div className="disc-carousel-viewport" ref={ref} onScroll={update}>{children}</div>
       <button
         type="button"
@@ -315,11 +316,12 @@ export function SongList({ songs, labelId, ranked = false }: {
 
 function NewReleases({ releases }: { releases: Release[] }) {
   const singles = releases.flatMap((release) => release.kind === 'single' ? [release.song] : []);
+  const twoRows = releases.length > TWO_ROW_MIN;
   return (
     <section aria-labelledby="discovery-new-title">
       <SectionHeading id="discovery-new-title" title="New releases" />
-      <Carousel label="new releases">
-        <ul className={`disc-carousel-track${releases.length > TWO_ROW_MIN ? ' disc-carousel-grid' : ''}`}
+      <Carousel label="new releases" twoRows={twoRows}>
+        <ul className={`disc-carousel-track${twoRows ? ' disc-carousel-grid' : ''}`}
           aria-labelledby="discovery-new-title">
           {releases.map((release) => release.kind === 'album'
             ? <ReleaseAlbumCard key={`album-${release.album.id}`} album={release.album} />

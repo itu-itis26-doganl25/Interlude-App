@@ -136,6 +136,9 @@
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   transition: opacity .2s ease, background .15s ease;
 }
+/* Two rows high: in the middle of the carousel, which falls in the gap between the rows
+   (the viewport has 4px of padding above the cards and 20px below). */
+.disc-carousel-two-rows > .disc-carousel-arrow { top: calc(50% - 8px); }
 .disc-carousel > .disc-carousel-back { left: -22px; }
 .disc-carousel > .disc-carousel-forward { right: -22px; }
 .disc-carousel > .disc-carousel-arrow:hover { background: var(--ink-3); border-color: rgba(255, 255, 255, .45); }
