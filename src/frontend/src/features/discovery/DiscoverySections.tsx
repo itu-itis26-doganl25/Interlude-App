@@ -1,5 +1,5 @@
 // Homepage discovery sections (WBS-7.5): live rooms, new songs from the artists you follow,
-// trending, new releases (albums as a two-row carousel, songs as a list), recently played.
+// trending, new releases (albums and singles together), recently played.
 // "On repeat" lives on your own profile (features/profiles/OnRepeat).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -110,8 +110,8 @@ function toTrack(song: DiscoverySong): PlayerTrack {
 }
 
 /** A song as a cover card. Play starts the whole row from this song. */
-function SongCard({ song, songs, index, rank }: {
-  song: DiscoverySong; songs: DiscoverySong[]; index: number; rank?: number;
+function SongCard({ song, songs, index, rank, single = false }: {
+  song: DiscoverySong; songs: DiscoverySong[]; index: number; rank?: number; single?: boolean;
 }) {
   const player = usePlayer();
   return (
@@ -134,6 +134,7 @@ function SongCard({ song, songs, index, rank }: {
         {song.title}
       </Link>
       <span className="discovery-artist">{song.artist.username}</span>
+      {single && <span className="disc-card-meta">Single</span>}
     </li>
   );
 }
@@ -223,32 +224,51 @@ function Trending({ songs }: { songs: DiscoverySong[] }) {
   );
 }
 
-/** New albums fill two carousel rows only past this many. */
+/** A release carousel uses two rows only when there are enough cards. */
 const TWO_ROW_MIN = 6;
 
-function AlbumCards({ albums }: { albums: DiscoveryAlbum[] }) {
+function ReleaseAlbumCard({ album }: { album: DiscoveryAlbum }) {
   return (
-    // Two rows once there are enough albums to fill them; a single row otherwise.
-    <ul className={`disc-carousel-track${albums.length > TWO_ROW_MIN ? ' disc-carousel-grid' : ''}`}
-      aria-labelledby="discovery-new-albums-title">
-      {albums.map((album) => (
-        <li className="disc-card" key={album.id}>
-          <article className="disc-card-body">
-            <div className="disc-card-art">
-              <CoverLink to={links.album(String(album.id))}>
-                <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
-              </CoverLink>
-            </div>
-            <Link className="disc-card-title discovery-link" to={links.album(String(album.id))}>
-              {album.title}
-            </Link>
-            <span className="discovery-artist">{album.artist.username}</span>
-            <span className="disc-card-meta">{`${album.song_count} ${album.song_count === 1 ? 'song' : 'songs'}`}</span>
-          </article>
-        </li>
-      ))}
-    </ul>
+    <li className="disc-card">
+      <article className="disc-card-body">
+        <div className="disc-card-art">
+          <CoverLink to={links.album(String(album.id))}>
+            <Cover src={album.cover} seed={album.id} icon="disc" size="lg" />
+          </CoverLink>
+        </div>
+        <Link className="disc-card-title discovery-link" to={links.album(String(album.id))} title={album.title}>
+          {album.title}
+        </Link>
+        <span className="discovery-artist">{album.artist.username}</span>
+        <span className="disc-card-meta">Album · {album.song_count} {album.song_count === 1 ? 'song' : 'songs'}</span>
+      </article>
+    </li>
   );
+}
+
+type Release =
+  | { kind: 'album'; album: DiscoveryAlbum; date: number }
+  | { kind: 'single'; song: DiscoverySong; date: number };
+
+/** With an older backend, interleave the separately ordered lists instead of
+ * pretending we know a song's release date. New backends provide exact dates. */
+function releasesOf(feed: BrowseFeed): Release[] {
+  const singles = feed.new_singles ?? feed.new_songs.filter((song) => song.album === null);
+  const albums: Release[] = feed.new_albums.map((album) => ({
+    kind: 'album', album, date: Date.parse(album.created_at),
+  }));
+  const songs: Release[] = singles.map((song) => ({
+    kind: 'single', song,
+    date: 'created_at' in song && typeof song.created_at === 'string' ? Date.parse(song.created_at) : NaN,
+  }));
+  const mixed: Release[] = [];
+  for (let i = 0; i < Math.max(albums.length, songs.length); i++) {
+    if (albums[i]) mixed.push(albums[i]);
+    if (songs[i]) mixed.push(songs[i]);
+  }
+  return mixed.every((release) => Number.isFinite(release.date))
+    ? mixed.sort((a, b) => b.date - a.date)
+    : mixed;
 }
 
 /** Songs as a list (two columns when there is room). Play starts the list from this song. */
@@ -293,34 +313,21 @@ export function SongList({ songs, labelId, ranked = false }: {
   );
 }
 
-function NewReleases({ songs, albums }: { songs: DiscoverySong[]; albums: DiscoveryAlbum[] }) {
+function NewReleases({ releases }: { releases: Release[] }) {
+  const singles = releases.flatMap((release) => release.kind === 'single' ? [release.song] : []);
   return (
     <section aria-labelledby="discovery-new-title">
       <SectionHeading id="discovery-new-title" title="New releases" />
-      {albums.length > 0 && (
-        <>
-          <h3 className="discovery-subheading" id="discovery-new-albums-title">New albums</h3>
-          <Carousel label="new albums">
-            <AlbumCards albums={albums} />
-          </Carousel>
-        </>
-      )}
-      {songs.length > 0 && (
-        <>
-          <h3 className="discovery-subheading" id="discovery-new-songs-title">New songs</h3>
-          <SongList songs={songs} labelId="discovery-new-songs-title" />
-        </>
-      )}
+      <Carousel label="new releases">
+        <ul className={`disc-carousel-track${releases.length > TWO_ROW_MIN ? ' disc-carousel-grid' : ''}`}
+          aria-labelledby="discovery-new-title">
+          {releases.map((release) => release.kind === 'album'
+            ? <ReleaseAlbumCard key={`album-${release.album.id}`} album={release.album} />
+            : <SongCard key={`single-${release.song.id}`} song={release.song}
+                songs={singles} index={singles.indexOf(release.song)} single />)}
+        </ul>
+      </Carousel>
     </section>
-  );
-}
-
-function isEmpty(feed: BrowseFeed) {
-  return (
-    feed.rooms.length === 0 &&
-    feed.trending.length === 0 &&
-    feed.new_songs.length === 0 &&
-    feed.new_albums.length === 0
   );
 }
 
@@ -335,7 +342,8 @@ function BrowseBlock({ afterRooms }: { afterRooms?: ReactNode }) {
   }
 
   const feed = state.data;
-  if (isEmpty(feed)) {
+  const releases = releasesOf(feed);
+  if (feed.rooms.length === 0 && feed.trending.length === 0 && releases.length === 0) {
     return (
       <p className="discovery-state">
         Nothing here yet. <Link className="text-link" to={paths.catalogue}>Explore the catalogue</Link>
@@ -348,9 +356,7 @@ function BrowseBlock({ afterRooms }: { afterRooms?: ReactNode }) {
       {feed.rooms.length > 0 && <LiveRooms rooms={feed.rooms} />}
       {afterRooms}
       {feed.trending.length > 0 && <Trending songs={feed.trending} />}
-      {(feed.new_songs.length > 0 || feed.new_albums.length > 0) && (
-        <NewReleases songs={feed.new_songs} albums={feed.new_albums} />
-      )}
+      {releases.length > 0 && <NewReleases releases={releases} />}
     </>
   );
 }

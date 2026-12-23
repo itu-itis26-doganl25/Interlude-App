@@ -147,6 +147,16 @@ def new_songs(limit: int = NEW_RELEASES_LIMIT) -> list[Song]:
     )
 
 
+def new_singles(limit: int = NEW_RELEASES_LIMIT) -> list[Song]:
+    """The newest published standalone songs, independent of the album-track limit."""
+    return list(
+        Song.objects.filter(is_published=True, album__isnull=True)
+        .select_related("artist", "album")
+        .prefetch_related("genres")
+        .order_by("-created_at", "-id")[:limit]
+    )
+
+
 def new_albums(limit: int = NEW_RELEASES_LIMIT) -> list[Album]:
     """The newest albums with at least one published song (FR-22)."""
     return list(

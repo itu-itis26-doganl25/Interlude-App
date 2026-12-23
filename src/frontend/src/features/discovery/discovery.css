@@ -38,11 +38,11 @@
 /* ---- Glass home: cover cards, carousels -------------------------------- */
 
 .disc-cover {
-  display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden;
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden;
   border-radius: var(--radius); background: var(--ink-2); color: var(--text);
   border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
 }
-.disc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.disc-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .disc-cover svg { width: 34%; height: 34%; opacity: .85; }
 /* No cover: glass over an orb (.grad-cut-N from global) on a dark base; the icon stays light. */
 .disc-cover-empty { background-color: #101119; color: var(--text); }

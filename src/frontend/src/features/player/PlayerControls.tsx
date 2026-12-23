@@ -43,7 +43,7 @@ const repeatLabel: Record<RepeatMode, string> = {
   one: 'Turn off repeat',
 };
 
-export function PlayerControls() {
+export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
   const player = usePlayer();
   // In a listening room the bar follows the room instead (WBS-8.2 room mode).
   const room = useRoomPlayback();
@@ -66,7 +66,7 @@ export function PlayerControls() {
   const canGoBack = wraps || queue.index > 0;
   const canGoForward = wraps || queue.index < queue.tracks.length - 1;
 
-  if (room) return <RoomPlayerControls room={room} />;
+  if (room) return <RoomPlayerControls room={room} onExpand={onExpand} />;
 
   if (!track) {
     return (
@@ -87,30 +87,46 @@ export function PlayerControls() {
     );
   }
 
+  const artwork = (
+    <span className={`player-art${track.cover ? '' : ` ${coverPlaceholderClass(track.id)}`}`} aria-hidden="true">
+      {track.cover
+        ? <img key={track.cover} src={track.cover} alt="" onError={(event) => event.currentTarget.remove()} />
+        : <Icon name="disc" />}
+    </span>
+  );
+
   return (
     <div className="player-controls">
 
       <div className="player-track-info">
-        <span className={`player-art${track.cover ? '' : ` ${coverPlaceholderClass(track.id)}`}`} aria-hidden="true">
-          {track.cover
-            ? <img key={track.cover} src={track.cover} alt="" onError={(event) => event.currentTarget.remove()} />
-            : <Icon name="disc" />}
-        </span>
-
-        <div className="player-message">
-          <strong>
-            <Link className="player-link" to={links.track(String(track.id))} title={track.title}>
-              {track.title}
-            </Link>
-          </strong>
-          <span>
-            {waitingForAudio ? 'Audio is playing in another tab' : (
-              <Link className="player-link" to={links.musician(String(track.artist.id))}>
-                {track.artist.username}
-              </Link>
-            )}
-          </span>
-        </div>
+        {onExpand ? (
+          <button type="button" className="player-track-open" aria-label="Open full-screen player" onClick={onExpand}>
+            {artwork}
+            <span className="player-message">
+              <strong>{track.title}</strong>
+              <span>{waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}</span>
+            </span>
+            <Icon name="chevron-up" />
+          </button>
+        ) : (
+          <>
+            {artwork}
+            <div className="player-message">
+              <strong>
+                <Link className="player-link" to={links.track(String(track.id))} title={track.title}>
+                  {track.title}
+                </Link>
+              </strong>
+              <span>
+                {waitingForAudio ? 'Audio is playing in another tab' : (
+                  <Link className="player-link" to={links.musician(String(track.artist.id))}>
+                    {track.artist.username}
+                  </Link>
+                )}
+              </span>
+            </div>
+          </>
+        )}
 
         <PlayerLike key={track.id} track={track} />
       </div>

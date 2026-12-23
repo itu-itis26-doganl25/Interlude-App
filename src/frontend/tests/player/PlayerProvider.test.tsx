@@ -28,6 +28,7 @@ import {
 } from '../../src/lib/analytics/playbackRecovery';
 
 import { PlayerControls } from '../../src/features/player/PlayerControls';
+import { PlayerBar } from '../../src/components/PlayerBar';
 import { TrackActions } from '../../src/features/player/TrackActions';
 
 import type {
@@ -955,6 +956,70 @@ describe('Catalogue track actions', () => {
     })).toBeDisabled();
 
     expect(resolveStream).not.toHaveBeenCalled();
+  });
+});
+
+describe('Mobile full-screen player', () => {
+  function MobileHarness() {
+    const player = usePlayer();
+    return (
+      <div className="app-shell">
+        <div className="workspace">
+          <main className="main-content">
+            <button onClick={() => player.playTracks([
+              { ...first, is_liked: false }, { ...second, is_liked: false },
+            ])}>Start music</button>
+          </main>
+          <PlayerBar />
+        </div>
+      </div>
+    );
+  }
+
+  it('expands and minimizes the same audio session, without affecting its controls', async () => {
+    vi.stubGlobal('innerWidth', 360);
+    render(<Wrapper><MobileHarness /></Wrapper>);
+    fireEvent.click(screen.getByRole('button', { name: 'Start music' }));
+    await screen.findByRole('button', { name: 'Pause' });
+
+    const audio = MockAudio.instances[0];
+    const previousLoads = resolveStream.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Open full-screen player' }));
+    expect(screen.getByRole('dialog', { name: 'Full-screen music player' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Minimize player' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('slider', { name: 'Playback position' }), { target: { value: '45' } });
+    expect(audio.currentTime).toBe(45);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Queue (2)' }));
+    expect(screen.getByRole('dialog', { name: 'Queue' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Queue' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Full-screen music player' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize player' }));
+    expect(screen.getByRole('region', { name: 'Music player' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open full-screen player' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(MockAudio.instances).toHaveLength(1);
+    expect(audio.currentTime).toBe(45);
+    expect(resolveStream.mock.calls).toHaveLength(previousLoads);
+    expect(audio.pause).not.toHaveBeenCalled();
+  });
+
+  it('closes on a desktop resize and keeps the existing desktop player links', async () => {
+    vi.stubGlobal('innerWidth', 360);
+    render(<Wrapper><MobileHarness /></Wrapper>);
+    fireEvent.click(screen.getByRole('button', { name: 'Start music' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    fireEvent.click(screen.getByRole('button', { name: 'Open full-screen player' }));
+    vi.stubGlobal('innerWidth', 1440);
+    fireEvent(window, new Event('resize'));
+
+    expect(screen.queryByRole('dialog', { name: 'Full-screen music player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open full-screen player' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'First track' })).toHaveAttribute('href', '/tracks/1');
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   });
 });
 

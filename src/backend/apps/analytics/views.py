@@ -279,6 +279,7 @@ class BrowseFeedView(APIView):
             "rooms": discovery.live_public_rooms(),
             "trending": discovery.trending(),
             "new_songs": discovery.new_songs(),
+            "new_singles": discovery.new_singles(),
             "new_albums": discovery.new_albums(),
         }
         # "user" lets the room serializer show the invite token to a room's host only.

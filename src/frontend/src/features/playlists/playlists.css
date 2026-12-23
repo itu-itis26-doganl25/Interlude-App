@@ -292,6 +292,7 @@
 }
 
 .playlist-art {
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
@@ -597,13 +598,22 @@
   }
 
   .playlist-form-row {
-    align-items: stretch;
-    flex-direction: column;
+    align-items: center;
+    flex-direction: row;
+    gap: 4px;
   }
 
-  .playlist-form-row input {
+  /* The owner's public playlist may show eight actions. Keep them in a single
+     horizontal row even on a 320px phone; status/error text may wrap below. */
+  .playlist-form-row > .round-button { flex: none; width: 36px; height: 36px; }
+  .playlist-form-row > .round-button-play { width: 40px; height: 40px; }
+  .playlist-form-row > [role="alert"],
+  .playlist-form-row .all-about-error { flex-basis: 100%; }
+  .playlist-form-row .playlist-copy-fallback { flex-wrap: wrap; min-width: 0; }
+  .playlist-form-row .playlist-copy-fallback input:not([type="checkbox"]) {
     width: 100%;
     min-width: 0;
+    max-width: 100%;
   }
 
   .playlist-grid {
@@ -628,22 +638,22 @@
   }
 }
 
+@media (max-width: 350px) {
+  .playlist-form-row { gap: 3px; }
+  .playlist-form-row > .round-button { width: 32px; height: 32px; }
+  .playlist-form-row > .round-button-play { width: 36px; height: 36px; }
+}
+
 @media (max-width: 380px) {
   .playlist-grid {
     grid-template-columns: 1fr;
   }
 }
 
-/* "My library" header: title on the left, "New playlist" on the right */
-
-.playlist-header-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 8px;
-}
+/* "My library": filters and actions belong together above the grid. */
+.playlist-library-page { gap: 16px; }
+.playlist-library-toolbar { margin: 0 0 12px; gap: 8px 12px; }
+.playlist-library-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 
 /* Pop-ups: strong frosted glass over a dimmed, blurred page */
 
@@ -884,6 +894,9 @@
 }
 
 .playlist-art img {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -907,7 +920,6 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-bottom: 24px;
   padding: 4px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
@@ -938,6 +950,19 @@
   background: rgba(255, 255, 255, .12);
   box-shadow: var(--glass-shine);
   color: var(--text);
+}
+
+@media (max-width: 620px) {
+  .playlist-library-page { gap: 12px; }
+  .playlist-library-page > .playlist-header { gap: 6px; }
+  .playlist-library-toolbar { gap: 8px; margin-bottom: 10px; }
+  .playlist-library-toolbar .playlist-filter-chips {
+    flex-wrap: nowrap; max-width: 100%; gap: 2px; padding: 3px;
+  }
+  .playlist-library-toolbar .playlist-filter-chip { padding: 6px 7px; }
+  .playlist-library-actions { gap: 6px; }
+  .playlist-library-actions .round-button { width: 38px; height: 38px; }
+  .playlist-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* "Liked songs" card: a warm orb glowing on dark glass */

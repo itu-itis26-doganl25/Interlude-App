@@ -15,12 +15,15 @@ export function PlaylistListPage() {
   }, []);
 
   return (
-    <section className="playlist-page">
-      <header className="playlist-header playlist-header-row">
-        <div className="playlist-header">
-          <h1>My library</h1>
-          <p>Your playlists, the albums you saved and playlists you saved from other people.</p>
-        </div>
+    <section className="playlist-page playlist-library-page">
+      <header className="playlist-header">
+        <h1>My library</h1>
+        <p>Your playlists, the albums you saved and playlists you saved from other people.</p>
+      </header>
+
+      {creating && <CreatePlaylistDialog onClose={closeDialog} />}
+
+      <LibraryGrid newPlaylistButton={(
         <button
           ref={openerRef}
           type="button"
@@ -31,11 +34,7 @@ export function PlaylistListPage() {
         >
           <Icon name="plus" />
         </button>
-      </header>
-
-      {creating && <CreatePlaylistDialog onClose={closeDialog} />}
-
-      <LibraryGrid />
+      )} />
     </section>
   );
 }

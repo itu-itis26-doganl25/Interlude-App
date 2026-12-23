@@ -3,7 +3,7 @@
 
 import { Icon } from '../../components/Icon';
 import { AddToPlaylist } from '../playlists/AddToPlaylist';
-import { usePlayer } from './PlayerContext';
+import { usePersonalPlayback } from './usePersonalPlayback';
 import type { PlayerTrack } from './types';
 import './player.css';
 
@@ -19,7 +19,11 @@ export function TrackActions({
   disabled = false,
   size = 'sm',
 }: TrackActionsProps) {
-  const player = usePlayer();
+  const { player, currentId } = usePersonalPlayback();
+  const current = currentId === track.id;
+  const playing = current && player.status === 'playing';
+  const loading = current && player.status === 'loading';
+  const playLabel = playing ? 'Pause' : 'Play';
   const button = `round-button${size === 'sm' ? ' round-button-sm' : ''}`;
   const draftNote = 'Drafts can’t be played until published';
 
@@ -28,12 +32,17 @@ export function TrackActions({
       <button
         type="button"
         className={`${button} round-button-play`}
-        disabled={disabled}
-        aria-label={`Play ${track.title}`}
-        data-tooltip={disabled ? draftNote : 'Play'}
-        onClick={() => player.playTracks([track])}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
+        aria-label={`${playLabel} ${track.title}`}
+        data-tooltip={disabled ? draftNote : loading ? 'Loading…' : playLabel}
+        onClick={() => {
+          if (playing) player.pause();
+          else if (current) player.play();
+          else player.playTracks([track]);
+        }}
       >
-        <Icon name="play" className="icon-filled" />
+        <Icon name={playing ? "pause" : "play"} className={`icon-filled${playing ? " track-action-pause" : ""}`} />
       </button>
 
       <button

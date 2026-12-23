@@ -17,6 +17,7 @@ import { SessionProvider } from '../../src/auth/SessionContext';
 import { PlayerContext } from '../../src/features/player/PlayerContext';
 import type { PlayerContextValue } from '../../src/features/player/PlayerContext';
 import { PlayerControls } from '../../src/features/player/PlayerControls';
+import { PlayerBar } from '../../src/components/PlayerBar';
 import { roomsApi } from '../../src/features/rooms/api';
 import { RoomListening } from '../../src/features/rooms/RoomListening';
 import type { RoomMediaState } from '../../src/features/rooms/roomMediaConnection';
@@ -412,4 +413,30 @@ describe('Player bar in room mode', () => {
     roomPlayback.clear('9');
     expect(roomPlayback.getSession()?.roomId).toBe('3');
   });
+});
+
+
+it('expands room mode on a phone without exposing host transport controls', () => {
+  vi.stubGlobal('innerWidth', 360);
+  act(() => roomPlayback.set({
+    roomId: '3', roomName: 'Friday Night', song: midnight.song,
+    playing: true, position: 65, duration: 200, status: 'connected', state: midnight,
+  }));
+  render(
+    <MemoryRouter>
+      <PlayerContext.Provider value={player()}>
+        <PlayerBar />
+      </PlayerContext.Provider>
+    </MemoryRouter>,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open full-screen player' }));
+  expect(screen.getByRole('dialog', { name: 'Full-screen music player' })).toBeInTheDocument();
+  expect(screen.getByText('Room is playing')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('slider', { name: 'Playback position' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.5' } });
+  expect(roomPlayback.getVolume().volume).toBe(0.5);
+  fireEvent.click(screen.getByRole('button', { name: 'Minimize player' }));
+  expect(roomPlayback.get()?.playing).toBe(true);
 });

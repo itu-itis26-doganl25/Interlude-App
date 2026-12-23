@@ -109,5 +109,9 @@
 .all-about-text h2 a:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .all-about-text p { margin: 0; color: var(--muted); font-size: 13px; }
 .all-about-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@media (max-width: 620px) {
+  .all-about-card { flex-wrap: wrap; gap: 12px; }
+  .all-about-actions { flex-basis: 100%; gap: 8px; }
+}
 .all-about-error { color: var(--danger); font-size: 13px; }
 .profile-section-note { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }

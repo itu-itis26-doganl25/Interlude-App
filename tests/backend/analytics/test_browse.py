@@ -50,7 +50,7 @@ def test_empty_platform_returns_empty_lists(api_client, listener):
     response = api_client.get(BROWSE)
 
     assert response.status_code == 200
-    assert response.json() == {"rooms": [], "trending": [], "new_songs": [], "new_albums": []}
+    assert response.json() == {"rooms": [], "trending": [], "new_songs": [], "new_singles": [], "new_albums": []}
 
 
 def test_feed_combines_rooms_trending_and_new_releases(
@@ -72,6 +72,7 @@ def test_feed_combines_rooms_trending_and_new_releases(
     assert [s["title"] for s in data["trending"]] == ["Night Shift"]
     assert [s["title"] for s in data["new_songs"]] == ["Night Shift"]
     assert data["new_songs"][0]["album_title"] == "Night Shift EP"
+    assert data["new_singles"] == []
     assert [a["title"] for a in data["new_albums"]] == ["Night Shift EP"]
     assert data["new_albums"][0]["song_count"] == 1
 
@@ -111,6 +112,8 @@ def test_new_releases_leave_out_drafts_and_empty_albums(
     data = api_client.get(BROWSE).json()
 
     assert [s["title"] for s in data["new_songs"]] == ["Out Now"]
+    assert [s["title"] for s in data["new_singles"]] == ["Out Now"]
+    assert "created_at" in data["new_singles"][0]
     assert data["new_albums"] == []
 
 
@@ -137,6 +140,7 @@ def test_each_list_is_limited_to_10(api_client, listener, musician, make_song, m
         song = make_song(musician, f"S{i}")
         put_on_album(song, make_album(musician, f"A{i}"))
         make_event(song, listener, COMPLETE)
+        make_song(musician, f"Single {i}")
     api_client.force_authenticate(listener)
 
     data = api_client.get(BROWSE).json()
@@ -145,6 +149,7 @@ def test_each_list_is_limited_to_10(api_client, listener, musician, make_song, m
         "rooms": 10,
         "trending": 10,
         "new_songs": 10,
+        "new_singles": 10,
         "new_albums": 10,
     }
 
@@ -157,11 +162,12 @@ def test_query_count_does_not_grow_with_the_feed(
         song = make_song(musician, f"S{i}")
         put_on_album(song, make_album(musician, f"A{i}"))
         make_event(song, listener, COMPLETE)
+        make_song(musician, f"Single {i}")
     api_client.force_authenticate(listener)
 
-    # One query per list (NFR-06), plus one for the genres of each song list
-    # (trending, new songs); no N+1 over rooms, songs or albums.
-    with django_assert_max_num_queries(6):
+    # One query per list (NFR-06), plus genre prefetches for nonempty song lists;
+    # no N+1 over rooms, songs, singles or albums.
+    with django_assert_max_num_queries(8):
         response = api_client.get(BROWSE)
 
     assert response.status_code == 200
@@ -177,8 +183,28 @@ def test_feed_reveals_no_listeners_or_audio(
 
     data = api_client.get(BROWSE).json()
 
-    for card in data["trending"] + data["new_songs"]:
+    for card in data["trending"] + data["new_songs"] + data["new_singles"]:
         assert "audio_file" not in card
         assert set(card["artist"]) == {"id", "username"}
     assert "participants" not in data["rooms"][0]
     assert listener.username not in str(data)
+
+
+def test_single_releases_are_independent_of_the_new_song_limit(
+    api_client, listener, musician, make_song
+):
+    older = make_song(musician, "Older single")
+    newer = make_song(musician, "Newer single")
+    created(older, 40)
+    created(newer, 30)
+    make_song(musician, "Unpublished single", published=False)
+    album = make_album(musician, "Album")
+    for i in range(12):
+        put_on_album(make_song(musician, f"Album track {i}"), album)
+    api_client.force_authenticate(listener)
+
+    data = api_client.get(BROWSE).json()
+
+    assert all(s["album"] is not None for s in data["new_songs"])
+    assert [s["title"] for s in data["new_singles"]] == ["Newer single", "Older single"]
+    assert all(s["album"] is None and s["created_at"] for s in data["new_singles"])
