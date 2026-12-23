@@ -247,6 +247,25 @@ describe('Homepage discovery (WBS-7.5)', () => {
     expect(screen.queryByRole('heading', { name: 'New songs' })).not.toBeInTheDocument();
   });
 
+  it('centres the carousel arrows between the rows when New releases is two rows high', async () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...feed.new_albums[0], id: 100 + i, title: `Album ${i}` }));
+    routeFetch({ browse: () => json({ ...feed, new_songs: [], new_singles: [], new_albums: many }), recent: () => json(recent) });
+    openHome();
+
+    const releases = await screen.findByRole('list', { name: 'New releases' });
+    expect(releases).toHaveClass('disc-carousel-grid');
+    expect(releases.closest('.disc-carousel')).toHaveClass('disc-carousel-two-rows');
+  });
+
+  it('keeps one-row carousels in the normal arrow position', async () => {
+    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+    openHome();
+
+    const releases = await screen.findByRole('list', { name: 'New releases' });
+    expect(releases).not.toHaveClass('disc-carousel-grid');
+    expect(releases.closest('.disc-carousel')).not.toHaveClass('disc-carousel-two-rows');
+  });
+
   it('says so when a live room has no track playing', async () => {
     routeFetch({
       browse: () => json({ ...feed, rooms: [{ ...room, current_song: null }] }),
