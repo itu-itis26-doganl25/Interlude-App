@@ -9,6 +9,8 @@ export type IconName =
   | 'user'
   | 'menu'
   | 'close'
+  | 'chevron-up'
+  | 'chevron-down'
   | 'arrow'
   | 'headphones'
   | 'disc'
@@ -48,6 +50,8 @@ const shapes: Record<IconName, ReactNode> = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3-7 8-7s8 3 8 7" /></>,
   menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
   close: <><path d="m5 5 14 14M19 5 5 19" /></>,
+  'chevron-up': <path d="m5 15 7-7 7 7" />,
+  'chevron-down': <path d="m5 9 7 7 7-7" />,
   arrow: <><path d="M5 12h14m-6-6 6 6-6 6" /></>,
   headphones: <><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13h3v7H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 1-2Zm16 0h-3v7h2a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-2Z" /></>,
   disc: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" /><path d="M6 6c1-1 3-2 5-2" /></>,

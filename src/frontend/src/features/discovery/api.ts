@@ -46,6 +46,8 @@ export interface BrowseFeed {
   rooms: Room[];
   trending: DiscoverySong[];
   new_songs: DiscoverySong[];
+  /** Optional for older deployed backends; standalone songs only. */
+  new_singles?: (DiscoverySong & { created_at: string })[];
   new_albums: DiscoveryAlbum[];
 }
 

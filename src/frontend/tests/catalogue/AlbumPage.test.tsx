@@ -15,6 +15,8 @@ import { totalLength } from '../../src/features/catalogue/format';
 
 import { CatalogueTestPlayer } from './CatalogueTestPlayer';
 import { mockCatalogueAudio } from './mockCatalogueAudio';
+import { usePlayer } from '../../src/features/player/PlayerContext';
+import { roomPlayback } from '../../src/features/rooms/roomPlayback';
 
 const radiohead = { id: 5, username: 'radiohead' };
 
@@ -49,11 +51,23 @@ function mockAlbum(data: AlbumDetail) {
   return mock;
 }
 
-function openAt(path: string) {
+function PlaybackTestControls() {
+  const player = usePlayer();
+  return <>
+    <button type="button" onClick={player.next}>Test next track</button>
+    <button type="button" onClick={player.pause}>Test pause</button>
+    <button type="button" onClick={player.play}>Test resume</button>
+    <button type="button" onClick={() => player.playTracks([song(99, 'Outside this album', { album: null })])}>Test other song</button>
+    <button type="button" onClick={() => roomPlayback.listen({ roomId: '1', roomName: 'Test room', song: null })}>Test enter room</button>
+  </>;
+}
+
+function openAt(path: string, playbackControls = false) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <CatalogueTestPlayer>
         <Routes>{catalogueRoutes}</Routes>
+        {playbackControls && <PlaybackTestControls />}
       </CatalogueTestPlayer>
     </MemoryRouter>
   );
@@ -64,6 +78,7 @@ const meta = () => document.querySelector<HTMLElement>('.cat-hero-meta')!;
 
 afterEach(() => {
   cleanup();
+  roomPlayback.stopListening();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -279,6 +294,65 @@ describe('Album playback integration (WBS-8.2)', () => {
 
     expect(screen.getByTestId('playback-status'))
       .toHaveTextContent('playing');
+  });
+
+  it('highlights the playing song and synchronises pause, resume, next and other songs', async () => {
+    mockCatalogueAudio();
+    mockAlbum(album());
+    openAt('/albums/2', true);
+
+    const rows = within(await screen.findByRole('list', { name: 'Tracks' })).getAllByRole('listitem');
+    fireEvent.click(screen.getByRole('button', { name: 'Play album' }));
+    expect(await within(rows[0]).findByRole('button', { name: 'Pause 15 Step' })).toBeEnabled();
+    expect(rows[0]).toHaveAttribute('aria-current', 'true');
+    expect(rows[0]).toHaveClass('cat-song-row-current');
+    expect(rows[0].querySelector('.cat-song-index svg')).not.toBeNull();
+    expect(rows[1]).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: 'Pause album' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test pause' }));
+    expect(within(rows[0]).getByRole('button', { name: 'Play 15 Step' })).toBeEnabled();
+    expect(rows[0].querySelector('.cat-song-index')).toHaveTextContent('1');
+    // Resume via the row; the album queue must not be replaced with a single song.
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Play 15 Step' }));
+    expect(await within(rows[0]).findByRole('button', { name: 'Pause 15 Step' })).toBeEnabled();
+    expect(screen.getByTestId('queue-ids')).toHaveTextContent('1,2,3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test next track' }));
+    expect(await within(rows[1]).findByRole('button', { name: 'Pause Bodysnatchers' })).toBeEnabled();
+    expect(rows[1]).toHaveAttribute('aria-current', 'true');
+    expect(rows[0]).not.toHaveAttribute('aria-current');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause album' }));
+    expect(screen.getByTestId('playback-status')).toHaveTextContent('paused');
+    fireEvent.click(screen.getByRole('button', { name: 'Play album' }));
+    expect(await within(rows[1]).findByRole('button', { name: 'Pause Bodysnatchers' })).toBeEnabled();
+    expect(screen.getByTestId('current-track')).toHaveTextContent('2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test other song' }));
+    await waitFor(() => expect(screen.getByTestId('current-track')).toHaveTextContent('99'));
+    expect(rows.every((row) => !row.hasAttribute('aria-current'))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Play album' })).toBeEnabled();
+  });
+
+  it('marks an individually played album song and does not show personal playback in room mode', async () => {
+    mockCatalogueAudio();
+    mockAlbum(album());
+    openAt('/albums/2', true);
+    const rows = within(await screen.findByRole('list', { name: 'Tracks' })).getAllByRole('listitem');
+    fireEvent.click(within(rows[2]).getByRole('button', { name: 'Play Nude' }));
+    expect(await within(rows[2]).findByRole('button', { name: 'Pause Nude' })).toBeEnabled();
+    expect(rows[2]).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Pause album' })).toBeEnabled();
+
+    fireEvent.click(within(rows[2]).getByRole('button', { name: 'Pause Nude' }));
+    expect(screen.getByTestId('playback-status')).toHaveTextContent('paused');
+    fireEvent.click(screen.getByRole('button', { name: 'Test resume' }));
+    expect(await within(rows[2]).findByRole('button', { name: 'Pause Nude' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test enter room' }));
+    expect(rows[2]).not.toHaveAttribute('aria-current');
+    expect(within(rows[2]).getByRole('button', { name: 'Play Nude' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Play album' })).toBeEnabled();
   });
 
   it.each([

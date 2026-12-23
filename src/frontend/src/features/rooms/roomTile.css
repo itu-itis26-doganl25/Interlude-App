@@ -29,7 +29,7 @@
 /* The song the room plays: its cover, title and artist. */
 .room-tile-song { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .room-tile-cover {
-  display: grid; place-items: center; width: 84px; height: 84px; flex: none; overflow: hidden;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; width: 84px; height: 84px; flex: none; overflow: hidden;
   border-radius: 14px; background: rgba(255, 255, 255, .08); box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
 }
 .room-tile-cover img { width: 100%; height: 100%; object-fit: cover; }

@@ -147,11 +147,10 @@ describe('Homepage discovery (WBS-7.5)', () => {
     expect(play.closest('a')).toBeNull();
     expect(play.querySelector('.disc-cover')).toBeNull();
 
-    // A single keeps the empty album column, so both rows end with the length.
+    // An album track should not get a second release card beside its album.
     const single = screen.getByRole('link', { name: 'Sunrise' }).closest('li')!;
-    const withAlbum = screen.getByRole('link', { name: 'On an album' }).closest('li')!;
-    expect(single.children).toHaveLength(withAlbum.children.length);
-    expect(single.lastElementChild).toHaveTextContent('3:20');
+    expect(single).toHaveTextContent('Single');
+    expect(screen.queryByRole('link', { name: 'On an album' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sunrise' })).toHaveAttribute('title', 'Sunrise');
   });
 
@@ -230,15 +229,22 @@ describe('Homepage discovery (WBS-7.5)', () => {
     expect(callsTo('/analytics/my-stats/')).toHaveLength(0);
   });
 
-  it('shows new songs as a list under the new albums', async () => {
-    routeFetch({ browse: () => json(feed), recent: () => json(recent) });
+  it('mixes album and single release cards in date order without subheadings', async () => {
+    const single = { ...feed.new_songs[0], created_at: '2026-12-02T10:00:00Z' };
+    const newestAlbum = { ...feed.new_albums[0], created_at: '2026-12-03T10:00:00Z' };
+    routeFetch({ browse: () => json({
+      ...feed, new_songs: [], new_singles: [single],
+      new_albums: [newestAlbum, feed.new_albums[1]],
+    }), recent: () => json(recent) });
     openHome();
 
-    const songs = await screen.findByRole('list', { name: 'New songs' });
-    expect(within(songs).getByRole('link', { name: 'Sunrise' })).toBeInTheDocument();
-    expect(within(songs).getByRole('button', { name: 'Play Sunrise' })).toBeInTheDocument();
-    const subheadings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    expect(subheadings.indexOf('New albums')).toBeLessThan(subheadings.indexOf('New songs'));
+    const releases = await screen.findByRole('list', { name: 'New releases' });
+    expect(within(releases).getAllByRole('listitem').map((item) =>
+      within(item).getByRole('link').textContent,
+    )).toEqual(['Morning', 'Sunrise', 'Solo EP']);
+    expect(within(releases).getByRole('button', { name: 'Play Sunrise' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'New albums' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'New songs' })).not.toBeInTheDocument();
   });
 
   it('says so when a live room has no track playing', async () => {
@@ -283,16 +289,16 @@ describe('Homepage discovery (WBS-7.5)', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'New releases' })).toBeInTheDocument();
 
-    const songs = screen.getByRole('list', { name: 'New songs' });
+    const songs = screen.getByRole('list', { name: 'New releases' });
     expect(within(songs).getByRole('link', { name: 'Sunrise' })).toHaveAttribute('href', '/tracks/3');
     expect(within(songs).getByText('sunny')).toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { level: 3, name: 'New albums' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: 'New albums' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Morning' })).toHaveAttribute('href', '/albums/5');
     expect(screen.getByText('dawn')).toBeInTheDocument();
-    expect(screen.getByText('12 songs')).toBeInTheDocument();
+    expect(screen.getByText('Album · 12 songs')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Solo EP' })).toHaveAttribute('href', '/albums/6');
-    expect(screen.getByText('1 song')).toBeInTheDocument();
+    expect(screen.getByText('Album · 1 song')).toBeInTheDocument();
   });
 
   it('renders song and album cover URLs and falls back when a cover fails', async () => {
@@ -347,7 +353,7 @@ describe('Homepage discovery (WBS-7.5)', () => {
 
     openHome();
 
-    expect(await screen.findByRole('heading', { level: 3, name: 'New songs' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'New releases' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Live rooms' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Trending this week' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'New albums' })).not.toBeInTheDocument();

@@ -151,13 +151,15 @@ Song lists use one card shape (never the audio file; play through the streaming 
   first: `{"id", "played_at", "context", "song"}`. Cursor pagination, 20 per page:
   follow `next` / `previous`; there is no page number or total count.
 - `browse/` — the browse feed in one response:
-  `{"rooms": [...], "trending": [...], "new_songs": [...], "new_albums": [...]}`, up to
+  `{"rooms": [...], "trending": [...], "new_songs": [...], "new_singles": [...], "new_albums": [...]}`, up to
   **10** items each (Efe's decision, 6 Dec; the plan and FR-22 leave the count open).
   `rooms`: open public rooms, newest first, in the room list shape
   (`GET /api/rooms/`, WBS-9.3) with `participant_count`; private rooms are never
   listed. `trending`: as `trending/`. `new_songs`: newest published songs (song card).
+  `new_singles`: newest published standalone songs, independently limited to 10, with
+  `created_at` so browsers can merge them with album releases without duplicates.
   `new_albums`: newest albums with at least one published song, in the album list
-  shape (`GET /api/catalogue/albums/`). Four queries whatever the size (NFR-06).
+  shape (`GET /api/catalogue/albums/`). A bounded number of queries regardless of list size (NFR-06).
 - All four: `401` when not logged in. Responses never contain listener identities;
   recently played and history only read the requester's own events.
 

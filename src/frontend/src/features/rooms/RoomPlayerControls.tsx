@@ -21,7 +21,7 @@ const STATUS_TEXT: Partial<Record<RoomPlayback['status'], string>> = {
   unavailable: 'Room audio is not available right now.',
 };
 
-export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
+export function RoomPlayerControls({ room, onExpand }: { room: RoomPlayback; onExpand?: () => void }) {
   const { volume, muted } = useRoomVolume();
   const waitingForAudio = useAudioOutputWaiting();
   const { song, duration } = room;
@@ -43,24 +43,40 @@ export function RoomPlayerControls({ room }: { room: RoomPlayback }) {
     }
   }
 
+  const artwork = (
+    <span className="player-art" aria-hidden="true">
+      <RoomSongArtwork song={song} fallback="rooms" />
+    </span>
+  );
+
   return (
     <div className="player-controls player-room-mode">
       <div className="player-track-info">
-        <span className="player-art" aria-hidden="true">
-          <RoomSongArtwork song={song} fallback="rooms" />
-        </span>
-
-        <div className="player-message">
-          <strong>{song ? <RoomSongLink song={song} /> : 'Nothing playing in the room'}</strong>
-          <span>
-            Playing in{' '}
-            {onRoomPage ? room.roomName : (
-              <Link className="player-room-link" to={links.room(room.roomId)}>
-                {room.roomName}
-              </Link>
-            )}
-          </span>
-        </div>
+        {onExpand ? (
+          <button type="button" className="player-track-open" aria-label="Open full-screen player" onClick={onExpand}>
+            {artwork}
+            <span className="player-message">
+              <strong>{song?.title ?? 'Nothing playing in the room'}</strong>
+              <span>Playing in {room.roomName}</span>
+            </span>
+            <Icon name="chevron-up" />
+          </button>
+        ) : (
+          <>
+            {artwork}
+            <div className="player-message">
+              <strong>{song ? <RoomSongLink song={song} /> : 'Nothing playing in the room'}</strong>
+              <span>
+                Playing in{' '}
+                {onRoomPage ? room.roomName : (
+                  <Link className="player-room-link" to={links.room(room.roomId)}>
+                    {room.roomName}
+                  </Link>
+                )}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="player-transport">

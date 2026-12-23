@@ -12,7 +12,7 @@ import {
 import { useLoad } from './useLoad';
 import './catalogue.css';
 
-import { usePlayer } from '../player/PlayerContext';
+import { usePersonalPlayback } from '../player/usePersonalPlayback';
 import { SaveAlbumButton } from '../library/SaveButton';
 import { AddAlbumToPlaylist } from '../playlists/AddToPlaylist';
 import { Icon } from '../../components/Icon';
@@ -55,7 +55,7 @@ function AlbumNotFound() {
 }
 
 function Album({ album }: { album: AlbumDetail }) {
-  const player = usePlayer();
+  const { player, currentId } = usePersonalPlayback();
   const year = releaseYear(album.release_date);
   const songs = album.songs;
   const length = totalLength(
@@ -65,6 +65,10 @@ function Album({ album }: { album: AlbumDetail }) {
   const playableSongs = songs.filter(
     (song) => song.is_published
   );
+  const current = playableSongs.some((song) => song.id === currentId);
+  const playing = current && player.status === 'playing';
+  const loading = current && player.status === 'loading';
+  const playLabel = playing ? 'Pause' : 'Play';
   return (
     <section className="page-container cat-page" aria-label={album.title}>
       <div className="cat-hero">
@@ -86,12 +90,17 @@ function Album({ album }: { album: AlbumDetail }) {
             <button
               type="button"
               className="round-button round-button-play"
-              disabled={playableSongs.length === 0}
-              onClick={() => player.playTracks(playableSongs)}
-              aria-label="Play album"
-              data-tooltip="Play"
+              disabled={playableSongs.length === 0 || loading}
+              aria-busy={loading || undefined}
+              onClick={() => {
+                if (playing) player.pause();
+                else if (current) player.play();
+                else player.playTracks(playableSongs);
+              }}
+              aria-label={`${playLabel} album`}
+              data-tooltip={loading ? 'Loading…' : playLabel}
             >
-              <Icon name="play" className="icon-filled" />
+              <Icon name={playing ? 'pause' : 'play'} className={`icon-filled${playing ? ' track-action-pause' : ''}`} />
             </button>
 
             <button

@@ -78,7 +78,7 @@
 .studio-file .studio-field-error { flex-basis: 100%; }
 .studio-cover-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .studio-cover {
-  display: grid; place-items: center; width: 96px; height: 96px; flex: none; overflow: hidden;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; width: 96px; height: 96px; flex: none; overflow: hidden;
   border-radius: 14px; background: linear-gradient(145deg, #2d2441, #1b1828); color: #c4a9ff;
 }
 .studio-cover img { width: 100%; height: 100%; object-fit: cover; }

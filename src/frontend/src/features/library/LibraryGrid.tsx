@@ -1,6 +1,7 @@
 // "My library": your playlists, saved albums and saved playlists in one grid.
 // Your own playlists come first; saved items follow, newest save first.
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { links, paths } from '../../app/paths';
 import { Icon } from '../../components/Icon';
@@ -160,7 +161,7 @@ function Card({ entry }: { entry: Entry }) {
   );
 }
 
-export function LibraryGrid() {
+export function LibraryGrid({ newPlaylistButton }: { newPlaylistButton: ReactNode }) {
   const [overview, setOverview] = useState<LibraryOverview | null>(null);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -228,7 +229,7 @@ export function LibraryGrid() {
 
   return (
     <section aria-label="Playlists and albums">
-      <div className="playlist-section-heading">
+      <div className="playlist-section-heading playlist-library-toolbar">
         <div className="playlist-filter-chips" role="group" aria-label="Show in your library">
           {FILTERS.map((option) => (
             <button
@@ -242,16 +243,19 @@ export function LibraryGrid() {
             </button>
           ))}
         </div>
-        <button
-          className="round-button round-button-tip-end"
-          type="button"
-          disabled={loading}
-          onClick={() => setRevision((value) => value + 1)}
-          aria-label="Refresh"
-          data-tooltip="Refresh"
-        >
-          <Icon name="refresh" />
-        </button>
+        <div className="playlist-library-actions">
+          {newPlaylistButton}
+          <button
+            className="round-button round-button-tip-end"
+            type="button"
+            disabled={loading}
+            onClick={() => setRevision((value) => value + 1)}
+            aria-label="Refresh"
+            data-tooltip="Refresh"
+          >
+            <Icon name="refresh" />
+          </button>
+        </div>
       </div>
 
       {loading ? (

@@ -48,10 +48,11 @@
 
 /* Covers */
 .cat-cover {
-  display: grid; place-items: center; flex: none; overflow: hidden;
+  position: relative; display: grid; place-items: center; flex: none; overflow: hidden;
   background: linear-gradient(150deg, #2c2442, #1a1828); color: #b8a0fa;
 }
-.cat-cover img { width: 100%; height: 100%; object-fit: cover; }
+/* The image must not participate in the intrinsic sizing of a square cover. */
+.cat-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .cat-cover-sm { width: 42px; height: 42px; border-radius: 8px; }
 .cat-cover-sm svg { width: 18px; height: 18px; }
 .cat-cover-md { width: 64px; height: 64px; border-radius: 12px; }
@@ -68,6 +69,14 @@
   transition: background .1s;
 }
 .cat-song-row:hover { background: var(--ink-2); }
+/* Keep the now-playing row recognisable on albums, search and catalogue lists. */
+.cat-song-row.cat-song-row-current {
+  background: radial-gradient(120% 180% at 0% 50%, rgba(255, 106, 61, .22), transparent 70%), var(--ink-1);
+  box-shadow: inset 0 0 0 1px rgba(255, 106, 61, .18);
+}
+.cat-song-row-current .cat-song-title,
+.cat-song-row-current .cat-song-index { color: var(--hot); }
+.cat-song-index svg { width: 18px; height: 18px; vertical-align: middle; }
 .cat-song-index { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cat-song-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cat-song-title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -89,6 +98,10 @@
 /* No Previous on the first page, no Next on the last; the space stays so nothing shifts. */
 .cat-pager .button:disabled { visibility: hidden; }
 
+@media (max-width: 620px) {
+  .cat-album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+  .cat-album-card .cat-muted { overflow-wrap: anywhere; }
+}
 @media (max-width: 760px) {
   .cat-song-row { grid-template-columns: 44px minmax(0, 1fr) 46px; }
   .cat-song-album, .cat-song-genre { display: none; }

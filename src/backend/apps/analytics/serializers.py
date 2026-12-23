@@ -238,6 +238,14 @@ class DiscoverySongSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class DiscoverySingleSerializer(DiscoverySongSerializer):
+    """A release card with a date so albums and singles can be sorted together."""
+
+    class Meta(DiscoverySongSerializer.Meta):
+        fields = DiscoverySongSerializer.Meta.fields + ["created_at"]
+        read_only_fields = fields
+
+
 class ListenerRangeSerializer(serializers.Serializer):
     name = serializers.CharField(help_text="7d, 30d or 90d.")
     start = serializers.DateField()
@@ -314,4 +322,5 @@ class BrowseFeedSerializer(serializers.Serializer):
     rooms = RoomSerializer(many=True, read_only=True)
     trending = DiscoverySongSerializer(many=True, read_only=True)
     new_songs = DiscoverySongSerializer(many=True, read_only=True)
+    new_singles = DiscoverySingleSerializer(many=True, read_only=True)
     new_albums = AlbumSerializer(many=True, read_only=True)

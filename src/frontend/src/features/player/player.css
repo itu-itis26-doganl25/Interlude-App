@@ -19,6 +19,7 @@
 
 /* Now-playing artwork: a small rounded cover, orb light when there is none. */
 .player-controls .player-art {
+  position: relative;
   width: 48px;
   height: 48px;
   overflow: hidden;
@@ -528,15 +529,37 @@
 }
 
 @media (max-width: 620px) {
+  /* Compact mobile browser layout; desktop controls and playback behaviour
+     are unchanged. All transport, queue, playlist and volume controls stay available. */
   .player-controls {
-    grid-template-columns: 1fr;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
   }
 
   .player-controls .player-art {
-    width: 44px;
-    height: 44px;
+    width: 34px;
+    height: 34px;
   }
+
+  .player-track-info { gap: 8px; }
+  .player-track-info .player-message { flex: 1; gap: 2px; }
+  .player-track-info strong { font-size: 13px; }
+  .player-track-info .player-message span { font-size: 11px; }
+  /* The heart now sits at the right edge: keep its tooltip inside the viewport. */
+  .player-like-button[data-tooltip]::after { left: auto; right: 0; transform: translateY(4px); }
+  .player-like-button[data-tooltip]:hover::after,
+  .player-like-button[data-tooltip]:focus-visible::after { transform: translateY(0); }
+
+  .player-transport { gap: 3px; }
+  .player-transport-buttons { gap: 4px; }
+  .player-controls .player-icon-button { width: 32px; height: 32px; }
+  .player-controls .player-play-button { width: 36px; height: 36px; margin: 0 2px; }
+  .player-progress { gap: 7px; }
+  .player-extras { gap: 4px; justify-content: center; }
+  .player-extras input { width: 80px; }
+  .player-feedback { flex-wrap: wrap; gap: 6px; }
+  .player-room-mode .player-extras { flex-wrap: wrap; }
+  .player-room-error { flex-basis: 100%; }
 }
 
 .track-actions {
@@ -717,4 +740,121 @@
   .player-idle .player-resume > span { flex-basis: 100%; order: 3; }
 }
 /* Now-playing cover fills the art tile. */
-.player-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.player-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Mobile-only now-playing surface. The same PlayerControls remain mounted,
+   so expanding and minimizing never restarts or duplicates playback. */
+.player-track-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.player-track-open > svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+
+@media (max-width: 620px) {
+  .workspace > .player-bar.player-bar-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 24;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+      max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background:
+      radial-gradient(ellipse at 50% 20%, rgba(99, 80, 195, .28), transparent 58%),
+      radial-gradient(ellipse at 15% 90%, rgba(255, 106, 61, .18), transparent 50%),
+      var(--ink-0);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .player-expanded-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    max-width: 480px;
+    width: 100%;
+    margin: 0 auto;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--text-dim);
+  }
+  .player-expanded-header .round-button { flex: none; }
+  .player-bar-expanded .player-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: clamp(14px, 3dvh, 24px);
+    max-width: 480px;
+    margin: auto;
+    flex: 0 0 auto;
+  }
+  .player-bar-expanded .player-track-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px 8px;
+  }
+  .player-bar-expanded .player-track-info .player-art {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(100%, 340px, 43vh);
+    width: min(100%, 340px, 43dvh);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-hard);
+  }
+  .player-bar-expanded .player-art > svg,
+  .player-bar-expanded .player-art .room-song-artwork-empty svg { width: 34%; height: 34%; }
+  .player-bar-expanded .player-message { gap: 4px; }
+  .player-bar-expanded .player-track-info strong { font-size: clamp(20px, 5vw, 25px); }
+  .player-bar-expanded .player-track-info .player-message span { font-size: 14px; }
+  .player-bar-expanded .player-track-info strong,
+  .player-bar-expanded .player-track-info .player-message span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .player-bar-expanded .player-transport { gap: 14px; }
+  .player-bar-expanded .player-transport-buttons { gap: 4px; }
+  .player-bar-expanded .player-icon-button { width: 42px; height: 42px; }
+  .player-bar-expanded .player-controls .player-play-button {
+    width: 58px;
+    height: 58px;
+    margin: 0 3px;
+  }
+  .player-bar-expanded .player-controls .player-play-button svg { width: 24px; height: 24px; }
+  .player-bar-expanded .player-progress { font-size: 12px; }
+  .player-bar-expanded .player-progress input[type="range"],
+  .player-bar-expanded .player-extras input[type="range"] { height: 24px; }
+  .player-bar-expanded .player-extras { justify-content: center; gap: 8px; }
+  .player-bar-expanded .player-extras input { flex: 1; max-width: 160px; }
+  .player-bar-expanded .player-room-label { white-space: normal; text-align: center; }
+  .player-bar-expanded .player-room-mode .player-message { grid-column: 1 / -1; }
+  .player-bar-expanded .player-feedback { justify-content: center; text-align: center; }
+  body:has(.player-bar-expanded) .player-popup {
+    max-height: min(60dvh, max(120px, calc(100dvh - var(--bar-top, 100px) - 24px)));
+  }
+}
+
+/* Pause has no optical play-triangle offset. */
+.round-button-play svg.track-action-pause { margin-left: 0; }

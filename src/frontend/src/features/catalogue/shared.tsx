@@ -10,6 +10,7 @@ import type { IconName } from '../../components/Icon';
 import type { Artist } from './api';
 import { formatDuration, releaseYear } from './format';
 import { TrackActions } from '../player/TrackActions';
+import { usePersonalPlayback } from '../player/usePersonalPlayback';
 import { LikeHeart } from './LikeHeart';
 import { coverPlaceholderClass } from '../rooms/gradientCut';
 
@@ -77,10 +78,16 @@ export function SongRow({ song, index, showAlbum = true }: {
   index?: number;
   showAlbum?: boolean;
 }) {
+  const { player, currentId } = usePersonalPlayback();
+  const current = song.is_published !== false && currentId === song.id;
+  const playing = current && player.status === 'playing';
+
   return (
-    <li className="cat-song-row">
+    <li className={`cat-song-row${current ? ' cat-song-row-current' : ''}`} aria-current={current || undefined}>
       {index !== undefined
-        ? <span className="cat-song-index">{index}</span>
+        ? <span className="cat-song-index">
+            {playing ? <Icon name="volume" aria-hidden="true" /> : index}
+          </span>
         : (
           <CoverLink to={links.track(String(song.id))}>
             <Cover src={song.cover} seed={song.id} size="sm" />
