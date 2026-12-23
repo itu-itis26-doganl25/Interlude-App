@@ -82,6 +82,7 @@ describe('Search page (WBS-7.2)', () => {
   });
 
   it('gives every genre tile its own colour, never the same twice', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(359.75 / 360);
     const names = Array.from({ length: 14 }, (_, index) => ({ name: `Genre ${index}`, song_count: 1 }));
     mockSearch(() => json(names));
     openAt('/search');

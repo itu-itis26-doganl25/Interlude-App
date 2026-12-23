@@ -138,6 +138,17 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
 
           <button
             type="button"
+            className="player-icon-button player-repeat-button player-shuffle-button"
+            aria-label={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+            aria-pressed={shuffle}
+            data-tooltip={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+            onClick={() => player.setShuffle(!shuffle)}
+          >
+            <Icon name="shuffle" />
+          </button>
+
+          <button
+            type="button"
             className="player-icon-button"
             aria-label="Previous track"
             data-tooltip="Previous"
@@ -151,11 +162,6 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
             type="button"
             className="round-button round-button-play player-play-button"
             aria-label={status === 'playing' ? 'Pause' : 'Play'}
-            data-tooltip={
-              status === 'loading'
-                ? 'Loading…'
-                : status === 'playing' ? 'Pause' : 'Play'
-            }
             aria-busy={status === 'loading' || undefined}
             disabled={status === 'loading'}
             onClick={
@@ -166,7 +172,7 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
           >
             <Icon
               name={status === 'playing' ? 'pause' : 'play'}
-              className="icon-filled"
+              className={`icon-filled${status === 'playing' ? ' track-action-pause' : ''}`}
             />
           </button>
 
@@ -179,17 +185,6 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
             onClick={player.next}
           >
             <Icon name="skip-next" className="icon-filled" />
-          </button>
-
-          <button
-            type="button"
-            className="player-icon-button player-repeat-button player-shuffle-button"
-            aria-label={shuffle ? 'Turn off shuffle' : 'Shuffle'}
-            aria-pressed={shuffle}
-            data-tooltip={shuffle ? 'Turn off shuffle' : 'Shuffle'}
-            onClick={() => player.setShuffle(!shuffle)}
-          >
-            <Icon name="shuffle" />
           </button>
 
           <button

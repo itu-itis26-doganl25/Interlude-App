@@ -456,6 +456,11 @@ button { cursor: pointer; }
   transition: opacity .12s ease, transform .12s ease;
 }
 [data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .25s; }
+/* Touch browsers can keep :hover after a tap; do not leave tooltips floating
+   over the interface. Accessible names and desktop keyboard focus remain. */
+@media (hover: none), (pointer: coarse) {
+  [data-tooltip]::after { display: none; }
+}
 .round-button-danger { color: var(--danger); border-color: rgba(255, 95, 109, .45); }
 .round-button-danger:hover:not(:disabled) { border-color: var(--danger); background: rgba(255, 95, 109, .12); }
 /* A checkbox drawn as an icon button: the input stays for screen readers and keyboards. */

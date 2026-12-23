@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { PlayerContext } from './PlayerContext';
+import { PlaybackMediaSession } from './PlaybackMediaSession';
 import { QueueNotice } from './QueueNotice';
 import { tabAudioOutput } from '../../lib/audio/tabAudioOutput';
 import type { AudioOutput } from '../../lib/audio/tabAudioOutput';
@@ -684,6 +685,7 @@ export function PlayerProvider({
         retry,
       }}
     >
+      <PlaybackMediaSession />
       {children}
       <QueueNotice count={queuedCount} />
     </PlayerContext.Provider>
