@@ -858,3 +858,11 @@
 
 /* Pause has no optical play-triangle offset. */
 .round-button-play svg.track-action-pause { margin-left: 0; }
+
+.player-device-volume { color: var(--muted); font-size: 11px; line-height: 1.3; }
+@media (max-width: 620px) {
+  .player-progress input[type="range"], .player-extras input[type="range"] { height: 22px; }
+  .player-room-mode .player-transport-buttons { min-height: 13px; }
+  .player-room-mode .player-room-label { font-size: 11px; }
+  .player-room-mode .player-extras { min-height: 32px; }
+}

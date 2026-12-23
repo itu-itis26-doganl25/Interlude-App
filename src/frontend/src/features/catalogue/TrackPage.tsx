@@ -60,7 +60,7 @@ function Track({ song }: { song: Song }) {
   const added = new Date(song.created_at);
 
   return (
-    <section className="page-container cat-page" aria-label={song.title}>
+    <section className="page-container cat-page cat-track-page" aria-label={song.title}>
       <div className="cat-hero">
         <Cover src={song.cover} seed={song.id} alt={`Cover of ${song.title}`} size="xl" />
         <div className="cat-hero-main">

@@ -210,6 +210,20 @@ describe('PlayerProvider', () => {
     expect(audio.muted).toBe(false);
   });
 
+  it('unmutes when volume is raised and restores the last audible level from zero', async () => {
+    const { result } = await startPlayer();
+    const audio = MockAudio.instances[0];
+    act(() => result.current.toggleMute());
+    act(() => result.current.setVolume(0.35));
+    expect(audio.muted).toBe(false);
+    expect(audio.volume).toBe(0.35);
+    act(() => result.current.setVolume(0));
+    expect(audio.muted).toBe(true);
+    act(() => result.current.toggleMute());
+    expect(audio.volume).toBe(0.35);
+    expect(audio.muted).toBe(false);
+  });
+
   it('moves between tracks and cleans up old audio', async () => {
     const { result } = await startPlayer();
     const previousAudio = MockAudio.instances[0];

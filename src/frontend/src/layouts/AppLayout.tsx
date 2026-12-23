@@ -1,7 +1,7 @@
 // Owner: B (Lara Doğan). Shared application layout (WBS-1.5).
 
-import { useMemo, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Navigation } from '../components/Navigation';
@@ -51,6 +51,24 @@ export function AppLayout() {
 
 function AppLayoutContent() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const { pathname, key } = useLocation();
+  const navigationType = useNavigationType();
+  const scrollPositions = useRef(new Map<string, number>());
+  const previousPath = useRef(pathname);
+
+  // The mobile layout has its own scroll container. Start new pages at the top,
+  // but restore the previous position on Back/Forward and preserve query filters.
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    if (navigationType === 'POP') main.scrollTop = scrollPositions.current.get(key) ?? 0;
+    else if (previousPath.current !== pathname) main.scrollTop = 0;
+    previousPath.current = pathname;
+    const remember = () => { scrollPositions.current.set(key, main.scrollTop); };
+    main.addEventListener('scroll', remember, { passive: true });
+    return () => main.removeEventListener('scroll', remember);
+  }, [key, pathname, navigationType]);
   // Search as you type (WBS-7.2, owner A); Enter still searches straight away.
   const searchBox = useSearchBox(() => setMobileNavOpen(false));
 
@@ -92,7 +110,7 @@ function AppLayoutContent() {
             <button className="search-submit" type="submit">Search</button>
           </form>
         </header>
-        <main id="main-content" className="main-content" tabIndex={-1}>
+        <main ref={mainRef} id="main-content" className="main-content" tabIndex={-1}>
           <Outlet />
         </main>
         <PlayerBar />

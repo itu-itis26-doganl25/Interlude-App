@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import { useAudioOutputWaiting } from '../../lib/audio/tabAudioOutput';
+import { VolumeControl } from '../player/VolumeControl';
 import { RoomSongArtwork } from './RoomSongArtwork';
 import { roomsApi } from './api';
 import { RoomSongLink } from './RoomLinks';
@@ -114,25 +115,7 @@ export function RoomPlayerControls({ room, onExpand }: { room: RoomPlayback; onE
           </button>
         )}
         {leaveError && <span className="player-room-error" role="alert">{leaveError}</span>}
-        <button
-          type="button"
-          className="player-icon-button"
-          onClick={roomPlayback.toggleMute}
-          aria-label={muted ? 'Unmute' : 'Mute'}
-          data-tooltip={muted ? 'Unmute' : 'Mute'}
-        >
-          <Icon name={muted || volume === 0 ? 'volume-off' : 'volume'} />
-        </button>
-
-        <input
-          type="range"
-          aria-label="Volume"
-          min={0}
-          max={1}
-          step={0.01}
-          value={muted ? 0 : volume}
-          onChange={(event) => roomPlayback.setVolume(Number(event.target.value))}
-        />
+        <VolumeControl volume={volume} muted={muted} onVolume={roomPlayback.setVolume} onMute={roomPlayback.toggleMute} />
       </div>
     </div>
   );

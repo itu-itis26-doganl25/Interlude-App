@@ -20,7 +20,9 @@ export function CreateRoomDialog({ onClose }: { onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    // On touch-size screens don't open the keyboard before the user is ready.
+    if (window.innerWidth > 620) inputRef.current?.focus({ preventScroll: true });
+    else inputRef.current?.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>('.playlist-dialog-close')?.focus({ preventScroll: true });
   }, []);
 
   const trimmed = name.trim();
@@ -40,8 +42,8 @@ export function CreateRoomDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <DialogShell title="Create a room" titleId="create-room-dialog-title" onClose={onClose}>
-      <form className="playlist-dialog-form" onSubmit={submit}>
+    <DialogShell title="Create a room" titleId="create-room-dialog-title" onClose={onClose} compact>
+      <form className="playlist-dialog-form room-create-form" onSubmit={submit}>
         <span className="playlist-art playlist-dialog-art room-dialog-art" aria-hidden="true">
           <Icon name="rooms" width="36" height="36" />
         </span>

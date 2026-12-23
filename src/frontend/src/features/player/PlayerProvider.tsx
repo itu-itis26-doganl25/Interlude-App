@@ -132,6 +132,7 @@ export function PlayerProvider({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const outputRef = useRef<AudioOutput | null>(null);
   const volumeRef = useRef(0.8);
+  const lastAudibleVolumeRef = useRef(0.8);
   const mutedRef = useRef(false);
   // Read when a song ends, inside the audio listeners.
   const repeatRef = useRef<RepeatMode>('off');
@@ -616,10 +617,13 @@ export function PlayerProvider({
 
     volumeRef.current = nextVolume;
     setVolumeState(nextVolume);
-
-    if (audioRef.current) {
-      audioRef.current.volume = nextVolume;
-    }
+    if (nextVolume > 0) lastAudibleVolumeRef.current = nextVolume;
+    const nextMuted = nextVolume === 0;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+    // Moving the slider after mute must restore sound, not just move the thumb.
+    if (audioRef.current) audioRef.current.volume = nextVolume;
+    outputRef.current?.setMuted(nextMuted);
   }
 
   function setRepeat(mode: RepeatMode) {
@@ -641,7 +645,10 @@ export function PlayerProvider({
 
   function toggleMute() {
     const nextMuted = !mutedRef.current;
-
+    if (!nextMuted && volumeRef.current === 0) {
+      setVolume(lastAudibleVolumeRef.current);
+      return;
+    }
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
 
