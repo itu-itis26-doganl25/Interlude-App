@@ -72,7 +72,7 @@ export interface SongRowData {
   is_liked?: boolean;
 }
 
-/** An optional album track number appears at the right, beside the duration. */
+/** An optional album track number appears between the song name and genre. */
 export function SongRow({ song, index, showAlbum = true, coverFallback = null }: {
   song: SongRowData;
   index?: number;
@@ -109,6 +109,12 @@ export function SongRow({ song, index, showAlbum = true, coverFallback = null }:
         <ArtistLink artist={song.artist} />
       </div>
 
+      {index !== undefined && (
+        <span className="cat-song-index">
+          {playing ? <Icon name="volume" aria-hidden="true" /> : index}
+        </span>
+      )}
+
       {showAlbum && (
         <span className="cat-song-album">
           {song.album && song.album_title
@@ -133,11 +139,6 @@ export function SongRow({ song, index, showAlbum = true, coverFallback = null }:
         <span className="cat-song-duration">
           {formatDuration(song.duration_seconds)}
         </span>
-        {index !== undefined && (
-          <span className="cat-song-index">
-            {playing ? <Icon name="volume" aria-hidden="true" /> : index}
-          </span>
-        )}
       </span>
 
       <TrackActions

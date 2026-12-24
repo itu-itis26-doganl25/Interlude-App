@@ -6,9 +6,10 @@ interface MiniPlayerTrackProps {
   title: string;
   subtitle: string;
   onExpand: () => void;
+  showChevron?: boolean;
 }
 
-export function MiniPlayerTrack({ artwork, title, subtitle, onExpand }: MiniPlayerTrackProps) {
+export function MiniPlayerTrack({ artwork, title, subtitle, onExpand, showChevron = true }: MiniPlayerTrackProps) {
   return (
     <button type="button" className="player-track-open" onClick={onExpand} aria-label="Open full-screen player">
       {artwork}
@@ -16,7 +17,7 @@ export function MiniPlayerTrack({ artwork, title, subtitle, onExpand }: MiniPlay
         <strong>{title}</strong>
         <span>{subtitle}</span>
       </span>
-      <Icon name="chevron-up" />
+      {showChevron && <Icon name="chevron-up" />}
     </button>
   );
 }

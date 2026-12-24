@@ -1023,7 +1023,17 @@ describe('Mobile full-screen player', () => {
     render(<Wrapper><MobileHarness /></Wrapper>);
     fireEvent.click(screen.getByRole('button', { name: 'Start music' }));
     await screen.findByRole('button', { name: 'Pause' });
-    expect(screen.getByRole('progressbar', { name: 'Playback progress' })).toBeInTheDocument();
+    const progress = screen.getByRole('progressbar', { name: 'Playback progress' });
+    expect(progress).toBeInTheDocument();
+    expect(progress.parentElement?.lastElementChild).toBe(progress);
+    const miniRow = progress.previousElementSibling!;
+    expect(miniRow).toHaveClass('player-mini-row');
+    expect(Array.from(miniRow.querySelectorAll('button')).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Open full-screen player', 'Like First track', 'Pause', 'Next track',
+    ]);
+    expect(screen.getByRole('button', { name: 'Open full-screen player' }).querySelector(':scope > svg')).toBeNull();
+    expect(screen.queryByText('0:00')).not.toBeInTheDocument();
+    expect(screen.queryByText('3:00')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Shuffle' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Queue (2)' })).not.toBeInTheDocument();
     expect(screen.queryByRole('slider', { name: 'Volume' })).not.toBeInTheDocument();

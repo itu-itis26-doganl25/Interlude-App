@@ -136,7 +136,7 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
         {onExpand ? (
           <MiniPlayerTrack artwork={artwork} title={track.title}
             subtitle={waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}
-            onExpand={onExpand} />
+            onExpand={onExpand} showChevron={false} />
         ) : (
           <>
             {artwork}
@@ -158,18 +158,15 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
         )}
         {/* One heart stays mounted while the player expands and minimizes. */}
         <PlayerLike key={track.id} track={track} />
+        {onExpand && (
+          <div className="player-mini-transport">
+            {playButton}
+            {nextButton}
+          </div>
+        )}
       </div>
 
-      {onExpand ? (
-        <div className="player-mini-transport">
-          <div className="player-mini-timeline">
-            <div className="player-mini-times"><span>{formatTime(position)}</span><span>{formatTime(duration)}</span></div>
-            <MiniPlayerProgress position={position} duration={duration} />
-          </div>
-          {playButton}
-          {nextButton}
-        </div>
-      ) : (
+      {!onExpand && (
         <div className="player-transport">
 
           <div className="player-transport-buttons">
@@ -272,6 +269,7 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
         </div>
       )}
 
+      {onExpand && <MiniPlayerProgress position={position} duration={duration} />}
     </div>
   );
 }
