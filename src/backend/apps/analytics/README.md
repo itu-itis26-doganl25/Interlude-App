@@ -184,8 +184,12 @@ GET /api/analytics/up-next/?seed=12&exclude=14,15,21&limit=10
 
 ### Your stats (WBS-12.2, listener statistics)
 
-Query param: `range` = `7d` | `30d` | `90d` (default `30d`), rolling and ending today
-(`Europe/Istanbul`), as for the Studio figures.
+Query params:
+
+- `range` = `7d` | `30d` | `90d` (default `30d`), rolling and ending today
+  (`Europe/Istanbul`), as for the Studio figures.
+- `top` = `1`–`50` (default `5`): how many songs `top_songs` holds. The other lists
+  always stay at 5. The profile's "On repeat" asks for 30.
 
 ```json
 GET /api/analytics/my-stats/?range=7d
@@ -205,14 +209,15 @@ GET /api/analytics/my-stats/?range=7d
 - Always the requester's own events; there is no parameter for another user.
 - Plays and listening time are defined as above (play rule FR-36, `listening_seconds`).
   Listens in rooms and alone both count.
-- Lists hold the **top 5** (Efe's decision, 16 Dec), most played first, then by name.
+- Lists hold the **top 5** (Efe's decision, 16 Dec) unless `top` asks for more songs,
+  most played first, then by name.
   Only items with a play are listed. A song with several genres counts for each of
   them; a song without an album or genre is missing from that list only.
 - Top artists carry `display_name` (the username when it is unset), as user search
   does; songs and albums keep the catalogue's artist card (`id`, `username`).
 - Songs the user can no longer open (unpublished, removed) are left out of every
   figure, as in the listening history.
-- `400` for an unknown `range`; `401` when not logged in.
+- `400` for an unknown `range` or a `top` outside 1–50; `401` when not logged in.
 
 ### Offline event buffer and playback recovery (FR-53, WBS-12.3)
 
