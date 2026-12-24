@@ -121,6 +121,22 @@ describe('Album page (WBS-7.2)', () => {
     expect(within(list).queryByText('In Rainbows')).not.toBeInTheDocument();
   });
 
+  it('keeps artwork on the left and the track number at the right, falling back to the album cover', async () => {
+    mockAlbum(album({ cover: 'http://storage.test/covers/album.jpg', songs: [
+      song(1, 'Own cover', { cover: 'http://storage.test/covers/song.jpg' }),
+      song(2, 'Album cover'),
+    ] }));
+    openAt('/albums/2');
+    const rows = within(await screen.findByRole('list', { name: 'Tracks' })).getAllByRole('listitem');
+    expect(rows[0].firstElementChild).toHaveClass('cover-link');
+    expect(rows[0].querySelector('.cat-cover img')).toHaveAttribute('src', 'http://storage.test/covers/song.jpg');
+    expect(rows[1].querySelector('.cat-cover img')).toHaveAttribute('src', 'http://storage.test/covers/album.jpg');
+    for (const [position, row] of rows.entries()) {
+      expect(row.querySelector('.cat-song-end')?.lastElementChild).toHaveClass('cat-song-index');
+      expect(row.querySelector('.cat-song-end .cat-song-index')).toHaveTextContent(String(position + 1));
+    }
+  });
+
   it('numbers tracks by position when they have no track number', async () => {
     mockAlbum(album({ songs: [song(7, 'Intro', { track_number: null }), song(8, 'Outro', { track_number: null })] }));
     openAt('/albums/2');
@@ -306,7 +322,8 @@ describe('Album playback integration (WBS-8.2)', () => {
     expect(await within(rows[0]).findByRole('button', { name: 'Pause 15 Step' })).toBeEnabled();
     expect(rows[0]).toHaveAttribute('aria-current', 'true');
     expect(rows[0]).toHaveClass('cat-song-row-current');
-    expect(rows[0].querySelector('.cat-song-index svg')).not.toBeNull();
+    expect(rows[0].querySelector('.cat-song-end .cat-song-index svg')).not.toBeNull();
+    expect(rows[0].querySelector('.cat-cover')).toBeInTheDocument();
     expect(rows[1]).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('button', { name: 'Pause album' })).toBeEnabled();
 

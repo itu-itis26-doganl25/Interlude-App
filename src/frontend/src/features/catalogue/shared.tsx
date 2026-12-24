@@ -72,27 +72,22 @@ export interface SongRowData {
   is_liked?: boolean;
 }
 
-/** One song in a list. `index` shows a number (album track or position) instead of the cover. */
-export function SongRow({ song, index, showAlbum = true }: {
+/** An optional album track number appears at the right, beside the duration. */
+export function SongRow({ song, index, showAlbum = true, coverFallback = null }: {
   song: SongRowData;
   index?: number;
   showAlbum?: boolean;
+  coverFallback?: string | null;
 }) {
   const { player, currentId } = usePersonalPlayback();
   const current = song.is_published !== false && currentId === song.id;
   const playing = current && player.status === 'playing';
 
   return (
-    <li className={`cat-song-row${current ? ' cat-song-row-current' : ''}`} aria-current={current || undefined}>
-      {index !== undefined
-        ? <span className="cat-song-index">
-            {playing ? <Icon name="volume" aria-hidden="true" /> : index}
-          </span>
-        : (
-          <CoverLink to={links.track(String(song.id))}>
-            <Cover src={song.cover} seed={song.id} size="sm" />
-          </CoverLink>
-        )}
+    <li className={`cat-song-row${index !== undefined ? ' cat-song-row-numbered' : ''}${current ? ' cat-song-row-current' : ''}`} aria-current={current || undefined}>
+      <CoverLink to={links.track(String(song.id))}>
+        <Cover src={song.cover ?? coverFallback} seed={song.id} size="sm" />
+      </CoverLink>
 
       <div className="cat-song-main">
         <span className="cat-song-title-line">
@@ -138,6 +133,11 @@ export function SongRow({ song, index, showAlbum = true }: {
         <span className="cat-song-duration">
           {formatDuration(song.duration_seconds)}
         </span>
+        {index !== undefined && (
+          <span className="cat-song-index">
+            {playing ? <Icon name="volume" aria-hidden="true" /> : index}
+          </span>
+        )}
       </span>
 
       <TrackActions

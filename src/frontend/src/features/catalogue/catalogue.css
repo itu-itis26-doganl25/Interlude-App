@@ -285,3 +285,17 @@
 @media (max-width: 760px) {
   .cat-track-page .cat-hero-main { width: 100%; }
 }
+
+/* Album tracks retain their artwork on the left, with a narrow, aligned
+   number/now-playing column at the right of the duration. */
+.cat-song-row.cat-song-row-numbered:not(:has(.cat-song-album)) {
+  grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1fr) 112px;
+}
+.cat-song-row-numbered .cat-song-end { gap: 8px; }
+.cat-song-row-numbered .cat-song-index { flex: 0 0 20px; font-size: 12px; text-align: right; }
+@media (max-width: 760px) {
+  .cat-song-row.cat-song-row-numbered:not(:has(.cat-song-album)) {
+    grid-template-columns: 42px minmax(0, 1fr) 104px; gap: 10px;
+  }
+  .cat-song-row-numbered .cat-song-end { gap: 6px; }
+}

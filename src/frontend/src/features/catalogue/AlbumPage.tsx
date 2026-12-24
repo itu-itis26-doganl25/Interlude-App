@@ -131,7 +131,7 @@ function Album({ album }: { album: AlbumDetail }) {
       ) : (
         <SongList label="Tracks">
           {songs.map((song, position) => (
-            <SongRow key={song.id} song={song} index={song.track_number ?? position + 1} showAlbum={false} />
+            <SongRow key={song.id} song={song} index={song.track_number ?? position + 1} showAlbum={false} coverFallback={album.cover} />
           ))}
         </SongList>
       )}
