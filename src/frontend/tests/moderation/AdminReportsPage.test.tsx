@@ -128,10 +128,18 @@ describe('admin copyright reports (WBS-3.3, FR-11, UC-22)', () => {
     openAt();
 
     fireEvent.click(within(await openList()).getByRole('button', { name: 'Reject' }));
+    // The other admin's decision is reflected in the next response.
+    serve({ open: [] });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reject' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Another admin already handled the report');
+    // The notice can render before the reload effect runs. Wait for the
+    // refreshed list, then verify that the API was called exactly twice.
+    expect(await screen.findByText(/No open reports/)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Open reports' })).not.toBeInTheDocument();
+    expect(rejectReport).toHaveBeenCalledWith(1);
     expect(listReports).toHaveBeenCalledTimes(2);
+    expect(listReports).toHaveBeenLastCalledWith('open', 1);
   });
 
   it('shows handled reports without actions in their own tab', async () => {
