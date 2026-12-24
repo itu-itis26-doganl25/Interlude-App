@@ -36,7 +36,7 @@ from rest_framework.views import APIView
 from storages.backends.azure_storage import AzureStorage
 
 from .models import Song
-from .serializers import ArtistSerializer
+from .serializers import ArtistSerializer, song_cover_url
 
 logger = logging.getLogger(__name__)
 
@@ -103,11 +103,15 @@ class StreamSongSerializer(serializers.ModelSerializer):
     """What the player shows for a queued song."""
 
     artist = ArtistSerializer(read_only=True)
+    cover = serializers.SerializerMethodField()
 
     class Meta:
         model = Song
         fields = ["id", "title", "artist", "duration_seconds", "cover"]
         read_only_fields = fields
+
+    def get_cover(self, song) -> str | None:
+        return song_cover_url(song, self.context.get("request"))
 
 
 class BatchItemSerializer(serializers.Serializer):

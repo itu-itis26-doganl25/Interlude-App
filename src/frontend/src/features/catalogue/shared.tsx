@@ -142,7 +142,7 @@ export function SongRow({ song, index, showAlbum = true, coverFallback = null }:
       </span>
 
       <TrackActions
-        track={song}
+        track={{ ...song, cover: song.cover ?? coverFallback }}
         disabled={song.is_published === false}
       />
     </li>

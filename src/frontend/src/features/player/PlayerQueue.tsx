@@ -13,6 +13,19 @@ interface QueueEntry {
   index: number;
 }
 
+/** The song's cover, or an icon when there is none or it can't be loaded. */
+function QueueArt({ cover, current }: { cover?: string | null; current: boolean }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  return (
+    <span className="player-queue-art" aria-hidden="true">
+      {cover && cover !== failedSrc
+        ? <img src={cover} alt="" loading="lazy" onError={() => setFailedSrc(cover)} />
+        : <Icon name={current ? 'volume' : 'music'} />}
+    </span>
+  );
+}
+
 export function PlayerQueue() {
   const player = usePlayer();
   const { queue } = player;
@@ -71,9 +84,7 @@ export function PlayerQueue() {
         className="player-queue-row"
         aria-current={isCurrent ? 'true' : undefined}
       >
-        <span className="player-queue-art" aria-hidden="true">
-          <Icon name={isCurrent ? 'volume' : 'music'} />
-        </span>
+        <QueueArt cover={track.cover} current={isCurrent} />
 
         <span className="player-queue-text">
           <strong title={track.title}>{track.title}</strong>
