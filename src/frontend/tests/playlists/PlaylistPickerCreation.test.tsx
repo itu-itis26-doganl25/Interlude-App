@@ -134,6 +134,27 @@ describe('Inline playlist creation', () => {
     expect(addSongMock).toHaveBeenCalledWith(7, 12);
   });
 
+  it('is finished after creating: no second "Add song" for the same song', async () => {
+    render(<AddToPlaylist songId={12} />);
+    const opener = screen.getByRole('button', { name: 'Add to playlist' });
+    fireEvent.click(opener);
+
+    await openCreation();
+    await screen.findByText('Playlist created. Song added to playlist.');
+
+    // Adding again would only fail with "already in the playlist" (409).
+    expect(screen.queryByRole('button', { name: 'Add song' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(done).toHaveFocus();
+    fireEvent.click(done);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(addSongMock).toHaveBeenCalledTimes(1);
+  });
+
   it('creates a playlist for an album', async () => {
     addAlbumMock.mockResolvedValue({
       added: [],

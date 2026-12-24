@@ -92,7 +92,7 @@ function PickerButton({
           be placed against that element instead of the window. */}
       {open && !disabled && createPortal(
         <DialogShell title={label} titleId="playlist-picker-title" onClose={close}>
-          <PlaylistPicker submitLabel={submitLabel} add={add} />
+          <PlaylistPicker submitLabel={submitLabel} add={add} onClose={close} />
         </DialogShell>,
         document.body,
       )}
@@ -101,9 +101,10 @@ function PickerButton({
 }
 
 /** Lists all your playlists; `add` does the adding and returns the message to show. */
-function PlaylistPicker({ submitLabel, add }: {
+function PlaylistPicker({ submitLabel, add, onClose }: {
   submitLabel: string;
   add: (playlistId: number) => Promise<string>;
+  onClose: () => void;
 }) {
   const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
   const [revision, setRevision] = useState(0);
@@ -116,6 +117,8 @@ function PlaylistPicker({ submitLabel, add }: {
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+  /** Set once "Create and add" has done both steps: there is nothing left to choose. */
+  const [createdMessage, setCreatedMessage] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Take the keyboard into the pop-up.
@@ -182,13 +185,31 @@ function PlaylistPicker({ submitLabel, add }: {
       setShowCreate(false);
 
       const message = await add(playlist.id);
-      setFeedback(`Playlist created. ${message}`);
+      setCreatedMessage(`Playlist created. ${message}`);
     } catch (err) {
       const message = playlistErrorMessage(err);
       setError(created ? `Playlist created, but adding failed. ${message}` : message);
     } finally {
       setCreating(false);
     }
+  }
+
+  // Showing the list again here looked like the song still had to be added, and
+  // adding it a second time failed with "already in the playlist".
+  if (createdMessage) {
+    return (
+      <div className="playlist-picker">
+        <p role="status">{createdMessage}</p>
+        <button
+          className="playlist-button playlist-button-primary"
+          type="button"
+          autoFocus
+          onClick={onClose}
+        >
+          Done
+        </button>
+      </div>
+    );
   }
 
   return (
