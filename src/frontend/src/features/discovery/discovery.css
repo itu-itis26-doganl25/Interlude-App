@@ -1,0 +1,161 @@
+/* Homepage discovery sections (WBS-7.5). Tokens from styles/global.css (GLASS):
+   rounded covers that lift, sentence-case titles, quiet meta. */
+
+.discovery-state { color: var(--muted); font-size: 14px; letter-spacing: 0; margin: 48px 0 0; }
+.discovery-state .text-link { margin-top: 0; font-family: var(--font-body); }
+
+.discovery-subheading {
+  margin: 32px 0 12px; color: var(--muted);
+  font-family: var(--font-body); font-size: 13px; font-weight: 500; letter-spacing: 0;
+}
+
+.discovery-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.discovery-row {
+  position: relative; display: flex; align-items: center; gap: 16px;
+  padding: 10px 14px; border-bottom: 1px solid var(--line); border-radius: var(--radius-sm);
+  transition: background .12s;
+}
+.discovery-row:hover { background: var(--ink-2); }
+.discovery-rank {
+  flex: none; width: 32px; text-align: left; color: var(--faint);
+  font-family: var(--font-display); font-size: 18px; font-weight: 400; letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+}
+.discovery-row-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.discovery-link { color: var(--text); font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discovery-link:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.discovery-artist { color: var(--muted); font-size: 13px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.feature-tile strong .discovery-link { font-family: var(--font-display); font-size: 15px; font-weight: 550; letter-spacing: -.01em; }
+
+.discovery-alert {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin: 48px 0 0; padding: 16px 20px;
+  border: 1px solid rgba(255, 95, 109, .45); border-radius: var(--radius);
+  background: rgba(255, 95, 109, .1); color: var(--text); font-size: 14px;
+}
+.discovery-alert p { margin: 0; }
+
+/* ---- Glass home: cover cards, carousels -------------------------------- */
+
+.disc-cover {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden;
+  border-radius: var(--radius); background: var(--ink-2); color: var(--text);
+  border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+}
+.disc-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.disc-cover svg { width: 34%; height: 34%; opacity: .85; }
+/* No cover: glass over an orb (.grad-cut-N from global) on a dark base; the icon stays light. */
+.disc-cover-empty { background-color: #101119; color: var(--text); }
+.disc-cover-empty svg { filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .35)); }
+/* Album cards use the shared catalogue cover; match the song cards' look. */
+.disc-card-body { display: contents; }
+.disc-card-art .cat-cover-lg { box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transition: transform .2s ease, box-shadow .2s ease; }
+.disc-card:hover .cat-cover-lg, .disc-card:focus-within .cat-cover-lg { transform: translateY(-4px); box-shadow: var(--shadow-hard); }
+
+.disc-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 24px 18px;
+}
+.disc-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.disc-card-art { position: relative; margin-bottom: 6px; }
+.disc-card-art .disc-cover { transition: transform .2s ease, box-shadow .2s ease; }
+.disc-card:hover .disc-cover, .disc-card:focus-within .disc-cover { transform: translateY(-4px); box-shadow: var(--shadow-hard); }
+.disc-card-title { font-family: var(--font-display); font-size: 14px; font-weight: 550; letter-spacing: -.01em; }
+.disc-card-meta { color: var(--muted); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; }
+/* Two classes, so it beats .round-button's position: relative from global.css. */
+.disc-card-art > .disc-card-play {
+  position: absolute; right: 10px; bottom: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .15s, transform .15s;
+}
+.disc-card:hover .disc-card-play, .disc-card:focus-within .disc-card-play { opacity: 1; transform: none; }
+@media (hover: none) { .disc-card-art > .disc-card-play { opacity: 1; transform: none; } }
+/* Trending rank: a large light number hanging off the cover. */
+.disc-rank {
+  position: absolute; left: -8px; bottom: -14px; z-index: 1; pointer-events: none;
+  font-family: var(--font-display); font-weight: 400; font-size: 64px; line-height: 1; letter-spacing: -.06em;
+  color: rgba(245, 245, 247, .82); text-shadow: 0 4px 24px rgba(0, 0, 0, .55);
+}
+
+/* Carousels */
+.disc-carousel { --disc-card-width: clamp(150px, 17vw, 210px); position: relative; min-width: 0; }
+/* The covers line up with the section headings. The viewport reaches 12px past them on both
+   sides, so the ranks that hang off the covers and the hover shadows are not cut. */
+.disc-carousel-viewport {
+  min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px; overscroll-behavior-inline: contain;
+  scrollbar-width: none; margin: 0 -12px; padding: 4px 12px 20px;
+}
+.disc-carousel-viewport::-webkit-scrollbar { display: none; }
+.disc-carousel-track {
+  list-style: none; margin: 0; padding: 0; display: flex; gap: 18px;
+  width: max-content; min-width: 100%;
+}
+.disc-carousel-track > .disc-card { flex: 0 0 var(--disc-card-width); width: var(--disc-card-width); scroll-snap-align: start; }
+/* New albums: a carousel two rows high. */
+.disc-carousel-track.disc-carousel-grid {
+  display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column;
+  grid-auto-columns: var(--disc-card-width); gap: 26px 18px;
+}
+.disc-carousel-grid > .disc-card { scroll-snap-align: start; }
+/* New songs: a list, two columns when there is room. */
+.disc-song-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 28px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+}
+.disc-song-row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, .8fr) auto; align-items: center; gap: 14px;
+  padding: 8px; border-radius: var(--radius-sm); border-bottom: 1px solid var(--line); transition: background .1s;
+}
+.disc-song-row:hover, .disc-song-row:focus-within { background: var(--ink-2); }
+.disc-song-art { position: relative; width: 52px; height: 52px; }
+.disc-song-art .cover-link { height: 100%; }
+.disc-song-art .disc-cover { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 10px; }
+/* Play sits in the middle of the cover; the rest of the cover opens the song page. */
+.disc-song-play {
+  position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: var(--radius-pill); background: rgba(0, 0, 0, .6); color: #fff; cursor: pointer;
+  opacity: 0; transform: translate(-50%, -50%); transition: opacity .15s, background .15s;
+}
+.disc-song-play svg { width: 14px; height: 14px; }
+.disc-song-play:hover { background: rgba(0, 0, 0, .85); }
+.disc-song-row:hover .disc-song-play, .disc-song-play:focus-visible { opacity: 1; }
+@media (hover: none) { .disc-song-play { opacity: 1; } }
+.disc-song-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.disc-song-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disc-song-text .discovery-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disc-song-album { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disc-song-album .discovery-link { color: inherit; font-size: inherit; }
+.disc-song-time { text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Ranked (On repeat): a number before each row. */
+.disc-song-list-ranked .disc-song-row { grid-template-columns: 26px 52px minmax(0, 1fr) minmax(0, .8fr) auto; }
+.disc-song-rank { color: var(--muted); font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) { .disc-song-list-ranked .disc-song-row { grid-template-columns: 26px 52px minmax(0, 1fr) auto; } }
+@media (max-width: 620px) { .disc-song-row { grid-template-columns: 52px minmax(0, 1fr) auto; } .disc-song-album { display: none; } }
+/* Arrows on the carousel's edges, centred on the covers (a card is as wide as its cover is tall). */
+.disc-carousel > .disc-carousel-arrow {
+  /* Two classes, so it beats .round-button's position: relative from global.css. */
+  position: absolute; z-index: 2; top: calc(4px + var(--disc-card-width) / 2);
+  width: 48px; height: 48px; transform: translateY(-50%);
+  background: var(--glass-strong); border-color: var(--glass-border); box-shadow: var(--glass-shine), var(--shadow-pop);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  transition: opacity .2s ease, background .15s ease;
+}
+/* Two rows high: in the middle of the carousel, which falls in the gap between the rows
+   (the viewport has 4px of padding above the cards and 20px below). */
+.disc-carousel-two-rows > .disc-carousel-arrow { top: calc(50% - 8px); }
+.disc-carousel > .disc-carousel-back { left: -22px; }
+.disc-carousel > .disc-carousel-forward { right: -22px; }
+.disc-carousel > .disc-carousel-arrow:hover { background: var(--ink-3); border-color: rgba(255, 255, 255, .45); }
+.disc-carousel > .disc-carousel-arrow[data-hidden] { opacity: 0; pointer-events: none; }
+@media (max-width: 620px) {
+  .disc-carousel { --disc-card-width: clamp(128px, 40vw, 185px); }
+  .disc-carousel-track { gap: 12px; }
+  /* Keep releases one swipeable row on phones, even with a large catalogue. */
+  .disc-carousel-track.disc-carousel-grid { display: flex; gap: 12px; }
+  .disc-carousel > .disc-carousel-arrow { display: none; }
+  .disc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disc-card-art .disc-cover, .disc-card-play { transition: none; }
+  .disc-card:hover .disc-cover, .disc-card:focus-within .disc-cover { transform: none; }
+}

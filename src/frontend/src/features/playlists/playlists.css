@@ -1,0 +1,1253 @@
+/* Owner: B (Lara Doğan).
+   Playlist UI and shared theme consistency (WBS-8.4).
+   GLASS redesign: colour, type and shape come only from the tokens in
+   styles/global.css. Frosted panels, rounded corners, pill buttons, soft
+   light; headings sentence case, meta never shouting. */
+
+/* Page layout */
+
+.playlist-page {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.main-content > .playlist-page {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 16px var(--gutter) 64px;
+}
+
+.playlist-page h1,
+.playlist-page h2,
+.playlist-page h3,
+.playlist-page p {
+  margin: 0;
+}
+
+.playlist-page p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* "Back to my library" */
+.playlist-page > a {
+  justify-self: start;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+  transition: color .15s;
+}
+
+.playlist-page > a::before {
+  content: '\2190\00a0';
+}
+
+.playlist-page > a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Page header */
+
+.playlist-header {
+  display: grid;
+  gap: 12px;
+}
+
+/* The markup says "YOUR LIBRARY"; shown in sentence case. */
+.playlist-eyebrow {
+  display: block;
+  margin: 4px 0 4px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+.playlist-eyebrow::first-letter {
+  text-transform: uppercase;
+}
+
+.playlist-page h1 {
+  font-family: var(--font-display);
+  /* Same size and weight as every other page title (.page-heading). */
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 700;
+  letter-spacing: -.04em;
+  line-height: 1.14;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.playlist-header p {
+  color: var(--text-dim);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.playlist-page h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+
+.playlist-page h3 {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+
+/* Panels: frosted glass. Shared by studio, rooms and friends too. */
+
+.playlist-panel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass);
+  box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  min-width: 0;
+}
+
+/* A panel inside another panel or a dialog only tints. */
+.playlist-panel .playlist-panel,
+.playlist-dialog .playlist-panel {
+  border-radius: var(--radius);
+  background: var(--ink-1);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.playlist-panel > button {
+  justify-self: start;
+}
+
+/* Forms */
+
+.playlist-form-row,
+.playlist-section-heading,
+.playlist-pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.playlist-section-heading {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+/* The track panel after the buttons is a layer of its own (backdrop-filter), so without
+   this the buttons' tooltips would open behind it. */
+.playlist-form-row {
+  position: relative;
+  z-index: 2;
+}
+
+/* Not the hidden checkboxes of the Public / Show on my profile buttons: 160px wide, they
+   covered the buttons beside them and took their hover and clicks. */
+.playlist-form-row input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 160px;
+}
+
+.playlist-page input:not([type="checkbox"]),
+.playlist-page select {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--ink-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color .15s, background .15s;
+}
+
+.playlist-page input::placeholder {
+  color: var(--faint);
+}
+
+.playlist-page input:focus,
+.playlist-page select:focus {
+  border-color: rgba(255, 255, 255, .45);
+  background: var(--ink-3);
+}
+
+.playlist-page select {
+  color-scheme: dark;
+}
+
+/* Buttons */
+
+.playlist-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .04);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -.005em;
+  text-transform: none;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s;
+}
+
+.playlist-button:hover:not(:disabled) {
+  background: var(--ink-3);
+  border-color: rgba(255, 255, 255, .45);
+}
+
+/* Primary actions: Create, Rename and Play playlist */
+
+.playlist-page form .playlist-button[type="submit"],
+.playlist-header + .playlist-form-row > .playlist-button:first-child,
+.playlist-button-primary {
+  border-color: var(--acid);
+  background: var(--acid);
+  color: var(--on-acid);
+}
+
+.playlist-page form .playlist-button[type="submit"]:hover:not(:disabled),
+.playlist-header + .playlist-form-row > .playlist-button:first-child:hover:not(:disabled),
+.playlist-button-primary:hover:not(:disabled) {
+  border-color: var(--acid);
+  background: #fff;
+  color: var(--on-acid);
+  box-shadow: 0 8px 24px rgba(255, 255, 255, .14);
+  transform: translateY(-1px);
+}
+
+.playlist-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* Playlist cards: tinted glass (no blur: there are many of them) */
+
+.playlist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 16px;
+}
+
+.playlist-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 12px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--glass-shine);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: background .18s, border-color .18s, box-shadow .18s, transform .18s;
+}
+
+.playlist-card:hover {
+  background: var(--ink-3);
+  border-color: rgba(255, 255, 255, .24);
+  box-shadow: var(--glass-shine), var(--shadow-hard);
+  transform: translateY(-2px);
+}
+
+.playlist-card h3 {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.playlist-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.playlist-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--ink-2);
+  color: var(--text-dim);
+  font-family: var(--font-display);
+  font-size: clamp(36px, 4vw, 52px);
+  font-weight: 400;
+  letter-spacing: -.04em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+}
+
+.playlist-visibility {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Pagination */
+
+.playlist-pagination {
+  justify-content: center;
+  margin-top: 8px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Profile visibility */
+
+.playlist-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.playlist-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--acid);
+  flex: none;
+}
+
+/* Tracks: soft rows inside the glass panel */
+
+.playlist-tracks {
+  display: grid;
+  gap: 2px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+  counter-reset: playlist-track;
+}
+
+.playlist-track {
+  position: relative;
+  counter-increment: playlist-track;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 12px 8px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  transition: background .15s;
+}
+
+.playlist-track::before {
+  content: counter(playlist-track);
+  width: 28px;
+  flex: none;
+  text-align: right;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.playlist-track:hover {
+  background: var(--ink-2);
+}
+
+.playlist-track:hover::before {
+  color: var(--text);
+}
+
+/* The row that is playing now (hook for aria-current or a playing class):
+   warm light behind it, no bar. */
+.playlist-track[aria-current="true"],
+.playlist-track-playing {
+  background:
+    radial-gradient(120% 180% at 0% 50%, rgba(255, 106, 61, .22), transparent 70%),
+    var(--ink-1);
+  box-shadow: inset 0 0 0 1px rgba(255, 106, 61, .18);
+}
+
+.playlist-track[aria-current="true"]::before,
+.playlist-track-playing::before {
+  color: var(--hot);
+}
+
+.playlist-track[aria-current="true"] .playlist-track-info strong,
+.playlist-track-playing .playlist-track-info strong {
+  color: #fff;
+}
+
+.playlist-track-info {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 2px;
+}
+
+/* Names that do not fit in the row end with "..."; the full title shows on hover. */
+.playlist-track-info strong,
+.playlist-track-info span,
+.playlist-track-info > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playlist-track-info strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.playlist-track-info span,
+.playlist-track > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.playlist-track > span {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.playlist-track .playlist-button {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+/* Destructive actions */
+
+.playlist-danger,
+.playlist-button.playlist-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+
+.playlist-danger:hover:not(:disabled),
+.playlist-button.playlist-danger:hover:not(:disabled) {
+  color: #fff;
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  border-color: var(--danger);
+}
+
+/* Add-to-playlist picker */
+
+.playlist-picker {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.playlist-picker label {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* "Choose a playlist": every playlist in one list that scrolls inside the pop-up. */
+.playlist-picker:focus { outline: none; }
+.playlist-picker p { margin: 0; }
+
+.playlist-picker-list {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.playlist-picker-list legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.playlist-picker-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-height: min(38vh, 300px);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--ink-1);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+.playlist-picker .playlist-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.playlist-picker-option:hover { background: var(--ink-2); }
+.playlist-picker-option:has(input:checked) { background: var(--ink-3); }
+
+.playlist-picker .playlist-picker-option input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--acid);
+}
+
+.playlist-picker-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playlist-picker-error {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+/* Loading and error states */
+
+.playlist-page [role="status"] {
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.playlist-page [role="alert"],
+.playlist-page [role="alert"] p,
+.playlist-picker [role="alert"] {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.playlist-page .playlist-panel[role="alert"] {
+  color: inherit;
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 95, 109, .14), transparent 60%),
+    var(--glass);
+}
+
+/* Responsive layout */
+
+@media (max-width: 620px) {
+  .playlist-page {
+    gap: 20px;
+  }
+
+  .playlist-header p {
+    font-size: 14px;
+  }
+
+  .playlist-panel {
+    padding: 16px;
+  }
+
+  .playlist-form-row {
+    align-items: center;
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  /* The owner's public playlist may show eight actions. Keep them in a single
+     horizontal row even on a 320px phone; status/error text may wrap below. */
+  .playlist-form-row > .round-button { flex: none; width: 36px; height: 36px; }
+  .playlist-form-row > .round-button-play { width: 40px; height: 40px; }
+  .playlist-form-row > [role="alert"],
+  .playlist-form-row .all-about-error { flex-basis: 100%; }
+  .playlist-form-row .playlist-copy-fallback { flex-wrap: wrap; min-width: 0; }
+  .playlist-form-row .playlist-copy-fallback input:not([type="checkbox"]) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .playlist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .playlist-grid {
+    gap: 12px;
+  }
+
+  .playlist-card {
+    padding: 10px 10px 12px;
+  }
+
+  .playlist-track {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .playlist-track-info {
+    flex-basis: 45%;
+  }
+}
+
+@media (max-width: 350px) {
+  .playlist-form-row { gap: 3px; }
+  .playlist-form-row > .round-button { width: 32px; height: 32px; }
+  .playlist-form-row > .round-button-play { width: 36px; height: 36px; }
+}
+
+@media (max-width: 380px) {
+  .playlist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* "My library": filters and actions belong together above the grid. */
+.playlist-library-page { gap: 16px; }
+.playlist-library-toolbar { margin: 0 0 12px; gap: 8px 12px; }
+.playlist-library-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+/* Pop-ups: strong frosted glass over a dimmed, blurred page */
+
+.playlist-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(7, 8, 12, .6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: playlist-fade-in .16s ease-out;
+}
+
+.playlist-dialog {
+  width: min(480px, 100%);
+  padding: 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  /* Two layers: the dimmed page must not be readable through the pop-up. */
+  background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--glass-strong);
+  box-shadow: var(--glass-shine), var(--shadow-pop);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+  animation: playlist-pop-in .2s ease-out;
+}
+
+.playlist-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px -8px 16px 0;
+}
+
+.playlist-dialog h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+
+.playlist-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+
+.playlist-dialog-close:hover {
+  border-color: var(--line-strong);
+  background: var(--ink-3);
+  color: var(--text);
+}
+
+.playlist-dialog-form {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.playlist-dialog-art {
+  font-size: 36px;
+}
+
+.playlist-dialog-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.playlist-dialog input,
+.playlist-dialog textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--ink-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color .15s, background .15s;
+}
+
+.playlist-dialog input::placeholder,
+.playlist-dialog textarea::placeholder {
+  color: var(--faint);
+}
+
+.playlist-dialog input:focus,
+.playlist-dialog textarea:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, .45);
+  background: var(--ink-3);
+}
+
+.playlist-dialog p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.playlist-dialog .playlist-dialog-error {
+  color: var(--danger);
+}
+
+.playlist-dialog-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 480px) {
+  .playlist-dialog-form {
+    grid-template-columns: 1fr;
+  }
+
+  .playlist-dialog-art {
+    display: none;
+  }
+
+  .playlist-dialog-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@keyframes playlist-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes playlist-pop-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playlist-dialog-backdrop,
+  .playlist-dialog {
+    animation: none;
+  }
+
+  .playlist-card,
+  .playlist-card:hover,
+  .playlist-button,
+  .playlist-button:hover:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Confirm pop-up: message above the buttons */
+
+.playlist-dialog > p {
+  margin: 0 0 8px;
+}
+
+.playlist-dialog > .playlist-dialog-actions {
+  margin-top: 16px;
+}
+
+/* Add songs: search results reuse the track rows, without position numbers */
+
+.playlist-search-results {
+  margin: 4px 0 0;
+}
+
+.playlist-search-results .playlist-track::before {
+  content: none;
+}
+
+/* "Show on my profile" tick, styled like the buttons beside it */
+
+.playlist-toggle-chip {
+  cursor: pointer;
+  user-select: none;
+}
+
+.playlist-toggle-chip input {
+  /* not stretched like the row's text inputs (.playlist-form-row input) */
+  flex: none;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--acid);
+  cursor: pointer;
+}
+
+.playlist-toggle-chip:has(input:checked) {
+  border-color: var(--glass-border);
+  background: rgba(255, 255, 255, .12);
+  box-shadow: var(--glass-shine);
+  color: var(--text);
+}
+
+.playlist-toggle-chip:has(input:disabled) {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.playlist-toggle-chip:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* "My library": one grid of playlists and albums */
+
+.playlist-library-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playlist-library-grid > li {
+  display: grid;
+  min-width: 0;
+}
+
+.playlist-art img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.playlist-art svg {
+  width: 42%;
+  height: 42%;
+}
+
+.playlist-page .playlist-library-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+/* Filter chips on My library (All · Playlists · Albums · Saved):
+   a pill segmented control. */
+.playlist-filter-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass);
+  box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+.playlist-filter-chip {
+  min-height: 34px;
+  padding: 6px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.playlist-filter-chip:hover { background: var(--ink-2); color: var(--text); }
+.playlist-filter-chip-on,
+.playlist-filter-chip-on:hover {
+  border-color: var(--glass-border);
+  background: rgba(255, 255, 255, .12);
+  box-shadow: var(--glass-shine);
+  color: var(--text);
+}
+
+@media (max-width: 620px) {
+  .playlist-library-page { gap: 12px; }
+  .playlist-library-page > .playlist-header { gap: 6px; }
+  .playlist-library-toolbar { gap: 8px; margin-bottom: 10px; }
+  .playlist-library-toolbar .playlist-filter-chips {
+    flex-wrap: nowrap; max-width: 100%; gap: 2px; padding: 3px;
+  }
+  .playlist-library-toolbar .playlist-filter-chip { padding: 6px 7px; }
+  .playlist-library-actions { gap: 6px; }
+  .playlist-library-actions .round-button { width: 38px; height: 38px; }
+  .playlist-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* "Liked songs" card: a warm orb glowing on dark glass */
+
+.playlist-art-liked {
+  border-color: rgba(255, 255, 255, .1);
+  background:
+    radial-gradient(70% 70% at 62% 62%, rgba(91, 76, 255, .35), transparent 70%),
+    var(--orb-warm),
+    #0d0d14;
+  color: #fff;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, .35);
+}
+
+/* Copy link (CopyLinkButton) */
+.playlist-copy-fallback {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.playlist-form-row .playlist-copy-fallback input {
+  flex: none;
+  min-width: 0;
+  width: 260px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Heart on playlist rows */
+.playlist-track .cat-heart-wrap { flex: none; }
+
+/* "Add songs" pop-up (opened from the icon in the action row) */
+.playlist-dialog-wide { width: min(640px, 100%); }
+.playlist-dialog-search { width: 100%; margin-bottom: 12px; }
+.playlist-dialog-wide .playlist-search-results {
+  max-height: min(52vh, 440px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+/* All public playlists of a profile, scrolling inside the pop-up */
+.playlist-dialog-grid {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  max-height: min(64vh, 560px);
+  padding: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+/* "Show more" under the My library grid */
+.playlist-show-more { display: flex; justify-content: center; margin-top: 24px; }
+
+/* Song, artist and creator links on the playlist page */
+.playlist-link { color: inherit; text-decoration: none; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.playlist-link:hover,
+.playlist-link:focus-visible { color: var(--text); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .5); }
+
+/* Playlist header with cover: a large glass pane with warm light glowing
+   from behind the cover. */
+
+.playlist-header-with-cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  padding: 32px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(60% 120% at 8% 100%, rgba(255, 106, 61, .42), transparent 62%),
+    radial-gradient(40% 80% at 24% 10%, rgba(255, 178, 74, .22), transparent 70%),
+    radial-gradient(50% 90% at 100% 0%, rgba(91, 76, 255, .2), transparent 70%),
+    var(--glass);
+  box-shadow: var(--glass-shine);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  color: var(--text);
+}
+
+.playlist-header-with-cover h1 {
+  font-size: clamp(32px, 4.6vw, 52px);
+}
+
+.playlist-header-with-cover .playlist-description {
+  color: var(--text-dim);
+}
+
+.playlist-header-with-cover .playlist-link {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.playlist-header-with-cover .playlist-link:hover,
+.playlist-header-with-cover .playlist-link:focus-visible {
+  text-decoration-color: rgba(255, 255, 255, .6);
+}
+
+.playlist-header-with-cover .playlist-header-text > p:last-child {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.playlist-header-cover {
+  flex: none;
+  width: 200px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: var(--radius);
+  background: var(--ink-0);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45), 0 0 80px rgba(255, 106, 61, .22);
+}
+
+.playlist-header-text {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.playlist-header .playlist-description {
+  max-width: 64ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.playlist-cover-picker {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.playlist-cover-button {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.playlist-cover-button:disabled {
+  cursor: not-allowed;
+}
+
+.playlist-cover-hint {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 6px 0;
+  background: rgba(11, 11, 16, .6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0;
+  transition: opacity .15s;
+}
+
+.playlist-cover-button:hover .playlist-cover-hint,
+.playlist-cover-button:focus-visible .playlist-cover-hint {
+  opacity: 1;
+}
+
+.playlist-cover-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.playlist-cover-remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.playlist-cover-remove:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.playlist-dialog textarea {
+  min-height: 76px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.playlist-dialog-count {
+  justify-self: end;
+  margin-top: -4px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .playlist-header-with-cover {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .playlist-header-with-cover {
+    background:
+      radial-gradient(90% 60% at 10% 0%, rgba(255, 106, 61, .42), transparent 65%),
+      radial-gradient(60% 50% at 100% 100%, rgba(91, 76, 255, .2), transparent 70%),
+      var(--glass);
+  }
+
+  .playlist-header-cover {
+    width: 144px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* The picker stays on phones (the plain dialog art is hidden there). */
+  .playlist-cover-picker .playlist-dialog-art {
+    display: grid;
+    width: 96px;
+  }
+}
+
+/* Inline playlist creation in the add-to-playlist picker. */
+.playlist-picker-create {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.playlist-picker-create label {
+  display: grid;
+  gap: 8px;
+}
+
+.playlist-picker-create input {
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.playlist-picker-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 620px) {
+  .playlist-dialog-backdrop {
+    top: var(--dialog-viewport-top, 0px);
+    bottom: auto;
+    height: 100vh;
+    height: var(--dialog-viewport-height, 100dvh);
+    padding: 12px;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .playlist-dialog { min-width: 0; min-height: 0; max-height: 100%; overscroll-behavior: contain; }
+  .playlist-dialog-compact { padding: 16px; width: min(420px, 100%); border-radius: var(--radius); }
+  .playlist-dialog-compact .playlist-dialog-header { margin: 0 0 12px; }
+  .playlist-dialog-compact .playlist-dialog-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .playlist-dialog-compact .playlist-dialog-fields { gap: 10px; min-width: 0; }
+  .playlist-dialog-compact .playlist-dialog-actions { margin-top: 0; gap: 8px; }
+  .playlist-dialog-compact .playlist-dialog-actions > button { flex: 1; min-width: 0; }
+  .playlist-dialog-compact p { font-size: 13px; line-height: 1.45; }
+}

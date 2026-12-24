@@ -1,0 +1,966 @@
+/* Music Player — WBS-8.2. Tokens from styles/global.css (GLASS). The outer
+   .player-bar shell (a floating frosted bar) lives in global.css. */
+
+.player-controls {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(220px, 2fr) minmax(130px, 1fr);
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.player-track-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Now-playing artwork: a small rounded cover, orb light when there is none. */
+.player-controls .player-art {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+
+.player-track-info .player-message {
+  min-width: 0;
+}
+
+.player-track-info strong {
+  font-weight: 550;
+  font-size: 14px;
+}
+
+.player-track-info .player-message span {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.player-track-info strong,
+.player-track-info .player-message span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-transport {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.player-transport-buttons,
+.player-extras,
+.player-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-transport-buttons {
+  justify-content: center;
+  gap: 8px;
+}
+
+.player-control-button {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .04);
+  color: var(--text);
+  padding: 8px 14px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+
+.player-control-button:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, .45);
+  background: var(--ink-3);
+}
+
+.player-control-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+/* Icon buttons in the bar: borderless until hovered. Owner: A (Şevval). */
+.player-icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color .12s ease, background .12s ease;
+}
+
+.player-icon-button:hover:not(:disabled),
+.player-icon-button[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--ink-3);
+}
+
+.player-icon-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.player-icon-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+/* Popup open: plain white. */
+.player-icon-button[aria-expanded="true"] {
+  color: var(--text);
+}
+
+/* Shuffle / repeat on: warm light, a soft glow and a glowing dot underneath. */
+.player-icon-button[aria-pressed="true"] {
+  color: var(--hot);
+  background: rgba(255, 106, 61, .12);
+  filter: drop-shadow(0 0 6px rgba(255, 106, 61, .45));
+}
+
+.player-icon-button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  box-shadow: 0 0 8px var(--hot);
+  transform: translateX(-50%);
+}
+
+/* Play: a white circle (base look from .round-button-play in global.css). */
+.player-controls .player-play-button {
+  width: 44px;
+  height: 44px;
+  margin: 0 4px;
+  background: var(--acid);
+  color: var(--on-acid);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35), 0 0 24px rgba(255, 255, 255, .12);
+  transition: transform .12s, box-shadow .12s, background .12s;
+}
+
+.player-controls .player-play-button:hover:not(:disabled) {
+  background: #fff;
+}
+
+.player-controls .player-play-button:active:not(:disabled) {
+  transform: scale(.96);
+}
+
+.player-controls .player-play-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The bar sits at the bottom of the screen, so its tooltips open upwards. */
+.player-icon-button[data-tooltip]::after,
+.player-play-button[data-tooltip]::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 4px);
+}
+
+.player-icon-button[data-tooltip]:hover::after,
+.player-icon-button[data-tooltip]:focus-visible::after,
+.player-play-button[data-tooltip]:hover::after,
+.player-play-button[data-tooltip]:focus-visible::after {
+  transform: translate(-50%, 0);
+}
+
+/* No tooltip while a popup from the same button is open. */
+.player-icon-button[aria-expanded="true"]::after {
+  display: none;
+}
+
+/* Time stamps in mono. */
+.player-progress {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.player-progress input,
+.player-extras input {
+  accent-color: var(--text);
+  min-width: 0;
+}
+
+.player-progress input {
+  flex: 1;
+  width: 100%;
+}
+
+/* Range inputs: a thin translucent track, filled up to --fill (set inline by
+   PlayerControls). Seek fills warm → white, volume solid white. Round thumbs. */
+.player-progress input[type="range"],
+.player-extras input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.player-progress input[type="range"]:disabled,
+.player-extras input[type="range"]:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.player-progress input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
+}
+
+.player-extras input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--text), var(--text)) 0 0 / var(--fill, 0%) 100% no-repeat, rgba(255, 255, 255, .14);
+}
+
+.player-progress input[type="range"]::-webkit-slider-thumb,
+.player-extras input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+  transition: transform .12s, box-shadow .12s;
+}
+
+.player-progress input[type="range"]::-moz-range-track,
+.player-extras input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
+}
+
+.player-progress input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
+}
+
+.player-extras input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+}
+
+.player-progress input[type="range"]::-moz-range-thumb,
+.player-extras input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+}
+
+.player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
+.player-extras input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
+}
+
+.player-progress input[type="range"]:hover:not(:disabled)::-moz-range-thumb,
+.player-extras input[type="range"]:hover::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .14), 0 1px 6px rgba(0, 0, 0, .4);
+}
+
+.player-extras {
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.player-extras input {
+  width: 90px;
+  margin-left: 4px;
+}
+
+.player-feedback {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* Things that open above the bar (the queue, the "Added to queue" notice): strong frosted
+   glass. They live in document.body, because inside the bar (which blurs too) their own
+   blur would not reach the page; usePlayerBarPosition sets the --bar-* properties.
+   Two layers of --glass-strong: the page behind must not be readable through them. */
+.player-popup {
+  position: fixed;
+  right: calc(var(--bar-right, 12px) + clamp(16px, 5.2vw, 72px));
+  bottom: calc(var(--bar-top, 100px) + 12px);
+  z-index: 30;
+  width: min(380px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--glass-strong);
+  box-shadow: var(--glass-shine), var(--shadow-pop);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+
+.player-popup:focus { outline: none; }
+
+.player-queue-notice {
+  position: fixed;
+  left: var(--bar-center, 50%);
+  bottom: calc(var(--bar-top, 100px) + 12px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-strong);
+  box-shadow: var(--glass-shine), var(--shadow-hard);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  /* Never in the way of a click. */
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity .3s ease;
+}
+
+.player-queue-notice svg { width: 16px; height: 16px; }
+.player-queue-notice-leaving { opacity: 0; }
+
+/* Song and artist in the bar open their pages. */
+.player-link:hover,
+.player-link:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, .5);
+  text-underline-offset: 4px;
+}
+
+.player-track-info .player-message span .player-link:hover { color: var(--text); }
+
+.player-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(60vh, 520px);
+  max-height: min(60dvh, 520px);
+}
+
+.player-popup-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 12px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.player-popup-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+
+.player-popup-header span {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.player-popup-header .player-icon-button {
+  margin-left: auto;
+}
+
+.player-queue-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+.player-queue-body h3 {
+  margin: 0;
+  padding: 14px 14px 6px;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.player-queue-body ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-queue-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--radius-sm);
+}
+
+.player-queue-row:hover {
+  background: var(--ink-2);
+}
+
+.player-queue-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+}
+
+.player-queue-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.player-queue-art svg {
+  width: 16px;
+  height: 16px;
+}
+
+.player-queue-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.player-queue-text strong,
+.player-queue-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-queue-text strong {
+  font-weight: 550;
+}
+
+.player-queue-text span {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+/* Now playing in the queue: a lit glass row with orb artwork. */
+.player-queue-row[aria-current="true"] {
+  background: rgba(255, 255, 255, .1);
+  box-shadow: var(--glass-shine);
+}
+
+.player-queue-row[aria-current="true"] strong {
+  color: var(--text);
+}
+
+.player-queue-row[aria-current="true"] .player-queue-art {
+  color: var(--text);
+  background: var(--orb-warm), #101119;
+  border-color: var(--glass-border);
+}
+
+.player-queue-empty {
+  margin: 8px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The remove button is the last thing in a row inside a scrolling list:
+   no tooltip there, its label says what it does. */
+.player-queue-row .round-button-remove::after {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .player-controls {
+    grid-template-columns: 1fr 2fr;
+  }
+
+  .player-extras {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 620px) {
+  /* Compact mobile browser layout; desktop controls and playback behaviour
+     are unchanged. All transport, queue, playlist and volume controls stay available. */
+  .player-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .player-controls .player-art {
+    width: 34px;
+    height: 34px;
+  }
+
+  .player-track-info { gap: 8px; }
+  .player-track-info .player-message { flex: 1; gap: 2px; }
+  .player-track-info strong { font-size: 13px; }
+  .player-track-info .player-message span { font-size: 11px; }
+  /* The heart now sits at the right edge: keep its tooltip inside the viewport. */
+  .player-like-button[data-tooltip]::after { left: auto; right: 0; transform: translateY(4px); }
+  .player-like-button[data-tooltip]:hover::after,
+  .player-like-button[data-tooltip]:focus-visible::after { transform: translateY(0); }
+
+  .player-transport { gap: 3px; }
+  .player-transport-buttons { gap: 4px; }
+  .player-controls .player-icon-button { width: 32px; height: 32px; }
+  .player-controls .player-play-button { width: 36px; height: 36px; margin: 0 2px; }
+  .player-progress { gap: 7px; }
+  .player-extras { gap: 4px; justify-content: center; }
+  .player-extras input { width: 80px; }
+  .player-feedback { flex-wrap: wrap; gap: 6px; }
+  .player-room-mode .player-extras { flex-wrap: wrap; }
+  .player-room-error { flex-basis: 100%; }
+}
+
+.track-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.player-resume {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.player-resume > span {
+  color: var(--text-dim);
+}
+
+.player-resume-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Resume: the primary action is the white pill. */
+.player-resume .player-play-button {
+  border-color: var(--acid);
+  background: var(--acid);
+  color: var(--on-acid);
+}
+
+.player-resume .player-play-button:hover:not(:disabled) {
+  border-color: #fff;
+  background: #fff;
+}
+
+@media (max-width: 620px) {
+  .player-bar:has(.player-resume) {
+    flex-wrap: wrap;
+  }
+
+  .player-resume {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* Room mode: the bar follows the listening room (WBS-11.2) */
+.player-room-label {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.player-room-mode progress {
+  flex: 1;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
+  accent-color: var(--text);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.player-room-mode progress::-webkit-progress-bar {
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .14);
+}
+
+.player-room-mode progress::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
+}
+
+.player-room-mode progress::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 138, 76, .9), var(--text));
+}
+
+/* Room mode away from the room page: back to the room, or leave it. */
+.player-room-link {
+  color: var(--volt);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.player-room-link:hover {
+  color: var(--text);
+}
+
+.player-room-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* Icon-only playback controls */
+.player-transport-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+/* Like heart next to the song in the bar. */
+.player-like-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.player-like-button.player-like-on {
+  color: var(--hot);
+  background: transparent;
+  filter: none;
+}
+
+.player-like-button.player-like-on svg {
+  fill: var(--hot);
+}
+
+/* A liked song is shown by the filled heart, not by the pressed-button dot. */
+.player-like-button[aria-pressed="true"]::before {
+  display: none;
+}
+
+.player-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-controls .player-play-button,
+  .player-progress input[type="range"]::-webkit-slider-thumb,
+  .player-extras input[type="range"]::-webkit-slider-thumb { transition: none; }
+  .player-progress input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb,
+  .player-extras input[type="range"]:hover::-webkit-slider-thumb { transform: none; }
+}
+
+/* Idle ------------------------------------------------------------------- */
+/* Nothing playing and nothing to resume: no bar on screen. It stays in the accessibility
+   tree (visually hidden), so screen readers still find the player and hear "Nothing playing yet". */
+.workspace > .player-bar:has(.player-idle) {
+  position: fixed; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* A session to resume: keep the mobile pill, but align with the normal desktop bar. */
+.workspace > .player-bar:has(.player-idle .player-resume) {
+  position: sticky; height: auto; margin-top: 0; margin-right: 12px; overflow: visible; clip: auto; white-space: normal;
+  border: 1px solid var(--glass-border);
+  display: flex; width: fit-content; max-width: calc(100% - 24px); margin-left: auto;
+  min-height: 0; padding: 8px 8px 8px 20px; border-radius: var(--radius-pill);
+  animation: acid-rise .5s ease both;
+}
+.player-idle { display: contents; }
+.player-idle .player-resume { flex-direction: row; align-items: center; gap: 16px; margin: 0; }
+.player-idle .player-resume > strong { font-size: 14px; font-weight: 550; white-space: nowrap; }
+.player-idle .player-resume > span { color: var(--muted); font-size: 13px; }
+.player-idle .player-resume-actions { flex-wrap: nowrap; gap: 6px; }
+.player-idle .player-resume [role="alert"] { color: var(--danger); }
+@media (min-width: 621px) {
+  .workspace > .player-bar:has(.player-idle .player-resume) {
+    width: auto;
+    max-width: none;
+    margin: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    min-height: 76px;
+    padding: 12px 20px;
+    border-radius: var(--radius-lg);
+  }
+  .player-idle .player-resume { flex: 1; min-width: 0; flex-wrap: wrap; }
+  .player-idle .player-resume > span { flex: 1 1 180px; }
+  .player-idle .player-resume-actions { margin-left: auto; }
+  .player-idle .player-resume [role="alert"] { flex-basis: 100%; }
+}
+@media (max-width: 620px) {
+  .workspace > .player-bar:has(.player-idle .player-resume) { border-radius: var(--radius-lg); padding: 12px 14px; }
+  .player-idle .player-resume { flex-wrap: wrap; gap: 8px 12px; }
+  .player-idle .player-resume > span { flex-basis: 100%; order: 3; }
+}
+/* Now-playing cover fills the art tile. */
+.player-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Mobile-only now-playing surface. The same PlayerControls remain mounted,
+   so expanding and minimizing never restarts or duplicates playback. */
+.player-track-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.player-track-open > svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+
+@media (max-width: 620px) {
+  .workspace > .player-bar.player-bar-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 24;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+      max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background:
+      radial-gradient(ellipse at 50% 20%, rgba(99, 80, 195, .28), transparent 58%),
+      radial-gradient(ellipse at 15% 90%, rgba(255, 106, 61, .18), transparent 50%),
+      var(--ink-0);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .player-expanded-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    max-width: 480px;
+    width: 100%;
+    margin: 0 auto;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--text-dim);
+  }
+  .player-expanded-header .round-button { flex: none; }
+  .player-bar-expanded .player-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: clamp(14px, 3dvh, 24px);
+    max-width: 480px;
+    margin: auto;
+    flex: 0 0 auto;
+  }
+  .player-bar-expanded .player-track-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px 8px;
+  }
+  .player-bar-expanded .player-track-info .player-art {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(100%, 340px, 43vh);
+    width: min(100%, 340px, 43dvh);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-hard);
+  }
+  .player-bar-expanded .player-art > svg,
+  .player-bar-expanded .player-art .room-song-artwork-empty svg { width: 34%; height: 34%; }
+  .player-bar-expanded .player-message { gap: 4px; }
+  .player-bar-expanded .player-track-info strong { font-size: clamp(20px, 5vw, 25px); }
+  .player-bar-expanded .player-track-info .player-message span { font-size: 14px; }
+  .player-bar-expanded .player-track-info strong,
+  .player-bar-expanded .player-track-info .player-message span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .player-bar-expanded .player-transport { gap: 14px; }
+  .player-bar-expanded .player-transport-buttons { gap: 4px; }
+  .player-bar-expanded .player-controls:not(.player-room-mode) .player-transport-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto repeat(2, minmax(0, 1fr));
+    justify-items: center;
+  }
+  .player-bar-expanded .player-icon-button { width: 42px; height: 42px; }
+  .player-bar-expanded .player-controls .player-play-button {
+    width: 58px;
+    height: 58px;
+    margin: 0 3px;
+  }
+  .player-bar-expanded .player-controls .player-play-button svg { width: 24px; height: 24px; }
+  .player-bar-expanded .player-progress { font-size: 12px; }
+  .player-bar-expanded .player-progress input[type="range"],
+  .player-bar-expanded .player-extras input[type="range"] { height: 24px; }
+  .player-bar-expanded .player-extras { justify-content: center; gap: 8px; }
+  .player-bar-expanded .player-extras input { flex: 1; max-width: 160px; }
+  .player-bar-expanded .player-room-label { white-space: normal; text-align: center; }
+  .player-bar-expanded .player-room-mode .player-message { grid-column: 1 / -1; }
+  .player-bar-expanded .player-feedback { justify-content: center; text-align: center; }
+  body:has(.player-bar-expanded) .player-popup {
+    max-height: min(60dvh, max(120px, calc(100dvh - var(--bar-top, 100px) - 24px)));
+  }
+}
+
+/* Pause has no optical play-triangle offset. */
+.round-button-play svg.track-action-pause { margin-left: 0; }
+
+.player-device-volume { color: var(--muted); font-size: 11px; line-height: 1.3; }
+@media (max-width: 620px) {
+  .player-progress input[type="range"], .player-extras input[type="range"] { height: 22px; }
+  .player-room-mode .player-transport-buttons { min-height: 13px; }
+  .player-room-mode .player-room-label { font-size: 11px; }
+  .player-room-mode .player-extras { min-height: 32px; }
+}
+
+/* Phone mini player: simplified controls and a read-only timeline.
+   The full-screen player retains seek, queue, playlist, shuffle, repeat and volume. */
+@media (max-width: 620px) {
+  .workspace > .player-bar:has(.player-controls-compact) {
+    min-height: 0;
+    padding: 6px 10px;
+  }
+  .player-controls.player-controls-compact {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .player-mini-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .player-mini-row .player-track-open { min-height: 44px; }
+  .player-mini-row .player-art { width: 40px; height: 40px; }
+  .player-mini-row .player-message { flex: 1; min-width: 0; gap: 2px; }
+  .player-mini-row .player-message strong,
+  .player-mini-row .player-message span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-mini-row .player-message strong { font-size: 13px; }
+  .player-mini-row .player-message span { font-size: 11px; }
+  .player-controls-compact .player-play-button,
+  .player-controls-compact .player-mini-mute { width: 44px; height: 44px; flex: none; margin: 0; }
+  .player-mini-progress {
+    display: block; width: 100%; height: 3px; border: 0; border-radius: var(--radius-pill);
+    overflow: hidden; background: rgba(255,255,255,.14); appearance: none; -webkit-appearance: none;
+  }
+  .player-mini-progress::-webkit-progress-bar { background: rgba(255,255,255,.14); }
+  .player-mini-progress::-webkit-progress-value { background: var(--hot); border-radius: var(--radius-pill); }
+  .player-mini-progress::-moz-progress-bar { background: var(--hot); border-radius: var(--radius-pill); }
+  .player-mini-error { font-size: 11px; color: var(--danger); overflow-wrap: anywhere; }
+}
+
+/* Personal mini player: one comfortable row and a 3px read-only timeline.
+   All three touch targets are 44px; long titles shrink, never the controls. */
+@media (max-width: 620px) {
+  .workspace > .player-bar:has(.player-controls-personal-compact) {
+    padding: 11px 12px 8px;
+    border-radius: 15px;
+    background: linear-gradient(110deg, rgba(91, 48, 42, .48), rgba(36, 27, 50, .35)), var(--glass-strong);
+  }
+  .player-controls.player-controls-personal-compact { gap: 6px; }
+  .player-controls-personal-compact .player-mini-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 88px;
+    gap: 0;
+  }
+  .player-controls-personal-compact .player-track-open { grid-column: 1; min-height: 52px; gap: 10px; }
+  .player-controls-personal-compact .player-mini-row .player-art { width: 52px; height: 52px; }
+  .player-controls-personal-compact .player-mini-row .player-message strong { font-size: 14px; }
+  .player-controls-personal-compact .player-mini-row .player-message span { font-size: 12px; }
+  .player-controls-personal-compact .player-like-button { grid-column: 2; }
+  .player-controls-personal-compact .player-icon-button { width: 44px; height: 44px; flex: none; }
+  .player-controls-personal-compact .player-mini-transport {
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+  }
+  .player-controls-personal-compact .player-play-button {
+    width: 44px;
+    height: 44px;
+    /* 38px visible disc inside a full 44px touch target. */
+    background: radial-gradient(circle, var(--acid) 19px, transparent 19.5px);
+    box-shadow: none;
+  }
+  .player-controls-personal-compact .player-play-button:hover:not(:disabled) {
+    background: radial-gradient(circle, #fff 19px, transparent 19.5px);
+  }
+}

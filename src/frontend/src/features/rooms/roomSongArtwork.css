@@ -1,0 +1,15 @@
+/* The parent is a fixed-size square, regardless of the source image dimensions. */
+.room-now-playing > .feature-icon {
+  position: relative;
+  overflow: hidden;
+}
+
+.room-song-artwork {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
