@@ -158,6 +158,32 @@ describe('PlayerProvider', () => {
       .toBe('https://example.test/audio/1');
   });
 
+  it('attaches the real audio element for browser media discovery and removes it on teardown', async () => {
+    const audio = document.createElement('audio');
+    vi.spyOn(audio, 'play').mockImplementation(async () => {
+      audio.dispatchEvent(new Event('playing'));
+    });
+    vi.spyOn(audio, 'pause').mockImplementation(() => {});
+    vi.spyOn(audio, 'load').mockImplementation(() => {});
+    vi.stubGlobal('Audio', function () { return audio; });
+
+    const { unmount } = await startPlayer([first]);
+    expect(document.body.contains(audio)).toBe(true);
+    expect(audio.hidden).toBe(true);
+    unmount();
+    expect(document.body.contains(audio)).toBe(false);
+  });
+
+  it('keeps the document title and artwork in sync without Media Session support', async () => {
+    const originalTitle = document.title;
+    const { unmount } = await startPlayer([{ ...first, cover: '/artwork.png' }]);
+    expect(document.title).toBe(`${first.title} — ${first.artist.username}`);
+    expect(document.head.querySelector('link[data-player-artwork]')).toHaveAttribute('href', new URL('/artwork.png', location.href).href);
+    unmount();
+    expect(document.title).toBe(originalTitle);
+    expect(document.head.querySelector('link[data-player-artwork]')).toBeNull();
+  });
+
   it('pauses and resumes the current track', async () => {
     const { result } = await startPlayer();
 
@@ -997,6 +1023,11 @@ describe('Mobile full-screen player', () => {
     render(<Wrapper><MobileHarness /></Wrapper>);
     fireEvent.click(screen.getByRole('button', { name: 'Start music' }));
     await screen.findByRole('button', { name: 'Pause' });
+    expect(screen.getByRole('progressbar', { name: 'Playback progress' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Shuffle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Queue (2)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: 'Volume' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: 'Playback position' })).not.toBeInTheDocument();
 
     const audio = MockAudio.instances[0];
     const previousLoads = resolveStream.mock.calls.length;
@@ -1027,6 +1058,8 @@ describe('Mobile full-screen player', () => {
     expect(screen.getByRole('region', { name: 'Music player' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open full-screen player' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Playback progress' })).toHaveAttribute('value', '45');
+    expect(screen.queryByRole('button', { name: 'Shuffle' })).not.toBeInTheDocument();
     expect(MockAudio.instances).toHaveLength(1);
     expect(audio.currentTime).toBe(45);
     expect(resolveStream.mock.calls).toHaveLength(previousLoads);
@@ -1085,9 +1118,12 @@ describe('System media session', () => {
   });
 
   it('publishes actual metadata, updates on track changes and clears on unmount', async () => {
+    const originalTitle = document.title;
     const { result, unmount } = await startPlayer([
       { ...first, cover: '/cover.jpg' }, second,
     ]);
+    expect(document.title).toBe(`${first.title} — ${first.artist.username}`);
+    expect(document.head.querySelector('link[data-player-artwork]')).toHaveAttribute('href', new URL('/cover.jpg', window.location.href).href);
     expect(session.metadata).toMatchObject({
       title: first.title, artist: first.artist.username,
       artwork: [{ src: new URL('/cover.jpg', window.location.href).href }],
@@ -1104,13 +1140,21 @@ describe('System media session', () => {
     act(() => handlers.get('nexttrack')!({ action: 'nexttrack' }));
     await waitFor(() => expect(result.current.status).toBe('playing'));
     expect(session.metadata).toMatchObject({ title: second.title, artwork: [] });
+    expect(document.title).toBe(`${second.title} — ${second.artist.username}`);
+    expect(document.head.querySelector('link[data-player-artwork]')).toBeNull();
+    // If a browser clears metadata while the tab is inactive, restore on focus.
+    session.metadata = null;
+    fireEvent(window, new Event('focus'));
+    expect(session.metadata).toMatchObject({ title: second.title });
     expect(handlers.has('nexttrack')).toBe(false);
     expect(handlers.has('previoustrack')).toBe(true);
     act(() => handlers.get('previoustrack')!({ action: 'previoustrack' }));
     await waitFor(() => expect(result.current.status).toBe('playing'));
-    expect(session.metadata?.title).toBe(first.title);
+    expect(session.metadata).toMatchObject({ title: first.title });
 
     unmount();
+    expect(document.title).toBe(originalTitle);
+    expect(document.head.querySelector('link[data-player-artwork]')).toBeNull();
     expect(session.metadata).toBeNull();
     expect(session.playbackState).toBe('none');
     expect(session.setPositionState).toHaveBeenLastCalledWith();

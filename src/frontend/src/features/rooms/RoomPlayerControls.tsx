@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { links } from '../../app/paths';
 import { Icon } from '../../components/Icon';
 import { useAudioOutputWaiting } from '../../lib/audio/tabAudioOutput';
+import { MiniPlayer } from '../player/MiniPlayer';
 import { VolumeControl } from '../player/VolumeControl';
 import { RoomSongArtwork } from './RoomSongArtwork';
 import { roomsApi } from './api';
@@ -50,34 +51,34 @@ export function RoomPlayerControls({ room, onExpand }: { room: RoomPlayback; onE
     </span>
   );
 
+  if (onExpand) {
+    return (
+      <MiniPlayer artwork={artwork} title={song?.title ?? 'Nothing playing in the room'}
+        subtitle={waitingForAudio ? 'Audio is playing in another tab' : statusText ?? `Playing in ${room.roomName}`}
+        position={position} duration={duration} onExpand={onExpand}>
+        <button type="button" className="player-icon-button player-mini-mute"
+          aria-label={muted ? 'Unmute' : 'Mute'} onClick={roomPlayback.toggleMute}>
+          <Icon name={muted ? 'volume-off' : 'volume'} />
+        </button>
+      </MiniPlayer>
+    );
+  }
+
   return (
     <div className="player-controls player-room-mode">
       <div className="player-track-info">
-        {onExpand ? (
-          <button type="button" className="player-track-open" aria-label="Open full-screen player" onClick={onExpand}>
-            {artwork}
-            <span className="player-message">
-              <strong>{song?.title ?? 'Nothing playing in the room'}</strong>
-              <span>Playing in {room.roomName}</span>
-            </span>
-            <Icon name="chevron-up" />
-          </button>
-        ) : (
-          <>
-            {artwork}
-            <div className="player-message">
-              <strong>{song ? <RoomSongLink song={song} /> : 'Nothing playing in the room'}</strong>
-              <span>
-                Playing in{' '}
-                {onRoomPage ? room.roomName : (
-                  <Link className="player-room-link" to={links.room(room.roomId)}>
-                    {room.roomName}
-                  </Link>
-                )}
-              </span>
-            </div>
-          </>
-        )}
+        {artwork}
+        <div className="player-message">
+          <strong>{song ? <RoomSongLink song={song} /> : 'Nothing playing in the room'}</strong>
+          <span>
+            Playing in{' '}
+            {onRoomPage ? room.roomName : (
+              <Link className="player-room-link" to={links.room(room.roomId)}>
+                {room.roomName}
+              </Link>
+            )}
+          </span>
+        </div>
       </div>
 
       <div className="player-transport">

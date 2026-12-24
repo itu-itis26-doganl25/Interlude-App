@@ -315,6 +315,13 @@ export function PlayerProvider({
 
         audio = new Audio();
         audioRef.current = audio;
+        // Keep the actual media element in the document for desktop Safari's
+        // media session discovery. It has no native controls and no layout.
+        if (audio instanceof HTMLAudioElement) {
+          audio.hidden = true;
+          audio.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(audio);
+        }
 
         audio.preload = 'metadata';
         audio.volume = volumeRef.current;
@@ -389,6 +396,7 @@ export function PlayerProvider({
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
+      if (audio instanceof HTMLAudioElement) audio.remove();
       output?.dispose();
       if (outputRef.current === output) outputRef.current = null;
 

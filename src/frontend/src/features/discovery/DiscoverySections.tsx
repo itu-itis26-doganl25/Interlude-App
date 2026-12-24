@@ -21,6 +21,7 @@ import type { BrowseFeed, DiscoveryAlbum, DiscoverySong } from './api';
 import type { Room } from '../rooms/api';
 import { RoomTiles } from '../rooms/RoomTile';
 import { gradientFor } from '../rooms/gradientCut';
+import { carouselTarget } from './carouselScroll';
 import './discovery.css';
 
 type LoadState<T> =
@@ -162,10 +163,9 @@ function Carousel({ label, twoRows = false, children }: { label: string; twoRows
   const update = useCallback(() => {
     const node = ref.current;
     if (!node) return;
-    setEnds({
-      start: node.scrollLeft <= 4,
-      end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 4,
-    });
+    const start = node.scrollLeft <= 2;
+    const end = node.scrollLeft + node.clientWidth >= node.scrollWidth - 2;
+    setEnds((previous) => previous.start === start && previous.end === end ? previous : { start, end });
   }, []);
   useEffect(() => {
     update();
@@ -173,20 +173,32 @@ function Carousel({ label, twoRows = false, children }: { label: string; twoRows
     if (!node || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(update);
     observer.observe(node);
+    // The viewport can stay the same size as more cards arrive. Observe the
+    // intrinsic track width as well, so the arrows follow the actual content.
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
     return () => observer.disconnect();
   }, [update]);
   const scroll = (direction: -1 | 1) => {
     const node = ref.current;
     if (!node) return;
-    node.scrollBy({ left: direction * node.clientWidth * 0.8, behavior: 'smooth' });
+    const cards = Array.from(node.querySelectorAll<HTMLElement>('.disc-carousel-track > .disc-card'));
+    const firstLeft = cards[0]?.getBoundingClientRect().left ?? 0;
+    const columns = cards.map((card) => card.getBoundingClientRect().left - firstLeft);
+    const left = carouselTarget(node.scrollLeft, node.clientWidth, node.scrollWidth, columns, direction);
+    const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    node.scrollTo({ left, behavior: reduceMotion ? 'auto' : 'smooth' });
   };
   return (
     <div className={`disc-carousel${twoRows ? ' disc-carousel-two-rows' : ''}`}>
-      <div className="disc-carousel-viewport" ref={ref} onScroll={update}>{children}</div>
+      <div className="disc-carousel-viewport" ref={ref} onScroll={update}
+        tabIndex={ends.start && ends.end ? undefined : 0} role="region" aria-label={`Scroll ${label}`}>
+        {children}
+      </div>
       <button
         type="button"
         className="round-button disc-carousel-arrow disc-carousel-back"
         data-hidden={ends.start || undefined}
+        disabled={ends.start}
         aria-label={`Scroll ${label} back`}
         onClick={() => scroll(-1)}
       >
@@ -196,6 +208,7 @@ function Carousel({ label, twoRows = false, children }: { label: string; twoRows
         type="button"
         className="round-button disc-carousel-arrow disc-carousel-forward"
         data-hidden={ends.end || undefined}
+        disabled={ends.end}
         aria-label={`Scroll ${label} forward`}
         onClick={() => scroll(1)}
       >
