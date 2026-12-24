@@ -886,9 +886,7 @@
   .player-room-mode .player-extras { min-height: 32px; }
 }
 
-.player-controls[hidden] { display: none !important; }
-
-/* Phone mini player: one row, one primary action and a quiet read-only timeline.
+/* Phone mini player: simplified controls and a read-only timeline.
    The full-screen player retains seek, queue, playlist, shuffle, repeat and volume. */
 @media (max-width: 620px) {
   .workspace > .player-bar:has(.player-controls-compact) {
@@ -919,4 +917,22 @@
   .player-mini-progress::-webkit-progress-value { background: var(--hot); border-radius: var(--radius-pill); }
   .player-mini-progress::-moz-progress-bar { background: var(--hot); border-radius: var(--radius-pill); }
   .player-mini-error { font-size: 11px; color: var(--danger); overflow-wrap: anywhere; }
+}
+
+/* Personal mobile player: comfortable artwork and touch targets without
+   crowding the title with transport buttons. The room bar stays compact. */
+@media (max-width: 620px) {
+  .workspace > .player-bar:has(.player-controls-personal-compact) { padding: 10px 14px; }
+  .player-controls.player-controls-personal-compact { gap: 7px; }
+  .player-controls-personal-compact .player-mini-row { gap: 10px; }
+  .player-controls-personal-compact .player-track-open { min-height: 52px; gap: 10px; }
+  .player-controls-personal-compact .player-mini-row .player-art { width: 52px; height: 52px; }
+  .player-controls-personal-compact .player-mini-row .player-message strong { font-size: 14px; }
+  .player-controls-personal-compact .player-mini-row .player-message span { font-size: 12px; }
+  .player-controls-personal-compact .player-icon-button { width: 44px; height: 44px; flex: none; }
+  .player-controls-personal-compact .player-play-button { width: 46px; height: 46px; }
+  .player-mini-transport { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .player-mini-timeline { display: grid; flex: 1; min-width: 0; gap: 5px; padding-right: 5px; }
+  .player-mini-times { display: flex; justify-content: space-between; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .player-controls-personal-compact .player-mini-progress { height: 4px; }
 }

@@ -1066,6 +1066,40 @@ describe('Mobile full-screen player', () => {
     expect(audio.pause).toHaveBeenCalledTimes(1);
   });
 
+  it('likes a song in the mini player, preserves the heart on expansion, and skips to the next track', async () => {
+    vi.stubGlobal('innerWidth', 360);
+    const like = vi.spyOn(catalogueApi, 'like').mockResolvedValue({ liked: true, like_count: 1 });
+    const unlike = vi.spyOn(catalogueApi, 'unlike').mockResolvedValue({ liked: false, like_count: 0 });
+    try {
+      render(<Wrapper><MobileHarness /></Wrapper>);
+      fireEvent.click(screen.getByRole('button', { name: 'Start music' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      const heart = screen.getByRole('button', { name: 'Like First track' });
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.click(heart);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Unlike First track' })).toBeEnabled());
+      expect(like).toHaveBeenCalledWith(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Open full-screen player' }));
+      expect(screen.getByRole('button', { name: 'Unlike First track' })).toBe(heart);
+      fireEvent.click(heart);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Like First track' })).toBeEnabled());
+      expect(unlike).toHaveBeenCalledWith(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Minimize player' }));
+      expect(screen.getByRole('button', { name: 'Like First track' })).toBe(heart);
+      const next = screen.getByRole('button', { name: 'Next track' });
+      expect(next).toBeEnabled();
+      expect(next).not.toHaveAttribute('data-tooltip');
+      fireEvent.click(next);
+      await screen.findByRole('button', { name: 'Like Second track' });
+      await waitFor(() => expect(resolveStream).toHaveBeenCalledWith(2, expect.any(AbortSignal)));
+      expect(screen.getByRole('button', { name: 'Next track' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Like First track' })).not.toBeInTheDocument();
+    } finally {
+      like.mockRestore();
+      unlike.mockRestore();
+    }
+  });
+
   it('closes on a desktop resize and keeps the existing desktop player links', async () => {
     vi.stubGlobal('innerWidth', 360);
     render(<Wrapper><MobileHarness /></Wrapper>);

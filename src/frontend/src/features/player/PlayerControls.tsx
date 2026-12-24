@@ -10,7 +10,7 @@ import { RoomPlayerControls } from '../rooms/RoomPlayerControls';
 import { useRoomPlayback } from '../rooms/roomPlayback';
 import { usePlayer } from './PlayerContext';
 import { PlayerLike } from './PlayerLike';
-import { MiniPlayer } from './MiniPlayer';
+import { MiniPlayerProgress, MiniPlayerTrack } from './MiniPlayer';
 import { PlayerQueue } from './PlayerQueue';
 import { ResumePlayback } from './ResumePlayback';
 import { VolumeControl } from './VolumeControl';
@@ -117,39 +117,59 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
     </button>
   );
 
+  const nextButton = (
+    <button
+      type="button"
+      className="player-icon-button"
+      aria-label="Next track"
+      data-tooltip={onExpand ? undefined : 'Next'}
+      disabled={!canGoForward}
+      onClick={player.next}
+    >
+      <Icon name="skip-next" className="icon-filled" />
+    </button>
+  );
+
   return (
-    <>
-      {onExpand && (
-        <MiniPlayer artwork={artwork} title={track.title}
-          subtitle={waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}
-          position={position} duration={duration} onExpand={onExpand} error={error}>
-          {playButton}
-        </MiniPlayer>
-      )}
-      {/* Keep local like state across minimizing; the hidden tree is out of
-          keyboard and screen reader order. Unmount popups when collapsed. */}
-      <div className="player-controls" hidden={Boolean(onExpand)}>
-
-        <div className="player-track-info">
-          {artwork}
-          <div className="player-message">
-            <strong>
-              <Link className="player-link" to={links.track(String(track.id))} title={track.title}>
-                {track.title}
-              </Link>
-            </strong>
-            <span>
-              {waitingForAudio ? 'Audio is playing in another tab' : (
-                <Link className="player-link" to={links.musician(String(track.artist.id))}>
-                  {track.artist.username}
+    <div className={`player-controls${onExpand ? ' player-controls-compact player-controls-personal-compact' : ''}`}>
+      <div className={`player-track-info${onExpand ? ' player-mini-row' : ''}`}>
+        {onExpand ? (
+          <MiniPlayerTrack artwork={artwork} title={track.title}
+            subtitle={waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}
+            onExpand={onExpand} />
+        ) : (
+          <>
+            {artwork}
+            <div className="player-message">
+              <strong>
+                <Link className="player-link" to={links.track(String(track.id))} title={track.title}>
+                  {track.title}
                 </Link>
-              )}
-            </span>
+              </strong>
+              <span>
+                {waitingForAudio ? 'Audio is playing in another tab' : (
+                  <Link className="player-link" to={links.musician(String(track.artist.id))}>
+                    {track.artist.username}
+                  </Link>
+                )}
+              </span>
+            </div>
+          </>
+        )}
+        {/* One heart stays mounted while the player expands and minimizes. */}
+        <PlayerLike key={track.id} track={track} />
+      </div>
+
+      {onExpand ? (
+        <div className="player-mini-transport">
+          <div className="player-mini-timeline">
+            <div className="player-mini-times"><span>{formatTime(position)}</span><span>{formatTime(duration)}</span></div>
+            <MiniPlayerProgress position={position} duration={duration} />
           </div>
-
-          <PlayerLike key={track.id} track={track} />
+          {playButton}
+          {nextButton}
         </div>
-
+      ) : (
         <div className="player-transport">
 
           <div className="player-transport-buttons">
@@ -178,16 +198,7 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
 
             {playButton}
 
-            <button
-              type="button"
-              className="player-icon-button"
-              aria-label="Next track"
-              data-tooltip="Next"
-              disabled={!canGoForward}
-              onClick={player.next}
-            >
-              <Icon name="skip-next" className="icon-filled" />
-            </button>
+            {nextButton}
 
             <button
               type="button"
@@ -227,40 +238,40 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
           </div>
 
         </div>
+      )}
 
-        {!onExpand && (
-          <div className="player-extras">
-            <PlayerQueue />
+      {!onExpand && (
+        <div className="player-extras">
+          <PlayerQueue />
 
-            <AddToPlaylist
-              key={track.id}
-              songId={track.id}
-              className="player-icon-button"
-              icon={<Icon name="playlist-add" />}
-              tooltip="Add to playlist"
-            />
+          <AddToPlaylist
+            key={track.id}
+            songId={track.id}
+            className="player-icon-button"
+            icon={<Icon name="playlist-add" />}
+            tooltip="Add to playlist"
+          />
 
-            <VolumeControl volume={volume} muted={muted} onVolume={player.setVolume} onMute={player.toggleMute} />
-          </div>
-        )}
+          <VolumeControl volume={volume} muted={muted} onVolume={player.setVolume} onMute={player.toggleMute} />
+        </div>
+      )}
 
-        {error && (
-          <div className="player-feedback" role="alert">
-            <span>{error}</span>
+      {error && (
+        <div className="player-feedback" role="alert">
+          <span>{error}</span>
 
-            {status === 'error' && (
-              <button
-                type="button"
-                className="player-control-button"
-                onClick={player.retry}
-              >
-                Retry playback
-              </button>
-            )}
-          </div>
-        )}
+          {status === 'error' && (
+            <button
+              type="button"
+              className="player-control-button"
+              onClick={player.retry}
+            >
+              Retry playback
+            </button>
+          )}
+        </div>
+      )}
 
-      </div>
-    </>
+    </div>
   );
 }
