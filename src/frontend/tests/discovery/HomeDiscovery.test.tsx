@@ -257,6 +257,38 @@ describe('Homepage discovery (WBS-7.5)', () => {
     expect(releases.closest('.disc-carousel')).toHaveClass('disc-carousel-two-rows');
   });
 
+  it('scrolls a long carousel by whole columns and disables arrows at its ends', async () => {
+    const many = Array.from({ length: 17 }, (_, i) => song(100 + i, `Long song title ${i}`, 'Artist'));
+    routeFetch({ browse: () => json({ ...feed, trending: many }), recent: () => json([]) });
+    openHome();
+    const track = await screen.findByRole('list', { name: 'Trending this week' });
+    const viewport = track.closest<HTMLElement>('.disc-carousel-viewport')!;
+    const scrollTo = vi.fn();
+    Object.defineProperties(viewport, {
+      clientWidth: { configurable: true, value: 500 },
+      scrollWidth: { configurable: true, value: 2844 },
+      scrollTo: { configurable: true, value: scrollTo },
+    });
+    const cards = within(track).getAllByRole('listitem');
+    expect(cards).toHaveLength(17);
+    cards.forEach((card, index) => {
+      card.getBoundingClientRect = () => new DOMRect(index * 168, 0, 150, 180);
+    });
+
+    fireEvent.scroll(viewport);
+    const back = screen.getByRole('button', { name: 'Scroll trending back' });
+    const forward = screen.getByRole('button', { name: 'Scroll trending forward' });
+    expect(back).toBeDisabled();
+    expect(forward).toBeEnabled();
+    fireEvent.click(forward);
+    expect(scrollTo).toHaveBeenCalledWith({ left: 336, behavior: expect.any(String) });
+
+    viewport.scrollLeft = 2344;
+    fireEvent.scroll(viewport);
+    expect(back).toBeEnabled();
+    expect(forward).toBeDisabled();
+  });
+
   it('keeps one-row carousels in the normal arrow position', async () => {
     routeFetch({ browse: () => json(feed), recent: () => json(recent) });
     openHome();

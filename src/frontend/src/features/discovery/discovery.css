@@ -77,20 +77,24 @@
 }
 
 /* Carousels */
-.disc-carousel { position: relative; }
+.disc-carousel { --disc-card-width: clamp(150px, 17vw, 210px); position: relative; min-width: 0; }
 /* The covers line up with the section headings. The viewport reaches 12px past them on both
    sides, so the ranks that hang off the covers and the hover shadows are not cut. */
 .disc-carousel-viewport {
-  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 12px;
+  min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px; overscroll-behavior-inline: contain;
   scrollbar-width: none; margin: 0 -12px; padding: 4px 12px 20px;
 }
 .disc-carousel-viewport::-webkit-scrollbar { display: none; }
-.disc-carousel-track { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; }
-.disc-carousel-track > .disc-card { flex: 0 0 clamp(150px, 17vw, 210px); scroll-snap-align: start; }
+.disc-carousel-track {
+  list-style: none; margin: 0; padding: 0; display: flex; gap: 18px;
+  width: max-content; min-width: 100%;
+}
+.disc-carousel-track > .disc-card { flex: 0 0 var(--disc-card-width); width: var(--disc-card-width); scroll-snap-align: start; }
 /* New albums: a carousel two rows high. */
 .disc-carousel-track.disc-carousel-grid {
   display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column;
-  grid-auto-columns: clamp(150px, 17vw, 210px); gap: 26px 18px;
+  grid-auto-columns: var(--disc-card-width); gap: 26px 18px;
 }
 .disc-carousel-grid > .disc-card { scroll-snap-align: start; }
 /* New songs: a list, two columns when there is room. */
@@ -130,7 +134,7 @@
 /* Arrows on the carousel's edges, centred on the covers (a card is as wide as its cover is tall). */
 .disc-carousel > .disc-carousel-arrow {
   /* Two classes, so it beats .round-button's position: relative from global.css. */
-  position: absolute; z-index: 2; top: calc(4px + clamp(150px, 17vw, 210px) / 2);
+  position: absolute; z-index: 2; top: calc(4px + var(--disc-card-width) / 2);
   width: 48px; height: 48px; transform: translateY(-50%);
   background: var(--glass-strong); border-color: var(--glass-border); box-shadow: var(--glass-shine), var(--shadow-pop);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
@@ -144,6 +148,10 @@
 .disc-carousel > .disc-carousel-arrow:hover { background: var(--ink-3); border-color: rgba(255, 255, 255, .45); }
 .disc-carousel > .disc-carousel-arrow[data-hidden] { opacity: 0; pointer-events: none; }
 @media (max-width: 620px) {
+  .disc-carousel { --disc-card-width: clamp(128px, 40vw, 185px); }
+  .disc-carousel-track { gap: 12px; }
+  /* Keep releases one swipeable row on phones, even with a large catalogue. */
+  .disc-carousel-track.disc-carousel-grid { display: flex; gap: 12px; }
   .disc-carousel > .disc-carousel-arrow { display: none; }
   .disc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
 }

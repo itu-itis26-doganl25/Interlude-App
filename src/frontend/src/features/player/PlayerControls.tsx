@@ -10,6 +10,7 @@ import { RoomPlayerControls } from '../rooms/RoomPlayerControls';
 import { useRoomPlayback } from '../rooms/roomPlayback';
 import { usePlayer } from './PlayerContext';
 import { PlayerLike } from './PlayerLike';
+import { MiniPlayer } from './MiniPlayer';
 import { PlayerQueue } from './PlayerQueue';
 import { ResumePlayback } from './ResumePlayback';
 import { VolumeControl } from './VolumeControl';
@@ -96,166 +97,170 @@ export function PlayerControls({ onExpand }: { onExpand?: () => void }) {
     </span>
   );
 
+  const playButton = (
+    <button
+      type="button"
+      className="round-button round-button-play player-play-button"
+      aria-label={status === 'playing' ? 'Pause' : 'Play'}
+      aria-busy={status === 'loading' || undefined}
+      disabled={status === 'loading'}
+      onClick={
+        status === 'playing'
+          ? player.pause
+          : player.play
+      }
+    >
+      <Icon
+        name={status === 'playing' ? 'pause' : 'play'}
+        className={`icon-filled${status === 'playing' ? ' track-action-pause' : ''}`}
+      />
+    </button>
+  );
+
   return (
-    <div className="player-controls">
+    <>
+      {onExpand && (
+        <MiniPlayer artwork={artwork} title={track.title}
+          subtitle={waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}
+          position={position} duration={duration} onExpand={onExpand} error={error}>
+          {playButton}
+        </MiniPlayer>
+      )}
+      {/* Keep local like state across minimizing; the hidden tree is out of
+          keyboard and screen reader order. Unmount popups when collapsed. */}
+      <div className="player-controls" hidden={Boolean(onExpand)}>
 
-      <div className="player-track-info">
-        {onExpand ? (
-          <button type="button" className="player-track-open" aria-label="Open full-screen player" onClick={onExpand}>
-            {artwork}
-            <span className="player-message">
-              <strong>{track.title}</strong>
-              <span>{waitingForAudio ? 'Audio is playing in another tab' : track.artist.username}</span>
-            </span>
-            <Icon name="chevron-up" />
-          </button>
-        ) : (
-          <>
-            {artwork}
-            <div className="player-message">
-              <strong>
-                <Link className="player-link" to={links.track(String(track.id))} title={track.title}>
-                  {track.title}
+        <div className="player-track-info">
+          {artwork}
+          <div className="player-message">
+            <strong>
+              <Link className="player-link" to={links.track(String(track.id))} title={track.title}>
+                {track.title}
+              </Link>
+            </strong>
+            <span>
+              {waitingForAudio ? 'Audio is playing in another tab' : (
+                <Link className="player-link" to={links.musician(String(track.artist.id))}>
+                  {track.artist.username}
                 </Link>
-              </strong>
-              <span>
-                {waitingForAudio ? 'Audio is playing in another tab' : (
-                  <Link className="player-link" to={links.musician(String(track.artist.id))}>
-                    {track.artist.username}
-                  </Link>
-                )}
-              </span>
-            </div>
-          </>
-        )}
+              )}
+            </span>
+          </div>
 
-        <PlayerLike key={track.id} track={track} />
-      </div>
-
-      <div className="player-transport">
-
-        <div className="player-transport-buttons">
-
-          <button
-            type="button"
-            className="player-icon-button player-repeat-button player-shuffle-button"
-            aria-label={shuffle ? 'Turn off shuffle' : 'Shuffle'}
-            aria-pressed={shuffle}
-            data-tooltip={shuffle ? 'Turn off shuffle' : 'Shuffle'}
-            onClick={() => player.setShuffle(!shuffle)}
-          >
-            <Icon name="shuffle" />
-          </button>
-
-          <button
-            type="button"
-            className="player-icon-button"
-            aria-label="Previous track"
-            data-tooltip="Previous"
-            disabled={!canGoBack}
-            onClick={player.previous}
-          >
-            <Icon name="skip-previous" className="icon-filled" />
-          </button>
-
-          <button
-            type="button"
-            className="round-button round-button-play player-play-button"
-            aria-label={status === 'playing' ? 'Pause' : 'Play'}
-            aria-busy={status === 'loading' || undefined}
-            disabled={status === 'loading'}
-            onClick={
-              status === 'playing'
-                ? player.pause
-                : player.play
-            }
-          >
-            <Icon
-              name={status === 'playing' ? 'pause' : 'play'}
-              className={`icon-filled${status === 'playing' ? ' track-action-pause' : ''}`}
-            />
-          </button>
-
-          <button
-            type="button"
-            className="player-icon-button"
-            aria-label="Next track"
-            data-tooltip="Next"
-            disabled={!canGoForward}
-            onClick={player.next}
-          >
-            <Icon name="skip-next" className="icon-filled" />
-          </button>
-
-          <button
-            type="button"
-            className="player-icon-button player-repeat-button"
-            aria-label={repeatLabel[repeat]}
-            aria-pressed={repeat !== 'off'}
-            data-tooltip={repeatLabel[repeat]}
-            onClick={() => player.setRepeat(nextRepeat[repeat])}
-          >
-            <Icon name={repeat === 'one' ? 'repeat-one' : 'repeat'} />
-          </button>
-
+          <PlayerLike key={track.id} track={track} />
         </div>
 
-        <div className="player-progress">
-          <span>{formatTime(position)}</span>
+        <div className="player-transport">
 
-          <input
-            type="range"
-            aria-label="Playback position"
-            min={0}
-            max={duration || 1}
-            step={0.1}
-            value={Math.min(position, duration || 1)}
-            style={fill(position, duration)}
-            disabled={
-              duration <= 0 ||
-              status === 'loading' ||
-              status === 'error'
-            }
-            onChange={(event) =>
-              player.seek(Number(event.target.value))
-            }
-          />
+          <div className="player-transport-buttons">
 
-          <span>{formatTime(duration)}</span>
-        </div>
-
-      </div>
-
-      <div className="player-extras">
-        <PlayerQueue />
-
-        <AddToPlaylist
-          key={track.id}
-          songId={track.id}
-          className="player-icon-button"
-          icon={<Icon name="playlist-add" />}
-          tooltip="Add to playlist"
-        />
-
-        <VolumeControl volume={volume} muted={muted} onVolume={player.setVolume} onMute={player.toggleMute} />
-      </div>
-
-      {error && (
-        <div className="player-feedback" role="alert">
-          <span>{error}</span>
-
-          {status === 'error' && (
             <button
               type="button"
-              className="player-control-button"
-              onClick={player.retry}
+              className="player-icon-button player-repeat-button player-shuffle-button"
+              aria-label={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+              aria-pressed={shuffle}
+              data-tooltip={shuffle ? 'Turn off shuffle' : 'Shuffle'}
+              onClick={() => player.setShuffle(!shuffle)}
             >
-              Retry playback
+              <Icon name="shuffle" />
             </button>
-          )}
-        </div>
-      )}
 
-    </div>
+            <button
+              type="button"
+              className="player-icon-button"
+              aria-label="Previous track"
+              data-tooltip="Previous"
+              disabled={!canGoBack}
+              onClick={player.previous}
+            >
+              <Icon name="skip-previous" className="icon-filled" />
+            </button>
+
+            {playButton}
+
+            <button
+              type="button"
+              className="player-icon-button"
+              aria-label="Next track"
+              data-tooltip="Next"
+              disabled={!canGoForward}
+              onClick={player.next}
+            >
+              <Icon name="skip-next" className="icon-filled" />
+            </button>
+
+            <button
+              type="button"
+              className="player-icon-button player-repeat-button"
+              aria-label={repeatLabel[repeat]}
+              aria-pressed={repeat !== 'off'}
+              data-tooltip={repeatLabel[repeat]}
+              onClick={() => player.setRepeat(nextRepeat[repeat])}
+            >
+              <Icon name={repeat === 'one' ? 'repeat-one' : 'repeat'} />
+            </button>
+
+          </div>
+
+          <div className="player-progress">
+            <span>{formatTime(position)}</span>
+
+            <input
+              type="range"
+              aria-label="Playback position"
+              min={0}
+              max={duration || 1}
+              step={0.1}
+              value={Math.min(position, duration || 1)}
+              style={fill(position, duration)}
+              disabled={
+                duration <= 0 ||
+                status === 'loading' ||
+                status === 'error'
+              }
+              onChange={(event) =>
+                player.seek(Number(event.target.value))
+              }
+            />
+
+            <span>{formatTime(duration)}</span>
+          </div>
+
+        </div>
+
+        {!onExpand && (
+          <div className="player-extras">
+            <PlayerQueue />
+
+            <AddToPlaylist
+              key={track.id}
+              songId={track.id}
+              className="player-icon-button"
+              icon={<Icon name="playlist-add" />}
+              tooltip="Add to playlist"
+            />
+
+            <VolumeControl volume={volume} muted={muted} onVolume={player.setVolume} onMute={player.toggleMute} />
+          </div>
+        )}
+
+        {error && (
+          <div className="player-feedback" role="alert">
+            <span>{error}</span>
+
+            {status === 'error' && (
+              <button
+                type="button"
+                className="player-control-button"
+                onClick={player.retry}
+              >
+                Retry playback
+              </button>
+            )}
+          </div>
+        )}
+
+      </div>
+    </>
   );
 }

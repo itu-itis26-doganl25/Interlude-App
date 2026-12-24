@@ -543,7 +543,36 @@ img.sidebar-account-avatar { object-fit: cover; }
 @media (max-width: 620px) {
   .topbar { min-height: 78px; }
   .search-submit { display: none; }
-  .hero h1 { font-size: clamp(36px, 11vw, 54px); }
+  /* A compact mobile hero with its own luminous waveform, not a squeezed
+     version of the desktop's side-by-side layout. */
+  .hero { min-height: 0; overflow: hidden; margin-top: 0; }
+  .hero::before {
+    background: radial-gradient(ellipse at 18% 6%, rgba(175, 85, 222, .28), transparent 60%),
+      radial-gradient(ellipse at 100% 0%, rgba(255, 106, 61, .25), transparent 65%),
+      linear-gradient(145deg, rgba(38, 30, 58, .96), rgba(12, 12, 22, .96));
+  }
+  .hero-content { width: 100%; padding: 8px 20px 22px; }
+  .hero h1 { margin: 4px 0 12px; font-size: clamp(29px, 8.5vw, 43px); line-height: 1.06; }
+  .hero h1 em { color: #e1d5f4; }
+  .hero p { font-size: 13px; line-height: 1.55; }
+  .hero-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+  .hero-actions .button { font-size: 12px; line-height: 1.25; padding: 11px 8px; gap: 5px; text-align: center; }
+  .hero-actions .button svg { width: 14px; height: 14px; flex: none; }
+  .hero-wave {
+    width: calc(100% - 40px); height: 94px; margin: 15px 20px 0;
+    gap: 4px; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .hero-wave span {
+    height: 78%; opacity: .85; transform: scaleY(.72);
+    animation-name: eq-mobile; animation-duration: 2.4s;
+    box-shadow: 0 0 13px rgba(255, 116, 90, .4);
+  }
+  .hero-wave span:nth-child(3n) { height: 48%; }
+  .hero-wave span:nth-child(4n + 2) { height: 96%; }
+  .hero-wave span:nth-child(5n + 1) { height: 28%; }
+  .hero-playing .hero-wave span { animation-name: eq-play; }
+  @keyframes eq-mobile { from { transform: scaleY(.42); } to { transform: scaleY(.95); } }
   .hero-actions { margin-top: 20px; }
   .feature-grid { grid-template-columns: 1fr; }
   .feature-tile { min-height: 160px; }

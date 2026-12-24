@@ -453,6 +453,13 @@ it('expands room mode on a phone without exposing host transport controls', () =
     </MemoryRouter>,
   );
 
+  expect(screen.getByRole('button', { name: 'Mute' })).toBeInTheDocument();
+  expect(screen.queryByRole('slider', { name: 'Volume' })).not.toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Playback progress' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+  expect(roomPlayback.getVolume().muted).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+  expect(roomPlayback.getVolume().muted).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Open full-screen player' }));
   expect(screen.getByRole('dialog', { name: 'Full-screen music player' })).toBeInTheDocument();
   expect(screen.getByText('Room is playing')).toBeInTheDocument();

@@ -4,13 +4,15 @@ import { paths } from '../app/paths';
 import { Icon } from '../components/Icon';
 import { DiscoverySections } from '../features/discovery/DiscoverySections';
 import { usePlayer } from '../features/player/PlayerContext';
+import { useRoomPlayback } from '../features/rooms/roomPlayback';
 
 /** Equalizer bars beside the headline; they move faster while music plays (global.css). */
 const BARS = Array.from({ length: 28 }, (_, index) => index);
 
 export function HomePage() {
   const { status } = usePlayer();
-  const playing = status === 'playing' || status === 'loading';
+  const room = useRoomPlayback();
+  const playing = room ? room.playing : status === 'playing' || status === 'loading';
   return (
     <div className="page-container">
       <section className={`hero${playing ? ' hero-playing' : ''}`} aria-labelledby="home-title">

@@ -885,3 +885,38 @@
   .player-room-mode .player-room-label { font-size: 11px; }
   .player-room-mode .player-extras { min-height: 32px; }
 }
+
+.player-controls[hidden] { display: none !important; }
+
+/* Phone mini player: one row, one primary action and a quiet read-only timeline.
+   The full-screen player retains seek, queue, playlist, shuffle, repeat and volume. */
+@media (max-width: 620px) {
+  .workspace > .player-bar:has(.player-controls-compact) {
+    min-height: 0;
+    padding: 6px 10px;
+  }
+  .player-controls.player-controls-compact {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .player-mini-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .player-mini-row .player-track-open { min-height: 44px; }
+  .player-mini-row .player-art { width: 40px; height: 40px; }
+  .player-mini-row .player-message { flex: 1; min-width: 0; gap: 2px; }
+  .player-mini-row .player-message strong,
+  .player-mini-row .player-message span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-mini-row .player-message strong { font-size: 13px; }
+  .player-mini-row .player-message span { font-size: 11px; }
+  .player-controls-compact .player-play-button,
+  .player-controls-compact .player-mini-mute { width: 44px; height: 44px; flex: none; margin: 0; }
+  .player-mini-progress {
+    display: block; width: 100%; height: 3px; border: 0; border-radius: var(--radius-pill);
+    overflow: hidden; background: rgba(255,255,255,.14); appearance: none; -webkit-appearance: none;
+  }
+  .player-mini-progress::-webkit-progress-bar { background: rgba(255,255,255,.14); }
+  .player-mini-progress::-webkit-progress-value { background: var(--hot); border-radius: var(--radius-pill); }
+  .player-mini-progress::-moz-progress-bar { background: var(--hot); border-radius: var(--radius-pill); }
+  .player-mini-error { font-size: 11px; color: var(--danger); overflow-wrap: anywhere; }
+}

@@ -39,15 +39,46 @@ export function PlaybackMediaSession() {
 
   useEffect(() => { latest.current = player; }, [player]);
 
-  // Publish before loading and again when playback starts: some user agents
-  // activate the system media session only when audio begins. Not on each timeupdate.
+  // Safari/macOS can fall back to the page title and icon in its Now
+  // Playing panel. Keep these in sync even if Media Session is unavailable.
+  useEffect(() => {
+    if (!title) return;
+    const previous = document.title;
+    const current = artist ? `${title} — ${artist}` : title;
+    document.title = current;
+    return () => { if (document.title === current) document.title = previous; };
+  }, [title, artist]);
+
+  useEffect(() => {
+    if (!title) return;
+    const src = artworkFor(cover)[0]?.src;
+    if (!src) return;
+    const icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.href = src;
+    icon.dataset.playerArtwork = 'true';
+    document.head.appendChild(icon);
+    return () => icon.remove();
+  }, [title, cover]);
+
+  // Publish before loading, on actual playback, and when Safari reactivates
+  // the document. Never republish on each timeupdate.
   useEffect(() => {
     if (!mediaSession || typeof MediaMetadata === 'undefined') return;
-    safely(() => {
+    const publish = () => safely(() => {
       mediaSession.metadata = title
         ? new MediaMetadata({ title, artist: artist ?? '', album: album ?? '', artwork: artworkFor(cover) })
         : null;
     });
+    publish();
+    window.addEventListener('pageshow', publish);
+    window.addEventListener('focus', publish);
+    document.addEventListener('visibilitychange', publish);
+    return () => {
+      window.removeEventListener('pageshow', publish);
+      window.removeEventListener('focus', publish);
+      document.removeEventListener('visibilitychange', publish);
+    };
   }, [mediaSession, title, artist, album, cover, playing]);
 
   useEffect(() => {
