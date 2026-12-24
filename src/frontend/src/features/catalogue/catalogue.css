@@ -286,16 +286,14 @@
   .cat-track-page .cat-hero-main { width: 100%; }
 }
 
-/* Album tracks retain their artwork on the left, with a narrow, aligned
-   number/now-playing column at the right of the duration. */
+/* Album artwork stays on the left; the number or now-playing icon sits
+   between the song title and the genre. On phones the genre is hidden. */
 .cat-song-row.cat-song-row-numbered:not(:has(.cat-song-album)) {
-  grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1fr) 112px;
+  grid-template-columns: 44px minmax(0, 2.2fr) 28px minmax(0, 1fr) 84px;
 }
-.cat-song-row-numbered .cat-song-end { gap: 8px; }
-.cat-song-row-numbered .cat-song-index { flex: 0 0 20px; font-size: 12px; text-align: right; }
+.cat-song-row-numbered .cat-song-index { font-size: 12px; text-align: center; }
 @media (max-width: 760px) {
   .cat-song-row.cat-song-row-numbered:not(:has(.cat-song-album)) {
-    grid-template-columns: 42px minmax(0, 1fr) 104px; gap: 10px;
+    grid-template-columns: 42px minmax(0, 1fr) 24px 78px; gap: 10px;
   }
-  .cat-song-row-numbered .cat-song-end { gap: 6px; }
 }

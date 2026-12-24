@@ -919,20 +919,41 @@
   .player-mini-error { font-size: 11px; color: var(--danger); overflow-wrap: anywhere; }
 }
 
-/* Personal mobile player: comfortable artwork and touch targets without
-   crowding the title with transport buttons. The room bar stays compact. */
+/* Personal mini player: one comfortable row and a 3px read-only timeline.
+   All three touch targets are 44px; long titles shrink, never the controls. */
 @media (max-width: 620px) {
-  .workspace > .player-bar:has(.player-controls-personal-compact) { padding: 10px 14px; }
-  .player-controls.player-controls-personal-compact { gap: 7px; }
-  .player-controls-personal-compact .player-mini-row { gap: 10px; }
-  .player-controls-personal-compact .player-track-open { min-height: 52px; gap: 10px; }
+  .workspace > .player-bar:has(.player-controls-personal-compact) {
+    padding: 11px 12px 8px;
+    border-radius: 15px;
+    background: linear-gradient(110deg, rgba(91, 48, 42, .48), rgba(36, 27, 50, .35)), var(--glass-strong);
+  }
+  .player-controls.player-controls-personal-compact { gap: 6px; }
+  .player-controls-personal-compact .player-mini-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 88px;
+    gap: 0;
+  }
+  .player-controls-personal-compact .player-track-open { grid-column: 1; min-height: 52px; gap: 10px; }
   .player-controls-personal-compact .player-mini-row .player-art { width: 52px; height: 52px; }
   .player-controls-personal-compact .player-mini-row .player-message strong { font-size: 14px; }
   .player-controls-personal-compact .player-mini-row .player-message span { font-size: 12px; }
+  .player-controls-personal-compact .player-like-button { grid-column: 2; }
   .player-controls-personal-compact .player-icon-button { width: 44px; height: 44px; flex: none; }
-  .player-controls-personal-compact .player-play-button { width: 46px; height: 46px; }
-  .player-mini-transport { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .player-mini-timeline { display: grid; flex: 1; min-width: 0; gap: 5px; padding-right: 5px; }
-  .player-mini-times { display: flex; justify-content: space-between; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
-  .player-controls-personal-compact .player-mini-progress { height: 4px; }
+  .player-controls-personal-compact .player-mini-transport {
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+  }
+  .player-controls-personal-compact .player-play-button {
+    width: 44px;
+    height: 44px;
+    /* 38px visible disc inside a full 44px touch target. */
+    background: radial-gradient(circle, var(--acid) 19px, transparent 19.5px);
+    box-shadow: none;
+  }
+  .player-controls-personal-compact .player-play-button:hover:not(:disabled) {
+    background: radial-gradient(circle, #fff 19px, transparent 19.5px);
+  }
 }
