@@ -61,7 +61,7 @@ class PlaylistViewSet(viewsets.ModelViewSet):
         if self.action == "for_user":
             return qs.filter(is_displayed=True)
         if self.action == "retrieve":
-            items = PlaylistItem.objects.select_related("song__artist")
+            items = PlaylistItem.objects.select_related("song__artist", "song__album")
             qs = qs.prefetch_related(Prefetch("items", queryset=items))
             return qs.filter(Q(is_public=True) | Q(owner=user))
         # Listing and every write are limited to the user's own playlists.
@@ -121,7 +121,9 @@ class PlaylistViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         song = serializer.validated_data["song"]
         item = services.append_song(playlist, song)
-        data = PlaylistItemSerializer(item, context={"playable_song_ids": {song.id}}).data
+        data = PlaylistItemSerializer(
+            item, context={"request": request, "playable_song_ids": {song.id}}
+        ).data
         return Response(data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -149,7 +151,7 @@ class PlaylistViewSet(viewsets.ModelViewSet):
         playable = {item.song_id for item in items}
         data = {
             "added": PlaylistItemSerializer(
-                items, many=True, context={"playable_song_ids": playable}
+                items, many=True, context={"request": request, "playable_song_ids": playable}
             ).data,
             "skipped": skipped,
         }

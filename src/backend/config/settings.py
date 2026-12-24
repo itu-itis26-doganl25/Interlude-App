@@ -254,7 +254,7 @@ if _azure_configured:
         _azure_options["account_name"] = env("AZURE_ACCOUNT_NAME")
         _azure_options["account_key"] = env("AZURE_ACCOUNT_KEY")
     _default_storage = {
-        "BACKEND": "storages.backends.azure_storage.AzureStorage",
+        "BACKEND": "apps.catalogue.storage.MediaAzureStorage",
         "OPTIONS": _azure_options,
     }
 else:

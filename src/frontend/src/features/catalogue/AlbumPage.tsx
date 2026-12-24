@@ -62,9 +62,10 @@ function Album({ album }: { album: AlbumDetail }) {
     songs.map((song) => song.duration_seconds)
   );
 
-  const playableSongs = songs.filter(
-    (song) => song.is_published
-  );
+  // Songs without a cover of their own play with the album's (player bar and queue).
+  const playableSongs = songs
+    .filter((song) => song.is_published)
+    .map((song) => ({ ...song, cover: song.cover ?? album.cover }));
   const current = playableSongs.some((song) => song.id === currentId);
   const playing = current && player.status === 'playing';
   const loading = current && player.status === 'loading';

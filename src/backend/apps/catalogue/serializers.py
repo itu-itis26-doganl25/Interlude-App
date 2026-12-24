@@ -22,6 +22,14 @@ class ArtistSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+def song_cover_url(song, request) -> str | None:
+    """The song's own cover, else its album's; None when neither has one."""
+    cover = song.cover or (song.album.cover if song.album_id else None)
+    if not cover:
+        return None
+    return request.build_absolute_uri(cover.url) if request is not None else cover.url
+
+
 MAX_GENRES_PER_SONG = 6
 
 

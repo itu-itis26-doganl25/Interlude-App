@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from apps.catalogue.models import Album, Song
 from apps.catalogue.search import visible_albums
+from apps.catalogue.serializers import song_cover_url
 from apps.catalogue.validators import (
     validate_image_content,
     validate_image_extension,
@@ -22,11 +23,15 @@ class PlaylistSongSerializer(serializers.ModelSerializer):
     # Whether the viewer likes the song (the heart on each row); the view puts
     # the viewer's liked song ids in the context.
     is_liked = serializers.SerializerMethodField()
+    cover = serializers.SerializerMethodField()
 
     class Meta:
         model = Song
-        fields = ["id", "title", "artist", "duration_seconds", "is_liked"]
+        fields = ["id", "title", "artist", "duration_seconds", "cover", "is_liked"]
         read_only_fields = fields
+
+    def get_cover(self, song) -> str | None:
+        return song_cover_url(song, self.context.get("request"))
 
     def get_is_liked(self, song) -> bool:
         return song.id in self.context.get("liked_song_ids", set())

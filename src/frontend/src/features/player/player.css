@@ -458,6 +458,13 @@
   border: 1px solid var(--line);
 }
 
+.player-queue-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .player-queue-art svg {
   width: 16px;
   height: 16px;

@@ -12,6 +12,8 @@ export interface PlaylistSong {
   title: string;
   artist: PlaylistOwner;
   duration_seconds: number;
+  /** The song's cover, else its album's; null when there is none. */
+  cover?: string | null;
   /** Whether the viewer likes the song (the heart on each row). */
   is_liked: boolean;
 }
